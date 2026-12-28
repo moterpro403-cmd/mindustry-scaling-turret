@@ -1,0 +1,13 @@
+name: "scaling-turret"
+displayName: "Apex Reaper - Scaling Turret"
+author: "moterpro403-cmd"
+repo: "moterpro403-cmd/mindustry-scaling-turret"
+description: '''
+Adds the [accent]Apex Reaper[] 4x4 scaling turret:
+- Permanently scales with every [gold]hit[] and every [sky]material[] fed into it (click the turret to toggle Infuse Excess Materials).
+- Direct hits deal [gold]% Current Health[] damage.
+- Applies stacking [violet]Void Corrosion[] DoT dealing [white]% Max Health True Damage[] (ignores armor).
+- Instantly [crimson]Executes[] low-health enemies on direct hits or DoT ticks.
+'''
+version: "1.0.0"
+minGameVersion: "136"
