@@ -9,5 +9,5 @@ Adds the [accent]Apex Reaper[] 4x4 scaling turret:
 - Applies stacking [violet]Void Corrosion[] DoT dealing [white]% Max Health True Damage[] (ignores armor).
 - Instantly [crimson]Executes[] low-health enemies on direct hits or DoT ticks.
 '''
-version: "1.0.0"
+version: "1.1.0"
 minGameVersion: "136"

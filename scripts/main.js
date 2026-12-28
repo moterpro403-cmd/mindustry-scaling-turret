@@ -5,25 +5,34 @@
 //  3. Applies stacking Void Corrosion DoT dealing % Max Health TRUE damage/s (ignores armor).
 //  4. Low-Health Execute instantly kills enemies below the scaling execute threshold
 //     on either direct hits or DoT ticks, awarding bonus Hit Stacks.
+//  5. Full New Horizon-style multi-part mechanical & energy animations.
 
-const pickSound = (names) => {
-    for (let i = 0; i < names.length; i++) {
+function pickSound(names) {
+    for (var i = 0; i < names.length; i++) {
         if (Sounds[names[i]] != null) return Sounds[names[i]];
     }
     return Sounds.none;
-};
+}
 
-const shootSfx = pickSound(["shootSpectre", "shootBig", "shootDuo", "shoot"]);
-const executeSfx = pickSound(["explosionCore", "explosionbig", "explosion", "plasmaboom", "bang"]);
+var shootSfx = pickSound(["shootSpectre", "shootBig", "shootDuo", "shoot"]);
+var executeSfx = pickSound(["explosionCore", "explosionbig", "explosion", "plasmaboom", "bang"]);
 
 // --- Per-entity JS state stores (avoids Rhino JavaAdapter custom-field errors) ---
-const turretStates = Object.create(null);
-const unitDots = Object.create(null);
+var turretStates = {};
+var unitDots = {};
+
+function clearMap(obj) {
+    for (var k in obj) {
+        if (Object.prototype.hasOwnProperty.call(obj, k)) {
+            delete obj[k];
+        }
+    }
+}
 
 function getTurretState(build) {
     if (build == null) return null;
-    const key = String(build.id);
-    let st = turretStates[key];
+    var key = String(build.id);
+    var st = turretStates[key];
     if (!st) {
         st = {
             hitStacks: 0,
@@ -39,12 +48,12 @@ function getTurretState(build) {
 }
 
 // Clear runtime maps on map reload / unit destruction to avoid leaks
-Events.on(ResetEvent, cons(() => {
-    for (const k in turretStates) delete turretStates[k];
-    for (const k in unitDots) delete unitDots[k];
+Events.on(ResetEvent, cons(function() {
+    clearMap(turretStates);
+    clearMap(unitDots);
 }));
 
-Events.on(UnitDestroyEvent, cons(ev => {
+Events.on(UnitDestroyEvent, cons(function(ev) {
     if (ev != null && ev.unit != null) {
         delete unitDots[String(ev.unit.id)];
     }
@@ -69,36 +78,45 @@ function getMaterialWeight(item) {
 
 // --- Live scaling stat formulas ---
 function computeScalingStats(st, build) {
-    const hits = st ? st.hitStacks : 0;
-    const mats = st ? st.materialPower : 0;
-    const phase = st ? st.phaseBonus : 0;
-    const surge = st ? st.surgeBonus : 0;
+    var hits = st ? st.hitStacks : 0;
+    var mats = st ? st.materialPower : 0;
+    var phase = st ? st.phaseBonus : 0;
+    var surge = st ? st.surgeBonus : 0;
 
     // Combined scaling power: both hitting enemies and feeding materials scale the turret
-    const power = hits + mats * 0.5;
-    const root = Math.sqrt(Math.max(0, power));
+    var power = hits + mats * 0.5;
+    var root = Math.sqrt(Math.max(0, power));
 
     // 1. Direct Hit: % of target CURRENT health (4.5% base -> up to 35%)
-    const currentHpPct = Math.min(0.35, 0.045 + root * 0.0085);
+    var currentHpPct = Math.min(0.35, 0.045 + root * 0.0085);
 
     // 2. DoT: % of target MAX health per second per stack as TRUE damage (1.5% -> up to 7.5%/s per stack)
-    const dotPctPerStack = Math.min(0.075, 0.015 + root * 0.0018 + surge * 0.00035);
-    const maxDotStacks = Math.min(10, 5 + Math.floor(root / 10) + Math.floor(surge / 25));
+    var dotPctPerStack = Math.min(0.075, 0.015 + root * 0.0018 + surge * 0.00035);
+    var maxDotStacks = Math.min(10, 5 + Math.floor(root / 10) + Math.floor(surge / 25));
 
     // 3. Low-Health Execute threshold: % of target MAX health (10% base -> up to 32%)
-    const executePct = Math.min(0.32, 0.10 + root * 0.0045 + phase * 0.0005);
+    var executePct = Math.min(0.32, 0.10 + root * 0.0045 + phase * 0.0005);
 
     // 4. Reload speed multiplier: 1.0x -> up to 3.2x
-    const reloadMult = Math.min(3.2, 1.0 + root * 0.085);
+    var reloadMult = Math.min(3.2, 1.0 + root * 0.085);
 
-    // Visual evolution color ramp
-    let glowColor = Color.valueOf("38bdf8"); // cyan (Mk. I)
-    if (power >= 400) glowColor = Color.valueOf("ff3b5c");      // crimson apex
-    else if (power >= 150) glowColor = Color.valueOf("c084fc"); // void violet
-    else if (power >= 40) glowColor = Color.valueOf("fbbf24");  // overdrive amber
+    // Visual evolution tier & glow ramp
+    var tier = 1;
+    var glowColor = Color.valueOf("38bdf8"); // Tier 1: Cyan Overclock
+    if (power >= 400) {
+        tier = 4;
+        glowColor = Color.valueOf("ff3b5c"); // Tier 4: Apex Crimson Singularity
+    } else if (power >= 150) {
+        tier = 3;
+        glowColor = Color.valueOf("c084fc"); // Tier 3: Void Violet
+    } else if (power >= 40) {
+        tier = 2;
+        glowColor = Color.valueOf("fbbf24"); // Tier 2: Solar Amber
+    }
 
     return {
         power: power,
+        tier: tier,
         currentHpPct: currentHpPct,
         dotPctPerStack: dotPctPerStack,
         maxDotStacks: maxDotStacks,
@@ -109,38 +127,105 @@ function computeScalingStats(st, build) {
     };
 }
 
-// --- Custom Visual Effects ---
-const executeEffect = new Effect(34, 120, cons(e => {
-    const fin = e.fin();
-    const fout = e.fout();
-    const rad = 10 + fin * 34;
-
-    Draw.color(Color.valueOf("ff2a55"), Color.white, fout * 0.45);
-    Lines.stroke(fout * 3.5);
-    Lines.circle(e.x, e.y, rad);
-
-    // Crimson execute X-slash
-    const slash = 7 + fin * 18;
-    Lines.stroke(fout * 4.5);
-    Lines.line(e.x - slash, e.y - slash, e.x + slash, e.y + slash);
-    Lines.line(e.x + slash, e.y - slash, e.x - slash, e.y + slash);
-
-    Angles.randLenVectors(e.id, 12, 8 + fin * 38, new Floatc2({
-        get(x, y) {
-            Fill.circle(e.x + x, e.y + y, fout * 3.2);
+// --- New Horizon-Style Custom Visual Effects ---
+var reaperShootEffect = new Effect(18, 90, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(Color.white, e.color, fin);
+    // Elongated razor railgun muzzle flash
+    Drawf.tri(e.x, e.y, 4.5 * fout, 22 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 4.5 * fout, 6 * fout, e.rotation + 180);
+    // Twin angled shock chevrons
+    Drawf.tri(e.x, e.y, 3.2 * fout, 13 * fout, e.rotation + 38);
+    Drawf.tri(e.x, e.y, 3.2 * fout, 13 * fout, e.rotation - 38);
+    // Expanding muzzle shock ring
+    Lines.stroke(fout * 1.8);
+    Lines.circle(e.x, e.y, 2 + fin * 10);
+    // Forward rail sparks
+    Angles.randLenVectors(e.id, 6, 6 + fin * 26, e.rotation, 24, new Floatc2({
+        get: function(x, y) {
+            Lines.stroke(fout * 1.4);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 2 + fout * 5);
         }
     }));
 }));
 
-const voidTickEffect = new Effect(22, cons(e => {
-    Draw.color(Color.valueOf("c084fc"), Color.valueOf("7c3aed"), e.fin());
-    Fill.circle(e.x, e.y, e.fout() * 2.6);
+var reaperHitEffect = new Effect(16, 70, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(Color.white, e.color, fin);
+    Lines.stroke(fout * 2.0);
+    Lines.circle(e.x, e.y, 3 + fin * 15);
+    // 4-point impact cross flash
+    for (var i = 0; i < 4; i++) {
+        Drawf.tri(e.x, e.y, 2.4 * fout, 10 * fout, e.rotation + i * 90 + 45);
+    }
+    Angles.randLenVectors(e.id, 5, 4 + fin * 18, new Floatc2({
+        get: function(x, y) {
+            Fill.circle(e.x + x, e.y + y, fout * 2.0);
+        }
+    }));
 }));
 
-const infuseEffect = new Effect(20, cons(e => {
-    Draw.color(e.color, Color.white, e.fin() * 0.5);
-    Lines.stroke(e.fout() * 2.2);
-    Lines.circle(e.x, e.y, 4 + e.fout() * 14);
+var executeEffect = new Effect(42, 160, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var rad = 10 + fin * 46;
+
+    // Dark void implosion flash
+    Draw.color(Color.valueOf("3b0764"), Color.valueOf("ff2a55"), fin);
+    Fill.circle(e.x, e.y, fout * 16);
+
+    // Expanding crimson shockwave + rotated diamond wave
+    Draw.color(Color.valueOf("ff2a55"), Color.white, fout * 0.55);
+    Lines.stroke(fout * 4.0);
+    Lines.circle(e.x, e.y, rad);
+
+    Lines.stroke(fout * 2.5);
+    Lines.poly(e.x, e.y, 4, rad * 0.85, 45 + fin * 35);
+
+    // Double Crimson-White Guillotine X-Slash
+    var slash = 8 + fin * 24;
+    Draw.color(Color.valueOf("ff2a55"));
+    Lines.stroke(fout * 6.0);
+    Lines.line(e.x - slash, e.y - slash, e.x + slash, e.y + slash);
+    Lines.line(e.x + slash, e.y - slash, e.x - slash, e.y + slash);
+
+    Draw.color(Color.white);
+    Lines.stroke(fout * 2.6);
+    Lines.line(e.x - slash * 0.88, e.y - slash * 0.88, e.x + slash * 0.88, e.y + slash * 0.88);
+    Lines.line(e.x + slash * 0.88, e.y - slash * 0.88, e.x - slash * 0.88, e.y + slash * 0.88);
+
+    // Radiating void-crimson execution shards
+    Draw.color(Color.valueOf("c084fc"), Color.valueOf("ff2a55"), fin);
+    Angles.randLenVectors(e.id, 16, 10 + fin * 48, new Floatc2({
+        get: function(x, y) {
+            Drawf.tri(e.x + x, e.y + y, fout * 3.5, fout * 9.5, Mathf.angle(x, y));
+        }
+    }));
+}));
+
+var voidTickEffect = new Effect(24, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(Color.valueOf("e879f9"), Color.valueOf("6d28d9"), fin);
+    Fill.poly(e.x, e.y + fin * 6, 4, fout * 2.8, 45 + fin * 90);
+    Lines.stroke(fout * 1.1);
+    Lines.circle(e.x, e.y, 1.5 + fin * 5.5);
+}));
+
+var infuseEffect = new Effect(24, 90, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(e.color, Color.white, fin * 0.6);
+    // Contracting vortex ring pulling material energy inward
+    Lines.stroke(fout * 2.2);
+    Lines.poly(e.x, e.y, 6, 2 + fout * 18, fin * 90);
+    Angles.randLenVectors(e.id, 4, 2 + fout * 22, new Floatc2({
+        get: function(x, y) {
+            Fill.circle(e.x + x, e.y + y, fout * 2.2);
+        }
+    }));
 }));
 
 // --- Execute Helper ---
@@ -149,13 +234,16 @@ function tryExecuteUnit(unit, execPct, sourceBuild) {
     if (unit.maxHealth <= 0) return false;
 
     if (unit.health <= unit.maxHealth * execPct) {
-        executeEffect.at(unit.x, unit.y);
-        executeSfx.at(unit.x, unit.y, Mathf.random(0.9, 1.1), 0.75);
+        if (!Vars.headless) {
+            executeEffect.at(unit.x, unit.y);
+            Effect.shake(5, 16, unit.x, unit.y);
+            executeSfx.at(unit.x, unit.y, Mathf.random(0.9, 1.1), 0.8);
+        }
         delete unitDots[String(unit.id)];
 
         // Award bonus Hit Stacks & track executes on the turret that applied it
         if (sourceBuild != null && sourceBuild.added && !sourceBuild.dead) {
-            const st = getTurretState(sourceBuild);
+            var st = getTurretState(sourceBuild);
             if (st) {
                 st.hitStacks += 3;
                 st.executes += 1;
@@ -169,13 +257,13 @@ function tryExecuteUnit(unit, execPct, sourceBuild) {
 }
 
 // --- Custom StatusEffect: Max-Health % True Damage DoT + Execute ---
-const voidCorrosion = extend(StatusEffect, "void-corrosion", {
+var voidCorrosion = extend(StatusEffect, "void-corrosion", {
     // Signature works on both v7 (Unit, float) and v8 (Unit, StatusEntry)
-    update(unit, entryOrTime) {
+    update: function(unit, entryOrTime) {
         if (unit == null || unit.dead) return;
 
-        const key = String(unit.id);
-        let dot = unitDots[key];
+        var key = String(unit.id);
+        var dot = unitDots[key];
         if (!dot) {
             // Safe fallback if status persisted across a save reload
             dot = {
@@ -189,18 +277,18 @@ const voidCorrosion = extend(StatusEffect, "void-corrosion", {
 
         // Max-Health % True Damage per second:
         // damagePierce bypasses Armor; scaling by healthMultiplier & team rule ensures exact % Max HP true damage.
-        const pctPerSec = dot.dotPctPerStack * dot.stacks;
-        const trueDmgPerTick = unit.maxHealth * pctPerSec * (Time.delta / 60);
+        var pctPerSec = dot.dotPctPerStack * dot.stacks;
+        var trueDmgPerTick = unit.maxHealth * pctPerSec * (Time.delta / 60);
         if (trueDmgPerTick > 0) {
-            const hm = unit.healthMultiplier > 0 ? unit.healthMultiplier : 1;
-            const ruleMult = Vars.state.rules.unitHealth(unit.team);
-            const safeRuleMult = ruleMult > 0 ? ruleMult : 1;
+            var hm = unit.healthMultiplier > 0 ? unit.healthMultiplier : 1;
+            var ruleMult = Vars.state.rules.unitHealth(unit.team);
+            var safeRuleMult = ruleMult > 0 ? ruleMult : 1;
             unit.damagePierce(trueDmgPerTick * hm * safeRuleMult, false);
         }
 
         // Visual void-burn particles
-        if (!Vars.headless && Mathf.chanceDelta(0.18 + dot.stacks * 0.04)) {
-            Tmp.v1.rnd(Mathf.range(unit.type.hitSize * 0.5));
+        if (!Vars.headless && Mathf.chanceDelta(0.22 + dot.stacks * 0.05)) {
+            Tmp.v1.rnd(Mathf.range(unit.type.hitSize * 0.55));
             voidTickEffect.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y);
         }
 
@@ -208,7 +296,7 @@ const voidCorrosion = extend(StatusEffect, "void-corrosion", {
         tryExecuteUnit(unit, dot.execPct, dot.sourceBuild);
     },
 
-    onRemoved(unit) {
+    onRemoved: function(unit) {
         if (unit != null) {
             delete unitDots[String(unit.id)];
         }
@@ -223,27 +311,27 @@ voidCorrosion.show = true;
 
 // --- Custom Scaling Bullet Factory ---
 function makeScalingBullet(opts) {
-    const bullet = extend(BasicBulletType, {
-        hitEntity(b, entity, health) {
+    var bullet = extend(BasicBulletType, {
+        hitEntity: function(b, entity, health) {
             this.super$hitEntity(b, entity, health);
 
-            const snap = (b != null && b.data != null && typeof b.data === "object")
+            var snap = (b != null && b.data != null && typeof b.data === "object")
                 ? b.data
                 : computeScalingStats(null, null);
 
-            const ownerBuild = snap.sourceBuild;
+            var ownerBuild = snap.sourceBuild;
             if (ownerBuild != null && ownerBuild.added && !ownerBuild.dead) {
-                const st = getTurretState(ownerBuild);
+                var st = getTurretState(ownerBuild);
                 if (st) st.hitStacks += 1;
             }
 
             if (entity instanceof Unit) {
-                const unit = entity;
+                var unit = entity;
                 if (unit.dead) return;
 
                 // 1) Current Health Damage (mitigated by armor via unit.damage)
-                const curPct = snap.currentHpPct * opts.curHpMult;
-                const currentHpDamage = unit.health * curPct;
+                var curPct = snap.currentHpPct * opts.curHpMult;
+                var currentHpDamage = unit.health * curPct;
                 if (currentHpDamage > 0) {
                     unit.damage(currentHpDamage);
                 }
@@ -251,10 +339,10 @@ function makeScalingBullet(opts) {
                 if (unit.dead) return;
 
                 // 2) Apply / Stack Max-HP% True Damage DoT
-                const key = String(unit.id);
-                const dotPct = snap.dotPctPerStack * opts.dotMult;
-                const execPct = Math.min(0.38, snap.executePct + opts.execBonus);
-                let dot = unitDots[key];
+                var key = String(unit.id);
+                var dotPct = snap.dotPctPerStack * opts.dotMult;
+                var execPct = Math.min(0.38, snap.executePct + opts.execBonus);
+                var dot = unitDots[key];
                 if (!dot) {
                     dot = {
                         dotPctPerStack: dotPct,
@@ -276,23 +364,23 @@ function makeScalingBullet(opts) {
             }
         },
 
-        hitTile(b, build, x, y, initialHealth, direct) {
+        hitTile: function(b, build, x, y, initialHealth, direct) {
             this.super$hitTile(b, build, x, y, initialHealth, direct);
 
             if (!direct || build == null || build.team === b.team || build.dead) return;
 
-            const snap = (b != null && b.data != null && typeof b.data === "object")
+            var snap = (b != null && b.data != null && typeof b.data === "object")
                 ? b.data
                 : computeScalingStats(null, null);
 
-            const ownerBuild = snap.sourceBuild;
+            var ownerBuild = snap.sourceBuild;
             if (ownerBuild != null && ownerBuild.added && !ownerBuild.dead) {
-                const st = getTurretState(ownerBuild);
+                var st = getTurretState(ownerBuild);
                 if (st) st.hitStacks += 1;
             }
 
             // Apply reduced Current-HP% hit damage vs enemy structures
-            const bldgCurDmg = build.health * snap.currentHpPct * opts.curHpMult * 0.35;
+            var bldgCurDmg = build.health * snap.currentHpPct * opts.curHpMult * 0.35;
             if (bldgCurDmg > 0) {
                 build.damage(bldgCurDmg);
             }
@@ -309,23 +397,23 @@ function makeScalingBullet(opts) {
     bullet.frontColor = opts.frontColor;
     bullet.backColor = opts.backColor;
     bullet.trailColor = opts.backColor;
-    bullet.trailLength = 7;
-    bullet.trailWidth = opts.width * 0.22;
+    bullet.trailLength = 10;
+    bullet.trailWidth = opts.width * 0.24;
     bullet.hitColor = opts.backColor;
-    bullet.hitEffect = Fx.hitBulletColor;
-    bullet.despawnEffect = Fx.hitBulletColor;
-    bullet.shootEffect = Fx.shootBig;
-    bullet.knockback = 0.4;
+    bullet.hitEffect = reaperHitEffect;
+    bullet.despawnEffect = reaperHitEffect;
+    bullet.shootEffect = reaperShootEffect;
+    bullet.knockback = 0.5;
     return bullet;
 }
 
 // --- Ammo Bullet Variants ---
-const graphiteBullet = makeScalingBullet({
-    speed: 7.5,
-    flatDamage: 18,
-    lifetime: 36,
+var graphiteBullet = makeScalingBullet({
+    speed: 8.0,
+    flatDamage: 20,
+    lifetime: 38,
     width: 10,
-    height: 15,
+    height: 16,
     ammoMultiplier: 3,
     reloadMultiplier: 1.0,
     curHpMult: 1.0,
@@ -336,12 +424,12 @@ const graphiteBullet = makeScalingBullet({
     backColor: Color.valueOf("64748b")
 });
 
-const titaniumBullet = makeScalingBullet({
-    speed: 8.2,
-    flatDamage: 24,
-    lifetime: 34,
+var titaniumBullet = makeScalingBullet({
+    speed: 8.6,
+    flatDamage: 26,
+    lifetime: 36,
     width: 11,
-    height: 16,
+    height: 18,
     ammoMultiplier: 3,
     reloadMultiplier: 1.15,
     curHpMult: 1.1,
@@ -352,12 +440,12 @@ const titaniumBullet = makeScalingBullet({
     backColor: Color.valueOf("38bdf8")
 });
 
-const plastaniumBullet = makeScalingBullet({
-    speed: 8.0,
-    flatDamage: 28,
-    lifetime: 34,
+var plastaniumBullet = makeScalingBullet({
+    speed: 8.4,
+    flatDamage: 30,
+    lifetime: 36,
     width: 12,
-    height: 17,
+    height: 19,
     ammoMultiplier: 4,
     reloadMultiplier: 1.1,
     curHpMult: 1.25,
@@ -368,12 +456,12 @@ const plastaniumBullet = makeScalingBullet({
     backColor: Color.valueOf("84cc16")
 });
 
-const thoriumBullet = makeScalingBullet({
-    speed: 8.5,
-    flatDamage: 36,
-    lifetime: 33,
+var thoriumBullet = makeScalingBullet({
+    speed: 9.0,
+    flatDamage: 38,
+    lifetime: 35,
     width: 13,
-    height: 19,
+    height: 21,
     ammoMultiplier: 4,
     reloadMultiplier: 1.05,
     curHpMult: 1.3,
@@ -384,12 +472,12 @@ const thoriumBullet = makeScalingBullet({
     backColor: Color.valueOf("ec4899")
 });
 
-const phaseBullet = makeScalingBullet({
-    speed: 9.2,
-    flatDamage: 40,
-    lifetime: 31,
+var phaseBullet = makeScalingBullet({
+    speed: 9.6,
+    flatDamage: 42,
+    lifetime: 33,
     width: 13,
-    height: 20,
+    height: 22,
     ammoMultiplier: 5,
     reloadMultiplier: 1.2,
     curHpMult: 1.35,
@@ -400,12 +488,12 @@ const phaseBullet = makeScalingBullet({
     backColor: Color.valueOf("f43f5e")
 });
 
-const surgeBullet = makeScalingBullet({
-    speed: 9.5,
-    flatDamage: 48,
-    lifetime: 30,
+var surgeBullet = makeScalingBullet({
+    speed: 10.0,
+    flatDamage: 52,
+    lifetime: 32,
     width: 14,
-    height: 21,
+    height: 23,
     ammoMultiplier: 5,
     reloadMultiplier: 1.25,
     curHpMult: 1.45,
@@ -417,41 +505,47 @@ const surgeBullet = makeScalingBullet({
 });
 
 // --- Apex Reaper Scaling Turret Block ---
-const apexReaper = extend(ItemTurret, "apex-reaper", {
-    setBars() {
+var apexReaper = extend(ItemTurret, "apex-reaper", {
+    setBars: function() {
         this.super$setBars();
 
-        this.addBar("scale-power", func(e => new Bar(
-            prov(() => {
-                const st = getTurretState(e);
-                const s = computeScalingStats(st, e);
-                return "Hits: " + st.hitStacks + " | Mats: " + st.materialPower + " | Cur: " + (s.currentHpPct * 100).toFixed(1) + "%";
-            }),
-            prov(() => {
-                const st = getTurretState(e);
-                return computeScalingStats(st, e).glowColor;
-            }),
-            floatp(() => {
-                const st = getTurretState(e);
-                const s = computeScalingStats(st, e);
-                return Mathf.clamp(s.power / 400, 0.05, 1);
-            })
-        )));
+        this.addBar("scale-power", func(function(e) {
+            return new Bar(
+                prov(function() {
+                    var st = getTurretState(e);
+                    var s = computeScalingStats(st, e);
+                    return "T" + s.tier + " | Hits: " + st.hitStacks + " | Mats: " + st.materialPower + " | Cur: " + (s.currentHpPct * 100).toFixed(1) + "%";
+                }),
+                prov(function() {
+                    var st = getTurretState(e);
+                    return computeScalingStats(st, e).glowColor;
+                }),
+                floatp(function() {
+                    var st = getTurretState(e);
+                    var s = computeScalingStats(st, e);
+                    return Mathf.clamp(s.power / 400, 0.05, 1);
+                })
+            );
+        }));
 
-        this.addBar("dot-exec", func(e => new Bar(
-            prov(() => {
-                const st = getTurretState(e);
-                const s = computeScalingStats(st, e);
-                return "True DoT: " + (s.dotPctPerStack * 100).toFixed(1) + "%x" + s.maxDotStacks +
-                    " | Exec <= " + (s.executePct * 100).toFixed(1) + "% (" + st.executes + ")";
-            }),
-            prov(() => Color.valueOf("ff3b5c")),
-            floatp(() => {
-                const st = getTurretState(e);
-                const s = computeScalingStats(st, e);
-                return Mathf.clamp(s.executePct / 0.32, 0.1, 1);
-            })
-        )));
+        this.addBar("dot-exec", func(function(e) {
+            return new Bar(
+                prov(function() {
+                    var st = getTurretState(e);
+                    var s = computeScalingStats(st, e);
+                    return "True DoT: " + (s.dotPctPerStack * 100).toFixed(1) + "%x" + s.maxDotStacks +
+                        " | Exec <= " + (s.executePct * 100).toFixed(1) + "% (" + st.executes + ")";
+                }),
+                prov(function() {
+                    return Color.valueOf("ff3b5c");
+                }),
+                floatp(function() {
+                    var st = getTurretState(e);
+                    var s = computeScalingStats(st, e);
+                    return Mathf.clamp(s.executePct / 0.32, 0.1, 1);
+                })
+            );
+        }));
     }
 });
 
@@ -460,26 +554,32 @@ apexReaper.size = 4;
 apexReaper.health = 3200;
 apexReaper.range = 280;
 apexReaper.reload = 38;
-apexReaper.recoil = 3.0;
+apexReaper.recoil = 2.0;
+apexReaper.recoils = 2; // independent left/right barrel recoil!
 apexReaper.recoilTime = 24;
+apexReaper.cooldownTime = 35;
+apexReaper.shootWarmupSpeed = 0.065;
+apexReaper.minWarmup = 0.65; // wings & rails deploy smoothly before opening fire!
 apexReaper.rotateSpeed = 5.5;
 apexReaper.inaccuracy = 1.2;
 apexReaper.shootCone = 18;
 apexReaper.maxAmmo = 60;
 apexReaper.ammoPerShot = 1;
-apexReaper.shake = 1.6;
+apexReaper.shake = 1.8;
 apexReaper.shoot = new ShootAlternate(10.5);
-apexReaper.shootY = 18;
+apexReaper.shootY = 18.5;
 apexReaper.shootSound = shootSfx;
 apexReaper.ammoUseEffect = Fx.casing3;
 apexReaper.heatColor = Color.valueOf("ff3b8d");
 apexReaper.outlineRadius = 2;
 apexReaper.outlineColor = Color.valueOf("232530");
-apexReaper.coolant = apexReaper.consumeCoolant(0.45);
+apexReaper.coolant = apexReaper.consume(new ConsumeCoolant(0.45));
 apexReaper.coolantMultiplier = 2.0;
 apexReaper.targetAir = true;
 apexReaper.targetGround = true;
 apexReaper.configurable = true;
+apexReaper.alwaysUnlocked = true;
+apexReaper.envEnabled = Env.any;
 apexReaper.category = Category.turret;
 apexReaper.buildVisibility = BuildVisibility.shown;
 apexReaper.requirements = ItemStack.with(
@@ -491,39 +591,128 @@ apexReaper.requirements = ItemStack.with(
     Items.surgeAlloy, 80
 );
 
-// New Horizon-style multi-layer DrawTurret with animated singularity HaloParts over the core
-const reaperDrawer = new DrawTurret();
+// --- New Horizon-Style Multi-Part Mechanical + Geometric Singularity Drawer ---
+var reaperDrawer = new DrawTurret();
 
-const coreHaloOuter = new HaloPart();
-coreHaloOuter.y = -5.5;
-coreHaloOuter.shapes = 4;
-coreHaloOuter.tri = true;
-coreHaloOuter.radius = 2.2;
-coreHaloOuter.radiusTo = 3.4;
-coreHaloOuter.triLength = 0;
-coreHaloOuter.triLengthTo = 6.5;
-coreHaloOuter.haloRadius = 5.5;
-coreHaloOuter.haloRadiusTo = 8.5;
-coreHaloOuter.haloRotateSpeed = 1.6;
-coreHaloOuter.color = Color.valueOf("c084fc");
-coreHaloOuter.colorTo = Color.valueOf("ff3b6b");
-coreHaloOuter.layer = Layer.effect;
-reaperDrawer.parts.add(coreHaloOuter);
+// 1. Armored Side Truss Wings (flare open on warmup exposing violet hydraulic pistons)
+var wingL = new RegionPart("-wing-l");
+wingL.under = true;
+wingL.outline = true;
+wingL.progress = DrawPart.PartProgress.warmup;
+wingL.moveX = -2.8;
+wingL.moveY = 0.5;
+wingL.moveRot = 8;
+wingL.heatColor = Color.valueOf("c084fc");
+reaperDrawer.parts.add(wingL);
 
-const coreRing = new ShapePart();
-coreRing.y = -5.5;
-coreRing.hollow = true;
-coreRing.circle = false;
-coreRing.sides = 6;
-coreRing.radius = 3.0;
-coreRing.radiusTo = 6.8;
-coreRing.stroke = 0.0;
-coreRing.strokeTo = 1.25;
-coreRing.rotateSpeed = -2.2;
-coreRing.color = Color.valueOf("f43f5e");
-coreRing.colorTo = Color.valueOf("e879f9");
-coreRing.layer = Layer.effect;
-reaperDrawer.parts.add(coreRing);
+var wingR = new RegionPart("-wing-r");
+wingR.under = true;
+wingR.outline = true;
+wingR.progress = DrawPart.PartProgress.warmup;
+wingR.moveX = 2.8;
+wingR.moveY = 0.5;
+wingR.moveRot = -8;
+wingR.heatColor = Color.valueOf("c084fc");
+reaperDrawer.parts.add(wingR);
+
+// 2. Twin Split Railgun Barrels (extend on warmup + independent alternating recoil!)
+var barrelR = new RegionPart("-barrel-r");
+barrelR.under = true;
+barrelR.outline = true;
+barrelR.recoilIndex = 0; // matches first ShootAlternate shot (right side)
+barrelR.progress = DrawPart.PartProgress.warmup;
+barrelR.moveX = 0.5;
+barrelR.moveY = 1.6;
+barrelR.heatColor = Color.valueOf("ff3b8d");
+barrelR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -3.8, 0));
+reaperDrawer.parts.add(barrelR);
+
+var barrelL = new RegionPart("-barrel-l");
+barrelL.under = true;
+barrelL.outline = true;
+barrelL.recoilIndex = 1; // matches second ShootAlternate shot (left side)
+barrelL.progress = DrawPart.PartProgress.warmup;
+barrelL.moveX = -0.5;
+barrelL.moveY = 1.6;
+barrelL.heatColor = Color.valueOf("ff3b8d");
+barrelL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -3.8, 0));
+reaperDrawer.parts.add(barrelL);
+
+// 3. Central Violet Plasma Lance (slides forward on warmup)
+var lancePart = new RegionPart("-lance");
+lancePart.under = true;
+lancePart.outline = true;
+lancePart.progress = DrawPart.PartProgress.warmup;
+lancePart.moveY = 2.6;
+lancePart.heatColor = Color.valueOf("e879f9");
+reaperDrawer.parts.add(lancePart);
+
+// 4. Spinning 4-Point Star Flare at the extended Plasma Lance tip
+var lanceSpark = new ShapePart();
+lanceSpark.y = 11.5;
+lanceSpark.sides = 4;
+lanceSpark.hollow = false;
+lanceSpark.radius = 0;
+lanceSpark.radiusTo = 2.6;
+lanceSpark.rotateSpeed = 4.5;
+lanceSpark.progress = DrawPart.PartProgress.warmup;
+lanceSpark.color = Color.valueOf("e879f9");
+lanceSpark.colorTo = Color.white;
+lanceSpark.layer = Layer.effect;
+reaperDrawer.parts.add(lanceSpark);
+
+// 5. Singularity Core Inner Counter-Rotating Hexagon Ring (centered at y = -4.0)
+var coreRingInner = new ShapePart();
+coreRingInner.y = -4.0;
+coreRingInner.hollow = true;
+coreRingInner.circle = false;
+coreRingInner.sides = 6;
+coreRingInner.radius = 2.2;
+coreRingInner.radiusTo = 6.2;
+coreRingInner.stroke = 0;
+coreRingInner.strokeTo = 1.3;
+coreRingInner.rotateSpeed = -2.6;
+coreRingInner.progress = DrawPart.PartProgress.warmup;
+coreRingInner.color = Color.valueOf("f43f5e");
+coreRingInner.colorTo = Color.valueOf("e879f9");
+coreRingInner.layer = Layer.effect;
+reaperDrawer.parts.add(coreRingInner);
+
+// 6. 4-Blade Void Tri-Halo orbiting the Singularity Core
+var coreHaloBlades = new HaloPart();
+coreHaloBlades.y = -4.0;
+coreHaloBlades.shapes = 4;
+coreHaloBlades.tri = true;
+coreHaloBlades.radius = 2.0;
+coreHaloBlades.radiusTo = 3.2;
+coreHaloBlades.triLength = 0;
+coreHaloBlades.triLengthTo = 6.4;
+coreHaloBlades.haloRadius = 4.2;
+coreHaloBlades.haloRadiusTo = 8.0;
+coreHaloBlades.haloRotateSpeed = 2.1;
+coreHaloBlades.progress = DrawPart.PartProgress.warmup;
+coreHaloBlades.color = Color.valueOf("c084fc");
+coreHaloBlades.colorTo = Color.valueOf("ff3b6b");
+coreHaloBlades.layer = Layer.effect;
+reaperDrawer.parts.add(coreHaloBlades);
+
+// 7. 8 Precision Outer Counter-Orbiting Energy Ticks
+var coreOuterTicks = new HaloPart();
+coreOuterTicks.y = -4.0;
+coreOuterTicks.shapes = 8;
+coreOuterTicks.tri = true;
+coreOuterTicks.radius = 1.2;
+coreOuterTicks.radiusTo = 1.8;
+coreOuterTicks.triLength = 0;
+coreOuterTicks.triLengthTo = 3.0;
+coreOuterTicks.haloRadius = 7.5;
+coreOuterTicks.haloRadiusTo = 11.8;
+coreOuterTicks.haloRotateSpeed = -1.2;
+coreOuterTicks.progress = DrawPart.PartProgress.warmup;
+coreOuterTicks.color = Color.valueOf("38bdf8");
+coreOuterTicks.colorTo = Color.valueOf("c084fc");
+coreOuterTicks.layer = Layer.effect;
+reaperDrawer.parts.add(coreOuterTicks);
 
 apexReaper.drawer = reaperDrawer;
 
@@ -539,136 +728,189 @@ if (Items.tungsten != null) apexReaper.ammoTypes.put(Items.tungsten, thoriumBull
 if (Items.carbide != null) apexReaper.ammoTypes.put(Items.carbide, surgeBullet);
 apexReaper.limitRange(8);
 
-// Make visible on both Serpulo and Erekir in Mindustry v8
-if (apexReaper.shownPlanets != null && Planets.serpulo != null) {
-    apexReaper.shownPlanets.add(Planets.serpulo);
-    if (Planets.erekir != null) apexReaper.shownPlanets.add(Planets.erekir);
+// Ensure visibility on Serpulo, Erekir, and every planet in Mindustry v8
+if (apexReaper.shownPlanets != null) {
+    Vars.content.planets().each(cons(function(p) {
+        apexReaper.shownPlanets.add(p);
+    }));
 }
 
 // Config handler for toggling Excess Material Infusion mode
 apexReaper.config(java.lang.Boolean, new Cons2({
-    get(build, val) {
-        const st = getTurretState(build);
-        if (st) st.infuseExcess = val.booleanValue();
+    get: function(build, val) {
+        var st = getTurretState(build);
+        if (st) st.infuseExcess = (val != null && typeof val.booleanValue === "function") ? val.booleanValue() : Boolean(val);
     }
 }));
 
 // --- Custom Turret Building Instance ---
-apexReaper.buildType = () => extend(ItemTurret.ItemTurretBuild, apexReaper, {
-    baseReloadSpeed() {
-        const st = getTurretState(this);
-        const s = computeScalingStats(st, this);
-        return this.super$baseReloadSpeed() * s.reloadMult;
-    },
+apexReaper.buildType = function() {
+    return extend(ItemTurret.ItemTurretBuild, apexReaper, {
+        baseReloadSpeed: function() {
+            var st = getTurretState(this);
+            var s = computeScalingStats(st, this);
+            return this.super$baseReloadSpeed() * s.reloadMult;
+        },
 
-    handleBullet(bullet, offsetX, offsetY, angleOffset) {
-        this.super$handleBullet(bullet, offsetX, offsetY, angleOffset);
-        if (bullet != null) {
-            const st = getTurretState(this);
-            bullet.data = computeScalingStats(st, this);
-        }
-    },
-
-    acceptItem(source, item) {
-        if (this.super$acceptItem(source, item)) return true;
-        const st = getTurretState(this);
-        return st != null && st.infuseExcess && item != null;
-    },
-
-    acceptStack(item, amount, source) {
-        const st = getTurretState(this);
-        if (st != null && st.infuseExcess && item != null) {
-            return amount;
-        }
-        return this.super$acceptStack(item, amount, source);
-    },
-
-    handleItem(source, item) {
-        const st = getTurretState(this);
-        if (st != null && item != null) {
-            st.materialPower += getMaterialWeight(item);
-            if (item === Items.phaseFabric) st.phaseBonus += 1;
-            if (item === Items.surgeAlloy) st.surgeBonus += 1;
-        }
-
-        if (this.super$acceptItem(source, item)) {
-            this.super$handleItem(source, item);
-        } else if (item != null && !Vars.headless && Mathf.chance(0.45)) {
-            infuseEffect.at(this.x, this.y, 0, item.color);
-        }
-    },
-
-    buildConfiguration(table) {
-        const self = this;
-        const cell = table.button(Icon.download, Styles.clearTogglei, run(() => {
-            const st = getTurretState(self);
-            self.configure(java.lang.Boolean.valueOf(!st.infuseExcess));
-        })).size(42).update(cons(btn => {
-            const st = getTurretState(self);
-            btn.setChecked(st != null && st.infuseExcess);
-        }));
-        if (typeof cell.tooltip === "function") {
-            cell.tooltip("Infuse Excess Materials (devour incoming items to permanently scale)");
-        }
-    },
-
-    config() {
-        const st = getTurretState(this);
-        return java.lang.Boolean.valueOf(st != null && st.infuseExcess);
-    },
-
-    draw() {
-        this.super$draw();
-
-        // Draw evolving orbital energy ring reflecting current scale power
-        const st = getTurretState(this);
-        const s = computeScalingStats(st, this);
-        if (s.power > 0 || (st && st.infuseExcess)) {
-            const intensity = Mathf.clamp(s.power / 250, 0.25, 1.0);
-            Draw.z(Layer.turret + 0.2);
-            Draw.color(s.glowColor, intensity * 0.85);
-            Lines.stroke(1.2 + intensity * 1.2);
-            const ringRad = 18.5 + Mathf.sin(Time.time * 0.08) * 1.2;
-            Lines.poly(this.x, this.y, 6, ringRad, Time.time * (0.9 + intensity * 1.8));
-            if (st && st.infuseExcess) {
-                Draw.color(Color.white, 0.45);
-                Lines.stroke(0.95);
-                Lines.circle(this.x, this.y, ringRad + 3.2);
+        handleBullet: function(bullet, offsetX, offsetY, angleOffset) {
+            this.super$handleBullet(bullet, offsetX, offsetY, angleOffset);
+            if (bullet != null) {
+                var st = getTurretState(this);
+                bullet.data = computeScalingStats(st, this);
             }
-            Draw.reset();
+        },
+
+        acceptItem: function(source, item) {
+            if (this.super$acceptItem(source, item)) return true;
+            var st = getTurretState(this);
+            return st != null && st.infuseExcess && item != null;
+        },
+
+        acceptStack: function(item, amount, source) {
+            var st = getTurretState(this);
+            if (st != null && st.infuseExcess && item != null) {
+                return amount;
+            }
+            return this.super$acceptStack(item, amount, source);
+        },
+
+        handleItem: function(source, item) {
+            var st = getTurretState(this);
+            if (st != null && item != null) {
+                st.materialPower += getMaterialWeight(item);
+                if (item === Items.phaseFabric) st.phaseBonus += 1;
+                if (item === Items.surgeAlloy) st.surgeBonus += 1;
+            }
+
+            if (this.super$acceptItem(source, item)) {
+                this.super$handleItem(source, item);
+            } else if (item != null && !Vars.headless && Mathf.chance(0.5)) {
+                infuseEffect.at(this.x, this.y, 0, item.color);
+            }
+        },
+
+        buildConfiguration: function(table) {
+            var self = this;
+            var cell = table.button(Icon.download, Styles.clearTogglei, run(function() {
+                var st = getTurretState(self);
+                self.configure(java.lang.Boolean.valueOf(!st.infuseExcess));
+            })).size(42).update(cons(function(btn) {
+                var st = getTurretState(self);
+                btn.setChecked(st != null && st.infuseExcess);
+            }));
+            if (typeof cell.tooltip === "function") {
+                cell.tooltip("Infuse Excess Materials (devour incoming items to permanently scale)");
+            }
+        },
+
+        config: function() {
+            var st = getTurretState(this);
+            return java.lang.Boolean.valueOf(st != null && st.infuseExcess);
+        },
+
+        draw: function() {
+            this.super$draw();
+
+            // Dynamic Tier-Evolving New Horizon Animations around the turret
+            var st = getTurretState(this);
+            var s = computeScalingStats(st, this);
+            var warm = this.warmup();
+            var t = Time.time;
+
+            if (s.power > 0 || warm > 0.05 || (st && st.infuseExcess)) {
+                var intensity = Mathf.clamp(s.power / 250 + warm * 0.35, 0.28, 1.0);
+                Draw.z(Layer.effect);
+
+                // Tier 1+: Rotating hexagonal aura ring
+                var ringRad = 18.0 + Mathf.sin(t * 0.07) * 1.1;
+                Draw.color(s.glowColor, intensity * 0.72);
+                Lines.stroke(1.1 + intensity * 0.9);
+                Lines.poly(this.x, this.y, 6, ringRad, t * (0.8 + s.tier * 0.35));
+
+                // Tier 2+: Secondary counter-rotating diamond sigil
+                if (s.tier >= 2 || warm > 0.5) {
+                    Draw.color(Color.white, s.glowColor, 0.55);
+                    Draw.alpha(intensity * 0.55);
+                    Lines.stroke(0.9 + warm * 0.6);
+                    Lines.poly(this.x, this.y, 4, ringRad + 2.6, -t * 1.35 + 45);
+                }
+
+                // Tier 3+: Orbiting Void Energy Nodes / Reaper Shards
+                if (s.tier >= 3) {
+                    var orbCount = s.tier >= 4 ? 4 : 3;
+                    var orbDist = 21.5 + Mathf.sin(t * 0.1) * 1.2;
+                    for (var i = 0; i < orbCount; i++) {
+                        var ang = t * (1.8 + s.tier * 0.35) + i * (360 / orbCount);
+                        var ox = this.x + Angles.trnsx(ang, orbDist);
+                        var oy = this.y + Angles.trnsy(ang, orbDist);
+                        Draw.color(s.glowColor, 0.9);
+                        Drawf.tri(ox, oy, 2.6, 5.8, ang + 90);
+                        Draw.color(Color.white, 0.85);
+                        Fill.circle(ox, oy, 1.3);
+                    }
+                }
+
+                // Energy charge filaments from Singularity Core to Twin Railgun Muzzles when warmed up!
+                if (warm > 0.25) {
+                    var rot = this.rotation;
+                    var cx = this.x + Angles.trnsx(rot - 90, 0, -4.0);
+                    var cy = this.y + Angles.trnsy(rot - 90, 0, -4.0);
+                    var pulse = 0.55 + 0.45 * Mathf.sin(t * 0.25);
+                    for (var side = -1; side <= 1; side += 2) {
+                        var mx = this.x + Angles.trnsx(rot - 90, side * 5.6, 17.5);
+                        var my = this.y + Angles.trnsy(rot - 90, side * 5.6, 17.5);
+                        Draw.color(s.glowColor, warm * pulse * 0.6);
+                        Lines.stroke(0.9 + warm * 0.9);
+                        Lines.line(cx, cy, mx, my);
+                        Draw.color(Color.white, warm * pulse * 0.75);
+                        Fill.circle(mx, my, 1.2 + warm * 1.1);
+                    }
+                }
+
+                // Contracting Material Intake Vortex when Infuse Excess Mode is ON
+                if (st && st.infuseExcess) {
+                    var phase = (t * 0.03) % 1.0;
+                    var inRad = 22.0 * (1.0 - phase) + 4.0;
+                    Draw.color(Color.white, (1.0 - phase) * 0.55);
+                    Lines.stroke(1.1);
+                    Lines.circle(this.x, this.y, inRad);
+                }
+
+                Draw.reset();
+            }
+        },
+
+        onRemoved: function() {
+            this.super$onRemoved();
+            delete turretStates[String(this.id)];
+        },
+
+        version: function() {
+            return 3;
+        },
+
+        write: function(write) {
+            this.super$write(write);
+            var st = getTurretState(this);
+            write.i(st.hitStacks);
+            write.i(st.materialPower);
+            write.i(st.phaseBonus);
+            write.i(st.surgeBonus);
+            write.i(st.executes);
+            write.bool(st.infuseExcess);
+        },
+
+        read: function(read, revision) {
+            this.super$read(read, revision);
+            var st = getTurretState(this);
+            if (revision >= 3) {
+                st.hitStacks = read.i();
+                st.materialPower = read.i();
+                st.phaseBonus = read.i();
+                st.surgeBonus = read.i();
+                st.executes = read.i();
+                st.infuseExcess = read.bool();
+            }
         }
-    },
-
-    onRemoved() {
-        this.super$onRemoved();
-        delete turretStates[String(this.id)];
-    },
-
-    version() {
-        return 3;
-    },
-
-    write(write) {
-        this.super$write(write);
-        const st = getTurretState(this);
-        write.i(st.hitStacks);
-        write.i(st.materialPower);
-        write.i(st.phaseBonus);
-        write.i(st.surgeBonus);
-        write.i(st.executes);
-        write.bool(st.infuseExcess);
-    },
-
-    read(read, revision) {
-        this.super$read(read, revision);
-        const st = getTurretState(this);
-        if (revision >= 3) {
-            st.hitStacks = read.i();
-            st.materialPower = read.i();
-            st.phaseBonus = read.i();
-            st.surgeBonus = read.i();
-            st.executes = read.i();
-            st.infuseExcess = read.bool();
-        }
-    }
-});
+    });
+};
