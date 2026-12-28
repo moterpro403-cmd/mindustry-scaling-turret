@@ -205,13 +205,56 @@ var executeEffect = new Effect(42, 160, cons(function(e) {
     }));
 }));
 
-var voidTickEffect = new Effect(24, cons(function(e) {
+var COL_VOID_DARK = Color.valueOf("6d28d9");
+var COL_VOID_MID = Color.valueOf("a855f7");
+var COL_VOID_BRIGHT = Color.valueOf("e879f9");
+var COL_CRIMSON = Color.valueOf("ff2a55");
+var COL_LOCKON = Color.valueOf("ff1e4d");
+
+var voidApplyEffect = new Effect(22, 80, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    Draw.color(Color.valueOf("e879f9"), Color.valueOf("6d28d9"), fin);
-    Fill.poly(e.x, e.y + fin * 6, 4, fout * 2.8, 45 + fin * 90);
-    Lines.stroke(fout * 1.1);
-    Lines.circle(e.x, e.y, 1.5 + fin * 5.5);
+    // Contracting violet-crimson fracture diamond snapping onto the target
+    Draw.color(COL_VOID_BRIGHT, COL_CRIMSON, fin);
+    Lines.stroke(fout * 2.4);
+    Lines.poly(e.x, e.y, 4, 3 + fout * 18, 45 + fin * 45);
+    // 4 razor inward corner flashes
+    for (var i = 0; i < 4; i++) {
+        var ang = i * 90 + 45;
+        var d = 4 + fout * 14;
+        Drawf.tri(e.x + Angles.trnsx(ang, d), e.y + Angles.trnsy(ang, d), 2.2 * fout, 7.5 * fout, ang + 180);
+    }
+}));
+
+var voidTickEffect = new Effect(28, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    // Rising glowing void rune diamond + ripple ring
+    Draw.color(COL_VOID_BRIGHT, COL_VOID_DARK, fin);
+    Fill.poly(e.x, e.y + fin * 9, 4, fout * 3.0, 45 + fin * 110);
+    Draw.color(COL_CRIMSON, COL_VOID_DARK, fin);
+    Lines.stroke(fout * 1.15);
+    Lines.circle(e.x, e.y + fin * 4, 1.5 + fin * 6.5);
+}));
+
+var voidPulseEffect = new Effect(26, 100, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var rad = Math.max(6, e.rotation * 0.55) + fin * (8 + e.rotation * 0.45);
+    // Expanding dark-violet / crimson true-damage melt wave
+    Draw.color(COL_VOID_MID, COL_CRIMSON, fin);
+    Lines.stroke(fout * 2.2);
+    Lines.circle(e.x, e.y, rad);
+    Lines.stroke(fout * 1.3);
+    Lines.poly(e.x, e.y, 6, rad * 0.78, fin * 60);
+    // Tiny jagged void arcs bursting off the armor
+    Draw.color(Color.white, COL_VOID_BRIGHT, fin);
+    Angles.randLenVectors(e.id, 6, 3 + fin * (10 + e.rotation * 0.45), new Floatc2({
+        get: function(x, y) {
+            Lines.stroke(fout * 1.3);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 2 + fout * 4.5);
+        }
+    }));
 }));
 
 var infuseEffect = new Effect(24, 90, cons(function(e) {
@@ -256,7 +299,7 @@ function tryExecuteUnit(unit, execPct, sourceBuild) {
     return false;
 }
 
-// --- Custom StatusEffect: Max-Health % True Damage DoT + Execute ---
+// --- Custom StatusEffect: Max-Health % True Damage DoT + Execute + Rich Live VFX ---
 var voidCorrosion = extend(StatusEffect, "void-corrosion", {
     // Signature works on both v7 (Unit, float) and v8 (Unit, StatusEntry)
     update: function(unit, entryOrTime) {
@@ -270,6 +313,7 @@ var voidCorrosion = extend(StatusEffect, "void-corrosion", {
                 dotPctPerStack: 0.015,
                 stacks: 1,
                 execPct: 0.10,
+                pulseTimer: 0,
                 sourceBuild: null
             };
             unitDots[key] = dot;
@@ -286,14 +330,95 @@ var voidCorrosion = extend(StatusEffect, "void-corrosion", {
             unit.damagePierce(trueDmgPerTick * hm * safeRuleMult, false);
         }
 
-        // Visual void-burn particles
-        if (!Vars.headless && Mathf.chanceDelta(0.22 + dot.stacks * 0.05)) {
-            Tmp.v1.rnd(Mathf.range(unit.type.hitSize * 0.55));
-            voidTickEffect.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y);
+        // Visual void-burn particles & periodic true-damage melt waves
+        if (!Vars.headless) {
+            if (Mathf.chanceDelta(0.26 + dot.stacks * 0.06)) {
+                Tmp.v1.rnd(Mathf.range(unit.type.hitSize * 0.55));
+                voidTickEffect.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y);
+            }
+            dot.pulseTimer = (dot.pulseTimer || 0) + Time.delta;
+            var pulseInterval = Math.max(16, 36 - dot.stacks * 2);
+            if (dot.pulseTimer >= pulseInterval) {
+                dot.pulseTimer = 0;
+                voidPulseEffect.at(unit.x, unit.y, unit.type.hitSize);
+            }
         }
 
         // Low-Health Execute check on every DoT tick
         tryExecuteUnit(unit, dot.execPct, dot.sourceBuild);
+    },
+
+    // Live per-frame animated void aura, orbiting stack shards & crimson execute lock-on reticle
+    draw: function(unit) {
+        if (unit == null || unit.dead) return;
+
+        var dot = unitDots[String(unit.id)];
+        var stacks = dot ? dot.stacks : 1;
+        var execPct = dot ? dot.execPct : 0.10;
+        var t = Time.time;
+        var hitRad = Math.max(6, unit.hitSize * 0.62);
+        var intensity = Mathf.clamp(0.45 + stacks * 0.08, 0.45, 1.0);
+        var hpFrac = unit.maxHealth > 0 ? (unit.health / unit.maxHealth) : 1;
+        var nearExec = hpFrac <= Math.min(0.95, execPct * 1.9);
+
+        Draw.z(Layer.effect);
+
+        // 1. Rotating outer Void Fracture Hex Ring (spins faster per stack)
+        var ringRad = hitRad + 3.2 + Mathf.sin(t * 0.12) * 0.9;
+        Draw.color(COL_VOID_MID, COL_CRIMSON, nearExec ? 0.75 : Mathf.clamp(stacks / 10, 0, 0.65));
+        Draw.alpha(intensity * 0.78);
+        Lines.stroke(0.95 + Math.min(1.4, stacks * 0.16));
+        Lines.poly(unit.x, unit.y, 6, ringRad, t * (1.2 + stacks * 0.35));
+
+        // 2. Orbiting Void Crystal Shards representing active DoT stacks (1..8 visible shards)
+        var shardCount = Math.min(8, Math.max(1, stacks));
+        var shardDist = ringRad + 2.2;
+        for (var i = 0; i < shardCount; i++) {
+            var ang = -t * (1.8 + stacks * 0.25) + i * (360 / shardCount);
+            var sx = unit.x + Angles.trnsx(ang, shardDist);
+            var sy = unit.y + Angles.trnsy(ang, shardDist);
+            Draw.color(nearExec ? COL_CRIMSON : COL_VOID_BRIGHT, 0.92);
+            Drawf.tri(sx, sy, 1.9, 4.8, ang + 90);
+            Draw.color(Color.white, 0.8);
+            Fill.circle(sx, sy, 0.9);
+        }
+
+        // 3. High-Stack Corruption Sigil (counter-rotating inner diamond + void glow at 3+ stacks)
+        if (stacks >= 3) {
+            Draw.color(COL_VOID_DARK, 0.22 + Math.min(0.25, stacks * 0.03));
+            Fill.circle(unit.x, unit.y, hitRad * 0.65);
+
+            Draw.color(COL_VOID_BRIGHT, 0.65);
+            Lines.stroke(0.9);
+            Lines.poly(unit.x, unit.y, 4, hitRad * 0.85, -t * 2.1 + 45);
+        }
+
+        // 4. EXECUTE DANGER-ZONE RETICLE: pulsing crimson converging guillotine brackets!
+        if (nearExec) {
+            var pulse = 0.55 + 0.45 * Mathf.sin(t * 0.35);
+            var lockRad = hitRad + 5.5 - pulse * 2.2;
+            Draw.color(COL_LOCKON, 0.75 + pulse * 0.25);
+            Lines.stroke(1.4 + pulse * 0.8);
+            Lines.circle(unit.x, unit.y, lockRad);
+
+            // 4 converging crimson execute arrowheads + inner X flash
+            for (var j = 0; j < 4; j++) {
+                var a2 = t * 2.4 + j * 90 + 45;
+                var bx = unit.x + Angles.trnsx(a2, lockRad + 3.0);
+                var by = unit.y + Angles.trnsy(a2, lockRad + 3.0);
+                Drawf.tri(bx, by, 2.8, 6.2, a2 + 180);
+            }
+
+            // Faint pulsing crimson X warning across the unit
+            var xLen = hitRad * 0.55;
+            Draw.color(Color.white, COL_LOCKON, 0.55);
+            Draw.alpha(0.45 + pulse * 0.4);
+            Lines.stroke(1.2);
+            Lines.line(unit.x - xLen, unit.y - xLen, unit.x + xLen, unit.y + xLen);
+            Lines.line(unit.x + xLen, unit.y - xLen, unit.x - xLen, unit.y + xLen);
+        }
+
+        Draw.reset();
     },
 
     onRemoved: function(unit) {
@@ -303,9 +428,12 @@ var voidCorrosion = extend(StatusEffect, "void-corrosion", {
     }
 });
 
-voidCorrosion.color = Color.valueOf("a855f7");
+voidCorrosion.color = COL_VOID_MID;
 voidCorrosion.effect = Fx.none;
 voidCorrosion.effectChance = 0;
+voidCorrosion.applyEffect = voidApplyEffect;
+voidCorrosion.applyExtend = true;
+voidCorrosion.parentizeApplyEffect = true;
 voidCorrosion.damage = 0; // handled in custom update() as Max-HP% true damage
 voidCorrosion.show = true;
 
@@ -348,6 +476,7 @@ function makeScalingBullet(opts) {
                         dotPctPerStack: dotPct,
                         stacks: 1,
                         execPct: execPct,
+                        pulseTimer: 0,
                         sourceBuild: ownerBuild
                     };
                     unitDots[key] = dot;
@@ -394,6 +523,10 @@ function makeScalingBullet(opts) {
     bullet.height = opts.height;
     bullet.ammoMultiplier = opts.ammoMultiplier;
     bullet.reloadMultiplier = opts.reloadMultiplier;
+    if (opts.homingPower) {
+        bullet.homingPower = opts.homingPower;
+        bullet.homingRange = 80;
+    }
     bullet.frontColor = opts.frontColor;
     bullet.backColor = opts.backColor;
     bullet.trailColor = opts.backColor;
@@ -407,7 +540,72 @@ function makeScalingBullet(opts) {
     return bullet;
 }
 
-// --- Ammo Bullet Variants ---
+// --- Ammo Bullet Variants (Wave 1 Early-Game -> Endgame) ---
+var copperBullet = makeScalingBullet({
+    speed: 7.4,
+    flatDamage: 12,
+    lifetime: 40,
+    width: 9,
+    height: 14,
+    ammoMultiplier: 2,
+    reloadMultiplier: 0.95,
+    curHpMult: 0.85,
+    dotMult: 0.85,
+    execBonus: 0.0,
+    dotDuration: 210,
+    frontColor: Color.valueOf("fed7aa"),
+    backColor: Color.valueOf("ea580c")
+});
+
+var leadBullet = makeScalingBullet({
+    speed: 7.6,
+    flatDamage: 14,
+    lifetime: 39,
+    width: 9,
+    height: 15,
+    ammoMultiplier: 2,
+    reloadMultiplier: 1.0,
+    curHpMult: 0.9,
+    dotMult: 0.9,
+    execBonus: 0.0,
+    dotDuration: 220,
+    frontColor: Color.valueOf("ddd6fe"),
+    backColor: Color.valueOf("8b5cf6")
+});
+
+var coalBullet = makeScalingBullet({
+    speed: 7.6,
+    flatDamage: 16,
+    lifetime: 39,
+    width: 10,
+    height: 15,
+    ammoMultiplier: 3,
+    reloadMultiplier: 0.98,
+    curHpMult: 0.95,
+    dotMult: 1.05,
+    execBonus: 0.0,
+    dotDuration: 240,
+    frontColor: Color.valueOf("fde68a"),
+    backColor: Color.valueOf("dc2626")
+});
+
+var siliconBullet = makeScalingBullet({
+    speed: 8.4,
+    flatDamage: 19,
+    lifetime: 37,
+    width: 10,
+    height: 16,
+    ammoMultiplier: 3,
+    reloadMultiplier: 1.12,
+    homingPower: 0.06,
+    curHpMult: 1.0,
+    dotMult: 1.0,
+    execBonus: 0.005,
+    dotDuration: 240,
+    frontColor: Color.valueOf("e0f2fe"),
+    backColor: Color.valueOf("6366f1")
+});
+
 var graphiteBullet = makeScalingBullet({
     speed: 8.0,
     flatDamage: 20,
@@ -583,12 +781,8 @@ apexReaper.envEnabled = Env.any;
 apexReaper.category = Category.turret;
 apexReaper.buildVisibility = BuildVisibility.shown;
 apexReaper.requirements = ItemStack.with(
-    Items.copper, 450,
-    Items.graphite, 220,
-    Items.titanium, 200,
-    Items.silicon, 180,
-    Items.thorium, 160,
-    Items.surgeAlloy, 80
+    Items.copper, 90,
+    Items.lead, 65
 );
 
 // --- New Horizon-Style Multi-Part Mechanical + Geometric Singularity Drawer ---
@@ -716,8 +910,15 @@ reaperDrawer.parts.add(coreOuterTicks);
 
 apexReaper.drawer = reaperDrawer;
 
-// Populate ammoTypes directly (avoids Rhino varargs apply ambiguity)
+// Populate ammoTypes directly (early-game Copper/Lead/Coal/Scrap through endgame Surge/Carbide)
+apexReaper.ammoTypes.put(Items.copper, copperBullet);
+apexReaper.ammoTypes.put(Items.lead, leadBullet);
+apexReaper.ammoTypes.put(Items.scrap, leadBullet);
+apexReaper.ammoTypes.put(Items.coal, coalBullet);
 apexReaper.ammoTypes.put(Items.graphite, graphiteBullet);
+apexReaper.ammoTypes.put(Items.silicon, siliconBullet);
+apexReaper.ammoTypes.put(Items.metaglass, siliconBullet);
+apexReaper.ammoTypes.put(Items.pyratite, coalBullet);
 apexReaper.ammoTypes.put(Items.titanium, titaniumBullet);
 apexReaper.ammoTypes.put(Items.plastanium, plastaniumBullet);
 apexReaper.ammoTypes.put(Items.thorium, thoriumBullet);
