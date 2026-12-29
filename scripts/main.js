@@ -3766,6 +3766,392 @@ pdBullet.maxRange = 480;
 pdBullet.damage = 550;
 aegisPrismPD.bullet = pdBullet;
 
+// --- 6. Built-In Starboard Prow Spinal Cannon (x = +38.8, y = +142.0, muzzle at +172.0 inside the twin bow prongs!) ---
+var prowSpinalChargeFx = new Effect(26, 90, cons(function(e) {
+    var fin = e.fin();
+    var collapse = e.fout(Interp.pow2Out);
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(COL_ANCIENT_GOLD, Color.white, fin * 0.6);
+    Lines.stroke(0.9 + fin * 1.8);
+    Lines.circle(e.x, e.y, 4 + collapse * 24);
+    Draw.color(Color.white, fin);
+    Fill.circle(e.x, e.y, 2.0 + fin * 4.5);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 1.0 + fin * 2.4);
+    Draw.reset();
+}));
+prowSpinalChargeFx.followParent = true;
+
+var prowSpinalShootFx = new Effect(16, 110, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+    Drawf.tri(e.x, e.y, 6.5 * fout, 38 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 4.0 * fout, 14 * fout, e.rotation + 180);
+    Lines.stroke(fout * 2.0);
+    Lines.circle(e.x, e.y, 4 + Interp.pow2Out.apply(fin) * 20);
+    Draw.reset();
+}));
+
+// Hit-only Spinal Cannon Impact: NH sharpBlast + square45 + FlameOut destroySparks in Pale Gold, White & Black!
+var prowSpinalHitFx = new Effect(44, 620, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var range = 95;
+    fxRand.setSeed(e.id + 771);
+
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+    Lines.stroke(fout * 5.0);
+    Lines.square(e.x, e.y, 12 + Interp.pow3Out.apply(fin) * 76, 45);
+
+    // FlameOut destroySparks directional forward spray
+    var fin2 = Mathf.clamp(e.time / 12.0);
+    Lines.stroke(2.6 * fout);
+    for (var s = 0; s < 14; s++) {
+        var re = Math.pow(fxRand.nextFloat(), 1.5);
+        var ang = re * 80 * (fxRand.nextFloat() > 0.5 ? 1 : -1);
+        var dst = (45 + 160 * Math.pow(fxRand.nextFloat(), 1 + re * 0.5)) * Interp.pow3Out.apply(fin);
+        var vx = Angles.trnsx(e.rotation + ang, dst);
+        var vy = Angles.trnsy(e.rotation + ang, dst);
+        Draw.color(Color.white, COL_ANCIENT_GOLD, Interp.pow2In.apply(fin));
+        Lines.lineAngle(e.x + vx, e.y + vy, e.rotation + ang, 22 * fout);
+    }
+
+    // NH sharpBlast dark-cored radial spears
+    var fInv = 1.0 + Interp.pow2OutInverse.apply(fout);
+    Angles.randLenVectors(e.id, 10, range / 8, range * fInv * 0.5, new Floatc2({
+        get: function(x, y) {
+            var a = Mathf.angle(x, y);
+            var w = Interp.pow2Out.apply(fout) * fxRand.random(range / 11, range / 6) * fout;
+            var l = fxRand.random(range * 0.55, range * 1.15) * fout;
+            Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, fin * 0.45);
+            Drawf.tri(e.x + x, e.y + y, w, (range / 3.0) * Interp.pow2In.apply(fout), a - 180);
+            Drawf.tri(e.x + x, e.y + y, w, l, a);
+            Draw.color(Color.black);
+            var w2 = w * fout;
+            Drawf.tri(e.x + x, e.y + y, w2 * 0.5, (range / 3.0) * Interp.pow2In.apply(fout) * 0.85 * fout, a - 180);
+            Drawf.tri(e.x + x, e.y + y, w2 * 0.5, l / 1.5 * fout, a);
+        }
+    }));
+
+    // Snappy white-gold 4-point impact gleam
+    if (fin2 < 1.0) {
+        Draw.z(Layer.effect + 0.09);
+        Draw.color(Color.white, COL_ANCIENT_GOLD, fin2 * 0.4);
+        for (var i = 0; i < 4; i++) {
+            Drawf.tri(e.x, e.y, 14 * (1.0 - fin2), 75 + 95 * fin2, e.rotation + i * 90);
+        }
+    }
+    Drawf.light(e.x, e.y, 180 * fout, COL_ANCIENT_GOLD, 0.9);
+    Draw.reset();
+}));
+
+var prowSpinalBullet = extend(BasicBulletType, {
+    draw: function(b) {
+        this.drawTrail(b);
+        var rot = b.rotation();
+        Draw.z(Layer.bullet + 0.06);
+        Draw.color(COL_ANCIENT_GOLD);
+        Drawf.tri(b.x, b.y, 11.5, 46.0, rot);
+        Drawf.tri(b.x, b.y, 11.5, 18.0, rot + 180);
+        Draw.color(Color.white);
+        Drawf.tri(b.x, b.y, 6.2, 34.0, rot);
+        Drawf.tri(b.x, b.y, 6.2, 12.0, rot + 180);
+        Draw.color(Color.black);
+        Drawf.tri(b.x, b.y, 3.0, 22.0, rot);
+        Drawf.tri(b.x, b.y, 3.0, 8.0, rot + 180);
+        Drawf.light(b.x, b.y, 52, COL_ANCIENT_GOLD, 0.8);
+        Draw.reset();
+    },
+
+    hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
+        this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
+        if (b != null && isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 2);
+            siphonSovereign(b.owner, 900, 1200, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.7);
+            if (entity instanceof Unit && !entity.dead) {
+                var snap = computeScalingStats(getTurretState(b.owner), b.owner);
+                var dot = applyVoidStacks(entity, snap, 1.35, 0.025, 280, 2);
+                if (dot) tryExecuteUnit(entity, dot.execPct, b.owner, 0);
+            }
+        }
+    }
+});
+prowSpinalBullet.speed = 28.0;
+prowSpinalBullet.lifetime = 48; // 1,344 wu true long-range spinal railgun
+prowSpinalBullet.damage = 1650;
+prowSpinalBullet.width = 16;
+prowSpinalBullet.height = 54;
+prowSpinalBullet.frontColor = Color.white;
+prowSpinalBullet.backColor = COL_ANCIENT_GOLD;
+prowSpinalBullet.trailColor = COL_ANCIENT_GOLD;
+prowSpinalBullet.trailLength = 26;
+prowSpinalBullet.trailWidth = 3.4;
+prowSpinalBullet.hitColor = COL_ANCIENT_GOLD;
+prowSpinalBullet.chargeEffect = prowSpinalChargeFx;
+prowSpinalBullet.shootEffect = prowSpinalShootFx;
+prowSpinalBullet.hitEffect = prowSpinalHitFx;
+prowSpinalBullet.despawnEffect = prowSpinalHitFx;
+prowSpinalBullet.hitSound = solarHitSfx;
+prowSpinalBullet.hitSoundVolume = 0.85;
+prowSpinalBullet.hitShake = 8.5;
+prowSpinalBullet.pierce = true;
+prowSpinalBullet.pierceArmor = true;
+prowSpinalBullet.pierceBuilding = true;
+prowSpinalBullet.pierceCap = 6;
+prowSpinalBullet.pierceDamageFactor = 0.12;
+prowSpinalBullet.lightning = 2;
+prowSpinalBullet.lightningLength = 14;
+prowSpinalBullet.lightningDamage = 280;
+prowSpinalBullet.lightningColor = COL_ANCIENT_GOLD;
+
+var prowSpinalCannon = new Weapon("");
+prowSpinalCannon.mirror = false;
+prowSpinalCannon.rotate = false; // Fixed spinal bow cannon — never turns, only fires straight ahead!
+prowSpinalCannon.baseRotation = 0;
+prowSpinalCannon.predictTarget = true;
+prowSpinalCannon.top = true;
+prowSpinalCannon.x = 38.8;
+prowSpinalCannon.y = 142.0;
+prowSpinalCannon.shootY = 30.0; // Muzzle exits right at the bow prong tip (+172 wu)
+prowSpinalCannon.reload = 135;
+prowSpinalCannon.cooldownTime = 70;
+prowSpinalCannon.shootWarmupSpeed = 0.06;
+prowSpinalCannon.minWarmup = 0.55;
+prowSpinalCannon.shootCone = 9; // Strictly only fires when target is lined up at the bow!
+prowSpinalCannon.shake = 7.0;
+prowSpinalCannon.parentizeEffects = true;
+prowSpinalCannon.chargeSound = lanceChargeSfx;
+prowSpinalCannon.shootSound = lanceSfx;
+var prowSpinalPattern = new ShootPattern();
+prowSpinalPattern.shots = 1;
+prowSpinalPattern.firstShotDelay = 28;
+prowSpinalCannon.shoot = prowSpinalPattern;
+prowSpinalCannon.bullet = prowSpinalBullet;
+
+// Recessed glowing rail-channel charge emitter seated inside the starboard bow prong
+var prowChargeCore = new ShapePart();
+prowChargeCore.y = 14.0;
+prowChargeCore.sides = 4;
+prowChargeCore.hollow = false;
+prowChargeCore.radius = 0;
+prowChargeCore.radiusTo = 6.2;
+prowChargeCore.rotateSpeed = 4.2;
+prowChargeCore.progress = DrawPart.PartProgress.warmup;
+prowChargeCore.color = COL_ANCIENT_GOLD;
+prowChargeCore.colorTo = Color.white;
+prowChargeCore.layer = Layer.effect;
+prowSpinalCannon.parts.add(prowChargeCore);
+
+var prowChargeHalo = new HaloPart();
+prowChargeHalo.y = 14.0;
+prowChargeHalo.shapes = 2;
+prowChargeHalo.tri = true;
+prowChargeHalo.radius = 2.0;
+prowChargeHalo.radiusTo = 4.0;
+prowChargeHalo.triLength = 0;
+prowChargeHalo.triLengthTo = 16.0;
+prowChargeHalo.haloRadius = 3.0;
+prowChargeHalo.haloRadiusTo = 7.0;
+prowChargeHalo.haloRotation = 90;
+prowChargeHalo.progress = DrawPart.PartProgress.warmup;
+prowChargeHalo.color = COL_VOID_BRIGHT;
+prowChargeHalo.colorTo = COL_ANCIENT_GOLD;
+prowChargeHalo.layer = Layer.effect;
+prowSpinalCannon.parts.add(prowChargeHalo);
+
+// --- 7. Built-In Twin Stern Interceptor-Debuffer Bays (x = +/-42.0, y = -196.0 inside the circled stern nacelles!) ---
+var disruptStatusFx = new Effect(18, 70, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, fin);
+    Lines.stroke(fout * 1.6);
+    Lines.square(e.x, e.y, 4 + fin * 12, 45 + fin * 40);
+    Draw.reset();
+}));
+
+var sovereignDisruptStatus = new StatusEffect("void-disruption");
+sovereignDisruptStatus.color = COL_VOID_BRIGHT;
+sovereignDisruptStatus.speedMultiplier = 0.58;   // -42% movement speed
+sovereignDisruptStatus.reloadMultiplier = 0.65;  // -35% enemy fire rate
+sovereignDisruptStatus.dragMultiplier = 1.35;
+sovereignDisruptStatus.healthMultiplier = 0.88;  // weakens hull integrity
+sovereignDisruptStatus.effect = disruptStatusFx;
+sovereignDisruptStatus.effectChance = 0.08;
+
+var sternDisruptShootFx = new Effect(12, 70, cons(function(e) {
+    var fout = e.fout();
+    Draw.color(COL_VOID_BRIGHT, Color.white, fout);
+    Drawf.tri(e.x, e.y, 3.6 * fout, 16 * fout, e.rotation);
+    Draw.reset();
+}));
+
+var sternInterceptArcFx = new Effect(14, 240, cons(function(e) {
+    if (e.data == null) return;
+    var fout = e.fout();
+    drawForkedArc(e.x, e.y, e.data.x, e.data.y, COL_VOID_BRIGHT, 2.0 * fout, e.id, fout);
+    Draw.color(Color.white, fout);
+    Fill.circle(e.data.x, e.data.y, 4.5 * fout);
+    Draw.reset();
+}));
+
+// Hit-only Stern Debuffer-Interceptor Impact: NH lineSquareOut + FlameOut empathyLightningHit in Amethyst & Pale Gold!
+var sternDisruptHitFx = new Effect(26, 260, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    fxRand.setSeed(e.id);
+
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, fin);
+    Lines.stroke(fout * 3.4);
+    Lines.square(e.x, e.y, 8 + Interp.pow3Out.apply(fin) * 56, 45);
+    Lines.stroke(fout * 1.8);
+    Lines.circle(e.x, e.y, 6 + Interp.pow2Out.apply(fin) * 64);
+
+    // FlameOut empathyLightningHit crisp radial spark burst
+    Draw.color(Color.white, COL_VOID_BRIGHT, fin);
+    Lines.stroke(0.8 + fout * 2.0);
+    for (var i = 0; i < 8; i++) {
+        var rot = fxRand.random(360);
+        var len = fxRand.random(62) * fin;
+        Lines.lineAngle(e.x + Angles.trnsx(rot, len), e.y + Angles.trnsy(rot, len), rot, 7.0 * fout + 1.5);
+    }
+    Drawf.light(e.x, e.y, 110 * fout, COL_VOID_BRIGHT, 0.8);
+    Draw.reset();
+}));
+
+function triggerSternDisruptPulse(b) {
+    if (b == null || b.team == null) return;
+    var bx = b.x;
+    var by = b.y;
+    var team = b.team;
+
+    // 1) Debuff & shield-drain all enemy units inside 68 wu
+    Units.nearbyEnemies(team, bx, by, 68, cons(function(u) {
+        if (u == null || u.dead) return;
+        u.apply(sovereignDisruptStatus, 270);
+        if (u.shield > 0) {
+            var drain = Math.min(u.shield, 800);
+            u.shield -= drain;
+            u.shieldAlpha = 1.0;
+        }
+        if (isSovereignUnit(b.owner)) {
+            markSovereignVictim(u, b.owner);
+        }
+    }));
+
+    // 2) Intercept up to 3 incoming enemy projectiles within 64 wu!
+    var intercepted = 0;
+    Groups.bullet.intersect(bx - 64, by - 64, 128, 128, cons(function(eb) {
+        if (intercepted >= 3) return;
+        if (eb == null || eb.team === team || !eb.type.hittable) return;
+        if (Mathf.dst(bx, by, eb.x, eb.y) > 64) return;
+        intercepted++;
+        if (!Vars.headless) {
+            sternInterceptArcFx.at(bx, by, 0, COL_VOID_BRIGHT, { x: eb.x, y: eb.y });
+        }
+        if (eb.damage <= 450) {
+            eb.remove();
+        } else {
+            eb.damage -= 450;
+        }
+    }));
+}
+
+var sternDisruptorBolt = extend(BasicBulletType, {
+    draw: function(b) {
+        this.drawTrail(b);
+        var rot = b.rotation();
+        var t = Time.time;
+        Draw.z(Layer.bullet + 0.05);
+        Draw.color(COL_VOID_BRIGHT);
+        Fill.poly(b.x, b.y, 4, 7.5, rot + 45);
+        Lines.stroke(1.4);
+        Lines.poly(b.x, b.y, 4, 10.5, -t * 7.0);
+        Draw.color(Color.white);
+        Fill.circle(b.x, b.y, 3.6);
+        Draw.color(Color.black);
+        Fill.circle(b.x, b.y, 2.0);
+        Drawf.light(b.x, b.y, 34, COL_VOID_BRIGHT, 0.7);
+        Draw.reset();
+    },
+
+    hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
+        this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
+        triggerSternDisruptPulse(b);
+    },
+
+    despawned: function(b) {
+        this.super$despawned(b);
+        triggerSternDisruptPulse(b);
+    }
+});
+sternDisruptorBolt.speed = 11.5;
+sternDisruptorBolt.lifetime = 48;
+sternDisruptorBolt.damage = 180;
+sternDisruptorBolt.splashDamage = 120;
+sternDisruptorBolt.splashDamageRadius = 56;
+sternDisruptorBolt.homingPower = 0.14;
+sternDisruptorBolt.homingRange = 360;
+sternDisruptorBolt.width = 10;
+sternDisruptorBolt.height = 14;
+sternDisruptorBolt.frontColor = Color.white;
+sternDisruptorBolt.backColor = COL_VOID_BRIGHT;
+sternDisruptorBolt.trailColor = COL_VOID_BRIGHT;
+sternDisruptorBolt.trailLength = 12;
+sternDisruptorBolt.trailWidth = 2.0;
+sternDisruptorBolt.status = sovereignDisruptStatus;
+sternDisruptorBolt.statusDuration = 270;
+sternDisruptorBolt.hitColor = COL_VOID_BRIGHT;
+sternDisruptorBolt.shootEffect = sternDisruptShootFx;
+sternDisruptorBolt.hitEffect = sternDisruptHitFx;
+sternDisruptorBolt.despawnEffect = sternDisruptHitFx;
+sternDisruptorBolt.hitSound = ionHitSfx;
+sternDisruptorBolt.hitSoundVolume = 0.5;
+sternDisruptorBolt.hitShake = 2.2;
+
+var sternDisruptorWeapon = new Weapon("");
+sternDisruptorWeapon.mirror = true;
+sternDisruptorWeapon.alternate = true;
+sternDisruptorWeapon.rotate = true;
+sternDisruptorWeapon.baseRotation = 180; // Faces aft by default, guarding the rear stern flanks
+sternDisruptorWeapon.rotationLimit = 220; // Sweeps rear & broadside arcs cleanly
+sternDisruptorWeapon.rotateSpeed = 4.2; // Snappy rear-flank interceptor/debuffer tracking
+sternDisruptorWeapon.top = true;
+sternDisruptorWeapon.x = 42.0;
+sternDisruptorWeapon.y = -196.0;
+sternDisruptorWeapon.shootY = 8.0;
+sternDisruptorWeapon.reload = 42;
+sternDisruptorWeapon.shootCone = 36;
+sternDisruptorWeapon.shootSound = ionShootSfx;
+sternDisruptorWeapon.shootSoundVolume = 0.55;
+sternDisruptorWeapon.bullet = sternDisruptorBolt;
+
+// Recessed glowing amethyst emitter aperture inside each stern nacelle
+var sternAperture = new ShapePart();
+sternAperture.y = 0;
+sternAperture.sides = 4;
+sternAperture.hollow = true;
+sternAperture.radius = 4.0;
+sternAperture.radiusTo = 8.2;
+sternAperture.stroke = 0.8;
+sternAperture.strokeTo = 2.0;
+sternAperture.rotateSpeed = -3.4;
+sternAperture.progress = DrawPart.PartProgress.warmup;
+sternAperture.color = COL_VOID_BRIGHT;
+sternAperture.colorTo = COL_ANCIENT_GOLD;
+sternAperture.layer = Layer.effect;
+sternDisruptorWeapon.parts.add(sternAperture);
+
 // ============================================================================
 // NEW HORIZON ANCIENT-CLASS SIGNATURE ATTACK ANIMATIONS (v2.9.0)
 // Faithfully modeled after Nucleoid, Pester, and Laugra combat visuals!
@@ -4476,12 +4862,14 @@ ancientShield.color = COL_ANCIENT_GOLD;
 ancientSovereign.abilities.add(ancientShield);
 ancientSovereign.abilities.add(sovereignEscapeAbility);
 
-// Mount the 5 clean UNIQUE weapon systems (9 total animated turrets!)
+// Mount the 5 animated turrets + 2 built-in hull weapon bays (prow spinal cannon + twin stern interceptor-debuffers!)
 ancientSovereign.weapons.add(dorsalReaperWeapon);
 ancientSovereign.weapons.add(solarObliteratorWeapon);
 ancientSovereign.weapons.add(chronoSwarmWeapon);
 ancientSovereign.weapons.add(ionProjectorWeapon);
 ancientSovereign.weapons.add(aegisPrismPD);
+ancientSovereign.weapons.add(prowSpinalCannon);
+ancientSovereign.weapons.add(sternDisruptorWeapon);
 
 // Grant cross-mod harmful status immunity (blocks New Horizon's entangled / EMP / disarm / slow!)
 function applySovereignImmunities() {
