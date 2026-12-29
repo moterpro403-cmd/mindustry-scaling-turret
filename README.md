@@ -1,19 +1,21 @@
-# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.3.0`)
+# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.4.0`)
 
 A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (an endgame New Horizon–style Ancient boss dreadnought engineered to duel and beat **Nucleoid**).
 
-## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.3.0`)
+## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.4.0`)
 
 Constructible from the 4×4 **Ancient Ship Dock** (Units tab, always unlocked):
 
-- **Sleek New Horizon Ancient Pixel Art**: Elongated asymmetric dreadnought hull (`768×1152`) locked to New Horizon's crisp 9-color Ancient palette, mounting a matching 7-part animated **Ancient-Forged Apex Reaper** super-turret + live **Pester-style Black-Hole Singularity Engine**.
+- **Full-Detail New Horizon Pixel Art**: Elongated asymmetric dreadnought hull (`768×1152`), matching detailed 4×4 orbital dock (`128×128`), live **Pester-style Black-Hole Singularity Engine**, **Spine Power Conduit** stream, and **Warp-Wake** diamond particles.
 - **Built to Beat Nucleoid**:
-  - **480,000 HP** + `200` armor + **Adaptive Void Aegis** (`2,600`/hit & `24,000`/s burst cap) + **220,000 Pale-Gold Shield Arc** (`240°`, `r = 144`, `9,600/s` regen) + **Cross-Mod Harmful Status Immunity** (blocks New Horizon's `entangled`/EMP) + **Void Siphon Lifesteal** on Apex Reaper hits & Executes.
-  - **True Void Corrosion Bypass**: Void Corrosion's Max-HP% True Damage DoT & Execute now bypass **status-effect immunities (`NHUnitTypes.immunise`) AND boss `rawDamage` DPS caps (`NucleoidEntity`)** while rendering orbiting void shards + crimson execute lock-on reticles directly on immune bosses!
-- **9-Turret Boss Loadout**:
-  - **1× Dorsal Ancient-Forged Apex Reaper** (launches battle-forged at **T2 Awakened**, `560–680` range, `+3` stacks/hit, Void True Pierce + Plasma Lance + Chain-Execute Void Nova).
-  - **4× Heavy Ancient Twin-Jaw Pulse Cannons** + **2× Forward Auxiliary Rapid Lasers** (all armor-piercing & feeding Hit Stacks into the Apex Reaper core).
-  - **2× Floating Wing-Blade Super Point-Defense** (`550` dmg, `2.5`-tick reload, `340` range — shreds Nucleoid's 45-missile salvos!).
+  - **480,000 HP** + `200` armor + **Adaptive Void Aegis** (`2,600`/hit & `24,000`/s burst cap) + **220,000 Pale-Gold Shield Arc** (`240°`, `r = 144`, `9,600/s` regen) + **Cross-Mod Harmful Status Immunity** + **Void Siphon Lifesteal**.
+  - **True Void Corrosion Bypass**: Void Corrosion Max-HP% True Damage DoT, orbiting shards, crimson execute reticle, and Execute bypass **status-effect immunities (`NHUnitTypes.immunise`) AND boss `rawDamage` DPS caps (`NucleoidEntity`)**.
+- **5 Completely Unique Animated Weapon Systems (9 Mounted Turrets)** with custom geometric VFX & layered SFX:
+  1. **1× Dorsal Ancient-Forged Apex Reaper** (7 animated parts): Battle-forged T2 launch, 5-tier hit scaling, `560–680` range, Void True Pierce, Central Plasma Lance & Chain-Execute Void Nova.
+  2. **2× Mid-Hull Solar-Obliterator Lance Cannons** (5 animated parts — opening mandibles + recoiling inner lance + spinning plasma star): Piercing golden-white Solar Lances with `2.2×` bonus shield shred & 3-chain Solar Lightning.
+  3. **2× Aft Chrono-Swarm VLS Missile Pods** (4 animated parts — flaring louver heat-wings): Staggered 4-missile curving homing salvos that detonate in Chrono-Diamond shockwaves and apply **Void Corrosion**.
+  4. **2× Forward Prow Ion-Disruptor Rail Projectors** (4 animated parts — alternating recoiling barrels + rotating cyan-gold core ring): Instant piercing electric rail beams (`510` range) that apply `Shocked` and disrupt shields.
+  5. **2× Outer Wing-Blade Aegis Prism Point-Defense Arrays** (animated rotating prism halo): Ultra-fast `2.5`-tick crystalline interceptors (`360` range, `550` dmg — obliterates Nucleoid's 45-missile swarms!).
 
 ## Balanced → OP 5-Tier Hit Scaling
 

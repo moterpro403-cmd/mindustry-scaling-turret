@@ -7,7 +7,7 @@ Adds the [accent]Apex Reaper[] 4x4 early-game scaling turret and the New Horizon
 - [accent]Apex Reaper[] starts humble (90 Copper, 65 Lead) and evolves across [gold]5 Hit-Scaling Tiers[]:
   T1 Dormant -> T2 Void Arc -> T3 Central Plasma Lance + Execute Frenzy -> T4 Chain-Execute Void Nova -> T5 Apex Singularity!
 - Direct hits deal [gold]% Current Health[] damage; stacking [violet]Void Corrosion[] DoT deals [white]% Max Health True Damage[] (ignores armor) with live status VFX & crimson execute reticle.
-- [gold]Ancient Sovereign[] endgame boss dreadnought (buildable via [gold]Ancient Ship Dock[]) in crisp New Horizon Ancient pixel art, engineered to duel and beat Nucleoid: 480k HP, Adaptive Void Aegis, 220k Shield Arc, status-immunity-bypassing Void True Damage DoT, Void Siphon lifesteal, and 9 mounted turrets led by the 5-tier scaling Apex Reaper!
+- [gold]Ancient Sovereign[] endgame boss dreadnought (buildable via [gold]Ancient Ship Dock[]) featuring 5 completely unique, super-detailed animated turret systems (9 mounts): Dorsal Apex Reaper, Twin Solar-Obliterator Lance Cannons, Twin Chrono-Swarm VLS Missile Pods, Twin Ion-Disruptor Rail Projectors, and Twin Aegis Prism Point-Defense — with custom geometric VFX, layered SFX, 480k HP, Adaptive Void Aegis, and status-immunity-bypassing Void True Damage!
 '''
-version: "2.3.0"
+version: "2.4.0"
 minGameVersion: "136"
