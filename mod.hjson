@@ -9,5 +9,5 @@ Adds the [accent]Apex Reaper[] 4x4 early-game scaling turret and the New Horizon
 - Direct hits deal [gold]% Current Health[] damage; stacking [violet]Void Corrosion[] DoT deals [white]% Max Health True Damage[] (ignores armor) with live status VFX & crimson execute reticle.
 - [gold]Ancient Sovereign[] endgame boss dreadnought (buildable via [gold]Ancient Ship Dock[]) balanced for a [scarlet]High-Diff 1v1 vs Nucleoid[], compensated by [gold]Apex Stat-Steal Assimilation[]: defeating T1-T3 enemies steals flat HP/Armor/Shield/DMG/RoF, while defeating T4 through Nucleoid-class bosses steals a [accent]percentage[] of their Max HP, Armor & Shield! Features 5 unique animated weapon systems, 7 target-scaled hit animations, Void Singularity Shockwave Pulse, and 11 Public Domain sci-fi .ogg SFX.
 '''
-version: "2.7.0"
+version: "2.8.0"
 minGameVersion: "136"
