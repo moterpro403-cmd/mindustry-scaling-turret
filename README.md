@@ -1,8 +1,8 @@
-# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.5.0`)
+# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.5.1`)
 
 A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (an endgame New Horizon–style Ancient boss dreadnought engineered to duel and beat **Nucleoid**).
 
-## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.5.0`)
+## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.5.1`)
 
 Constructible from the 4×4 **Ancient Ship Dock** (Units tab, always unlocked):
 

@@ -1,4 +1,4 @@
-// Apex Reaper v2.5.0 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
+// Apex Reaper v2.5.1 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -206,8 +206,10 @@ function computeScalingStats(st, build) {
 // --- New Horizon-Grade Geometric Attack Visual Effects ---
 function drawAdditiveGlow(x, y, rad, col, alpha) {
     if (rad <= 0.5 || alpha <= 0.01) return;
+    Tmp.c1.set(col != null ? col : Color.white);
+    Tmp.c1.a = Mathf.clamp(alpha, 0, 1);
     Draw.blend(Blending.additive);
-    Fill.light(x, y, Lines.circleVertices(rad), rad, Tmp.c1.set(col).a(alpha), Color.clear);
+    Fill.light(x, y, Lines.circleVertices(rad), rad, Tmp.c1, Color.clear);
     Draw.blend();
 }
 
