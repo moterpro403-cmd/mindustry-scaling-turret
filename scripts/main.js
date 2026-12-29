@@ -4234,9 +4234,204 @@ ancientSovereign.constructor = prov(function() {
             if (allowed > 0) {
                 this.super$rawDamage(allowed);
             }
+        },
+        kill: function() {
+            if (this.dead || !this.type.killable) return;
+            // Skip crash-fall spiral so Ancient Sovereign immediately engages emergency warp-escape!
+            this.elevation = 0;
+            this.super$kill();
         }
     });
 });
+
+// Unique Ancient Sovereign Emergency Warp-Escape Effect (Nucleoid jump-out mechanic + custom hull afterimages & multi-stream trails!)
+var sovereignEscapeJumpFx = new Effect(135, 5000, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var rot = e.rotation;
+    var ux = Angles.trnsx(rot, 1);
+    var uy = Angles.trnsy(rot, 1);
+    var rx = Angles.trnsx(rot - 90, 1);
+    var ry = Angles.trnsy(rot - 90, 1);
+    var jumpDist = 2400;
+    fxRand.setSeed(e.id);
+
+    // 1) Departure Warp-Ignition Cross-Flash + Expanding Pale-Gold Ring + Collapsing Departure Black Hole
+    e.scaled(20, cons(function(f) {
+        drawEndFlash(f.x, f.y, 1.85, COL_ANCIENT_GOLD, f.fin(), f.fout());
+    }));
+
+    Draw.z(Layer.effect + 0.03);
+    var depRingR = 32 + Interp.circleOut.apply(fin) * 290;
+    Draw.color(Color.white, COL_ANCIENT_GOLD, Math.min(1, fin * 1.3));
+    Lines.stroke(9.0 * fout);
+    Lines.circle(e.x, e.y, depRingR);
+
+    // 4 Departure Hyperspace Barrier Chevrons spaced forward along the first 520 wu
+    e.scaled(46, cons(function(c) {
+        var cfin = c.fin();
+        var cfout = c.fout();
+        Draw.z(Layer.effect + 0.04);
+        for (var ch = 0; ch < 4; ch++) {
+            var chDist = 90 + ch * 135 + Interp.pow3Out.apply(cfin) * (60 + ch * 35);
+            var cx = e.x + ux * chDist;
+            var cy = e.y + uy * chDist;
+            var span = (110 - ch * 14) * (0.65 + 0.55 * Interp.pow2Out.apply(cfin));
+            Draw.color(ch % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, Color.white, cfout * 0.4);
+            Lines.stroke((4.2 - ch * 0.6) * cfout);
+            Lines.line(cx + rx * span, cy + ry * span, cx + ux * 58, cy + uy * 58);
+            Lines.line(cx - rx * span, cy - ry * span, cx + ux * 58, cy + uy * 58);
+        }
+    }));
+
+    // Collapsing departure black-hole imprint where the Sovereign vanished
+    e.scaled(56, cons(function(h) {
+        var hout = Interp.pow2In.apply(h.fout());
+        Draw.z(Layer.effect + 0.09);
+        Draw.color(COL_ANCIENT_GOLD, hout);
+        Fill.circle(e.x, e.y, 76 * hout);
+        Draw.color(Color.white, hout);
+        Fill.circle(e.x, e.y, 64 * hout);
+        Draw.color(Color.black);
+        Fill.circle(e.x, e.y, 54 * hout);
+    }));
+
+    // 2) UNIQUE MULTI-STREAM WARP TRAILS (Center Black-Hole Rift + Twin Stern Thrusters + Twin Wingtip Amethyst Ribbons!)
+    var trailLayer = Layer.flyingUnitLow - 0.001;
+    Draw.z(trailLayer);
+
+    // 2A) Center Stern Black-Hole Singularity Tunnel (0, -152) -> 2,400 wu Pale-Gold/Violet wake with pitch-black void core!
+    var coreStartX = e.x + ux * (-152);
+    var coreStartY = e.y + uy * (-152);
+    var coreEndX = coreStartX + ux * jumpDist;
+    var coreEndY = coreStartY + uy * jumpDist;
+
+    e.scaled(92, cons(function(t) {
+        var tf = Interp.slowFast.apply(t.fout());
+        Draw.z(trailLayer + 0.01);
+        Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, t.fout() * 0.55);
+        Drawf.tri(coreEndX, coreEndY, 54 * tf, jumpDist + 140, rot + 180);
+        Fill.circle(coreEndX, coreEndY, 34 * tf);
+        Draw.color(COL_ANCIENT_GOLD, Color.white, t.fout() * 0.45);
+        Drawf.tri(coreEndX, coreEndY, 34 * tf, jumpDist + 100, rot + 180);
+        Draw.z(trailLayer + 0.03);
+        Draw.color(Color.black);
+        Drawf.tri(coreEndX, coreEndY, 20 * tf, jumpDist + 60, rot + 180);
+        Fill.circle(coreEndX, coreEndY, 16 * tf);
+    }));
+
+    // Center void-tunnel slipstream streaks
+    Draw.z(trailLayer + 0.02);
+    Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, fin * 0.65);
+    Lines.stroke(fout * 3.0);
+    Angles.randLenVectors(e.id + 11, 36, jumpDist + 60, rot + 180, 2.2, new Floatc2({
+        get: function(sx, sy) {
+            Lines.lineAngle(coreEndX + sx, coreEndY + sy, rot + 180, fout * 85 + 10);
+        }
+    }));
+
+    // 2B) Twin Stern Warp-Thruster Cones (+/-36, -205) — blazing Pale-Gold -> White hyper-jump trails!
+    for (var ts = -1; ts <= 1; ts += 2) {
+        var engX = e.x + rx * (36 * ts) + ux * (-205);
+        var engY = e.y + ry * (36 * ts) + uy * (-205);
+        var engEndX = engX + ux * jumpDist;
+        var engEndY = engY + uy * jumpDist;
+
+        e.scaled(82, cons(function(t) {
+            var tf = Interp.slowFast.apply(t.fout());
+            Draw.z(trailLayer + 0.015);
+            Draw.color(COL_ANCIENT_GOLD, Color.white, t.fout() * 0.5);
+            Drawf.tri(engEndX, engEndY, 24 * tf, jumpDist + fxRand.range(90), rot + 180);
+            Fill.circle(engEndX, engEndY, 18 * tf);
+            Draw.color(Color.white, t.fout());
+            Drawf.tri(engEndX, engEndY, 10 * tf, jumpDist * 0.96, rot + 180);
+        }));
+
+        Draw.z(trailLayer + 0.02);
+        Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+        Lines.stroke(fout * 2.2);
+        Angles.randLenVectors(e.id + 41 + ts * 7, 26, jumpDist + 40, rot + 180, 0.8, new Floatc2({
+            get: function(sx, sy) {
+                Lines.lineAngle(engEndX + sx, engEndY + sy, rot + 180, fout * 68);
+            }
+        }));
+    }
+
+    // 2C) Twin Outer Wingtip Amethyst-Violet Vortex Ribbons (+/-105, -70) + drifting diamond void shards!
+    for (var ws = -1; ws <= 1; ws += 2) {
+        var wX = e.x + rx * (105 * ws) + ux * (-70);
+        var wY = e.y + ry * (105 * ws) + uy * (-70);
+        var wDist = 2150;
+        var wEndX = wX + ux * wDist;
+        var wEndY = wY + uy * wDist;
+
+        e.scaled(74, cons(function(t) {
+            var tf = Interp.slowFast.apply(t.fout());
+            Draw.z(trailLayer + 0.01);
+            Draw.color(COL_VOID_BRIGHT, COL_VOID_MID, t.fin() * 0.5);
+            Drawf.tri(wEndX, wEndY, 13 * tf, wDist, rot + 180);
+            Draw.color(Color.white, t.fout() * 0.85);
+            Drawf.tri(wEndX, wEndY, 4.5 * tf, wDist * 0.92, rot + 180);
+        }));
+
+        Draw.z(trailLayer + 0.025);
+        Angles.randLenVectors(e.id + 83 + ws * 13, 18, wDist, rot + 180, 1.8, new Floatc2({
+            get: function(sx, sy) {
+                Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, fin);
+                Fill.poly(wEndX + sx, wEndY + sy, 4, fout * 5.2, rot + 45 + fin * 90);
+            }
+        }));
+    }
+
+    // 3) Relativistic Warp-Launch Ghost Afterimages of the Ancient Sovereign Hull rocketing off-screen!
+    if (e.data != null && e.data.fullIcon != null) {
+        var reg = e.data.fullIcon;
+        if (reg.found && reg.found() && reg.width > 0 && reg.height > 0) {
+            e.scaled(28, cons(function(g) {
+                var gfin = g.fin();
+                var gfout = g.fout();
+                var baseW = reg.width * Draw.scl;
+                var baseH = reg.height * Draw.scl;
+
+                Draw.z(Layer.flyingUnit + 0.04);
+                Draw.blend(Blending.additive);
+                for (var a = 3; a >= 0; a--) {
+                    var lagFin = Mathf.clamp(gfin - a * 0.075, 0, 1);
+                    var prog = Interp.pow5In.apply(lagFin);
+                    var dist = prog * jumpDist;
+                    var gx = e.x + ux * dist;
+                    var gy = e.y + uy * dist;
+                    var alpha = gfout * (a === 0 ? 0.92 : (0.48 - a * 0.10));
+                    if (alpha <= 0.02) continue;
+
+                    var sx = 1.0 - prog * 0.42;
+                    var sy = 1.0 + prog * 1.45;
+                    Tmp.c1.set(a % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
+                    Tmp.c1.lerp(Color.white, a === 0 ? 0.45 : 0.15);
+                    Tmp.c1.a = Mathf.clamp(alpha, 0, 1);
+                    Draw.color(Tmp.c1);
+                    Draw.rect(reg, gx, gy, baseW * sx, baseH * sy, rot - 90);
+                }
+                Draw.blend();
+            }));
+        }
+    }
+
+    Drawf.light(e.x, e.y, 340 * fout, COL_ANCIENT_GOLD, 0.9);
+    Draw.reset();
+}));
+
+var sovereignEscapeAbility = extend(Ability, {
+    death: function(unit) {
+        if (unit == null) return;
+        if (!Vars.headless) {
+            Effect.shake(22, 42, unit.x, unit.y);
+            sovereignEscapeJumpFx.at(unit.x, unit.y, unit.rotation, COL_ANCIENT_GOLD, unit.type);
+            playLayeredSfx(unit.x, unit.y, voidPulseSfx, 0.78, 1.35, lanceSfx, 0.92, 1.15);
+        }
+    }
+});
+sovereignEscapeAbility.display = false;
 
 ancientSovereign.flying = true;
 ancientSovereign.lowAltitude = true;
@@ -4257,8 +4452,15 @@ ancientSovereign.outlineRadius = 4;
 ancientSovereign.alwaysUnlocked = true;
 ancientSovereign.envEnabled = Env.any;
 ancientSovereign.targetFlags = [BlockFlag.reactor, BlockFlag.turret, BlockFlag.core, null];
-ancientSovereign.deathSound = executeSfx;
-ancientSovereign.deathExplosionEffect = voidSingularityShockwaveFx;
+// Emergency warp-escape on defeat (Nucleoid mechanic: no wreck, no scorch, no crash damage, no explosion)
+ancientSovereign.createWreck = false;
+ancientSovereign.createScorch = false;
+ancientSovereign.crashDamageMultiplier = 0;
+ancientSovereign.deathExplosionEffect = Fx.none;
+ancientSovereign.fallEffect = Fx.none;
+ancientSovereign.fallEngineEffect = Fx.none;
+ancientSovereign.deathSound = Sounds.none;
+ancientSovereign.wreckSound = Sounds.none;
 if (Sounds.loopHover != null) ancientSovereign.loopSound = Sounds.loopHover;
 
 // Wide 240-deg New Horizon Ancient Pale-Gold Forward Aegis Shield Arc (120k base -> scales via stolen shield!)
@@ -4272,6 +4474,7 @@ ancientShield.width = 15;
 ancientShield.whenShooting = false;
 ancientShield.color = COL_ANCIENT_GOLD;
 ancientSovereign.abilities.add(ancientShield);
+ancientSovereign.abilities.add(sovereignEscapeAbility);
 
 // Mount the 5 clean UNIQUE weapon systems (9 total animated turrets!)
 ancientSovereign.weapons.add(dorsalReaperWeapon);
