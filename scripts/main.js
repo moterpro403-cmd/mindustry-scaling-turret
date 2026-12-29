@@ -80,7 +80,7 @@ var vfxCooldowns = { cleave: -999, pylon: -999 };
 var modRefs = { sovereign: null };
 
 function canPlayBigCleave() {
-    if (Time.time - vfxCooldowns.cleave < 75) return false;
+    if (Time.time - vfxCooldowns.cleave < 90) return false;
     vfxCooldowns.cleave = Time.time;
     return true;
 }
@@ -1465,6 +1465,9 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
         // Harvest defeated foe's stats immediately if executed by Ancient Sovereign!
         if (isSovereignUnit(sourceBuild)) {
             stealStatsFromVictim(unit, sourceBuild);
+            if (depth === 0 && ownerTeam != null) {
+                spawnSovereignCleaveZone(sourceBuild, ownerTeam, ux, uy, 220, 34, true, unit.id);
+            }
         }
 
         unit.kill();
@@ -1725,6 +1728,304 @@ voidCorrosion.parentizeApplyEffect = true;
 voidCorrosion.damage = 0;
 voidCorrosion.show = true;
 
+// --- Nucleoid-Style Dimensional Slash Lock-On, Staggered Cleave & Hitter Detonation ---
+var worldCleaverStrikeFx = new Effect(72, 3200, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var d = e.data;
+    var halfLen = (d && d.halfLen) ? d.halfLen : 1250;
+    var halfW = (d && d.halfW) ? d.halfW : 28;
+    var coreRad = (d && d.coreRad) ? d.coreRad : 86;
+    var showCore = !(d && d.core === false);
+    var col = e.color != null ? e.color : COL_CRIMSON;
+
+    drawWorldCleaverSlash(e.x, e.y, e.rotation, halfLen, halfW, col, e.id, fin, fout);
+    if (showCore && fin >= 0.12) {
+        var p = (fin - 0.12) / 0.88;
+        drawSupernovaCore(e.x, e.y, coreRad, col, p, 1.0 - p);
+    }
+    Drawf.light(e.x, e.y, Math.min(260, halfLen * 0.22) * fout, col, 0.88);
+    Draw.reset();
+}));
+
+var sovereignSlashHitterFx = new Effect(28, 300, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = Interp.pow3Out.apply(fin);
+    var col = e.color != null ? e.color : COL_CRIMSON;
+
+    Draw.z(Layer.effect + 0.06);
+    drawAdditiveGlow(e.x, e.y, 24 + finOut * 66, col, fout * 0.65);
+
+    Draw.color(Color.white, col, fin * 0.8);
+    Lines.stroke(fout * 5.2);
+    Lines.circle(e.x, e.y, 10 + finOut * 68);
+    Lines.stroke(fout * 2.6);
+    Lines.poly(e.x, e.y, 4, 12 + finOut * 58, 45);
+
+    for (var i = 0; i < 4; i++) {
+        Draw.color(col, Color.white, fout * 0.5);
+        Drawf.tri(e.x, e.y, 6.2 * fout, (18 + 56 * finOut) * fout, i * 90 + 45);
+    }
+
+    Angles.randLenVectors(e.id, 10, 12 + finOut * 78, new Floatc2({
+        get: function(x, y) {
+            Draw.color(Color.white, col, fin);
+            Lines.stroke(fout * 2.4);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + fout * 18);
+        }
+    }));
+    Drawf.light(e.x, e.y, 130 * fout, col, 0.85);
+    Draw.reset();
+}));
+
+// Explosive per-target slash hitter (modeled on Nucleoid's BlackHoleBehavior -> hitter detonation)
+var sovereignSlashHitterBullet = extend(BasicBulletType, {
+    draw: function(b) {},
+    hitEntity: function(b, entity, health) {
+        var sourceBuild = (b != null && b.data != null && b.data.sourceBuild != null) ? b.data.sourceBuild : (b != null ? b.owner : null);
+        var fromSov = isSovereignUnit(sourceBuild);
+
+        if (entity instanceof Unit && fromSov) {
+            markSovereignVictim(entity, sourceBuild);
+        }
+        this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && fromSov) {
+            checkSovereignKillSteal(entity, sourceBuild);
+            if (!entity.dead) {
+                var snap = computeScalingStats(getTurretState(sourceBuild), sourceBuild);
+                var dot = applyVoidStacks(entity, snap, 1.15, 0.02, 240, 1);
+                if (dot) {
+                    tryExecuteUnit(entity, dot.execPct, sourceBuild, 1);
+                }
+            }
+        }
+    }
+});
+sovereignSlashHitterBullet.speed = 0;
+sovereignSlashHitterBullet.lifetime = 10;
+sovereignSlashHitterBullet.hitSize = 18;
+sovereignSlashHitterBullet.damage = 2400;
+sovereignSlashHitterBullet.splashDamage = 750;
+sovereignSlashHitterBullet.splashDamageRadius = 64;
+sovereignSlashHitterBullet.scaledSplashDamage = true;
+sovereignSlashHitterBullet.pierceArmor = true;
+sovereignSlashHitterBullet.collides = true;
+sovereignSlashHitterBullet.collidesAir = true;
+sovereignSlashHitterBullet.collidesGround = true;
+sovereignSlashHitterBullet.collidesTiles = true;
+sovereignSlashHitterBullet.hittable = false;
+sovereignSlashHitterBullet.absorbable = false;
+sovereignSlashHitterBullet.keepVelocity = false;
+sovereignSlashHitterBullet.despawnHit = true;
+sovereignSlashHitterBullet.lightning = 4;
+sovereignSlashHitterBullet.lightningDamage = 220;
+sovereignSlashHitterBullet.lightningLength = 10;
+sovereignSlashHitterBullet.lightningLengthRand = 14;
+sovereignSlashHitterBullet.lightningColor = COL_CRIMSON;
+sovereignSlashHitterBullet.hitColor = COL_CRIMSON;
+sovereignSlashHitterBullet.hitShake = 14;
+sovereignSlashHitterBullet.despawnShake = 14;
+sovereignSlashHitterBullet.hitSound = Sounds.explosion;
+sovereignSlashHitterBullet.despawnSound = Sounds.explosion;
+sovereignSlashHitterBullet.hitSoundVolume = 0.72;
+sovereignSlashHitterBullet.hitEffect = sovereignSlashHitterFx;
+sovereignSlashHitterBullet.despawnEffect = sovereignSlashHitterFx;
+
+// Lock-On Cleave Zone (20-tick target marking -> staggered dark-core slashes + lightning + hitter blasts!)
+var sovereignCleaveZoneBullet = extend(BasicBulletType, {
+    update: function(b) {
+        this.super$update(b);
+        var d = b.data;
+        if (d == null || d.targets == null) return;
+        d.pruneT = (d.pruneT || 0) + Time.delta;
+        if (d.pruneT >= 5) {
+            d.pruneT = 0;
+            var alive = [];
+            for (var i = 0; i < d.targets.length; i++) {
+                var item = d.targets[i];
+                if (item != null && item.ent != null && item.ent.isValid()) {
+                    item.x = item.ent.getX();
+                    item.y = item.ent.getY();
+                    alive.push(item);
+                }
+            }
+            d.targets = alive;
+        }
+    },
+
+    draw: function(b) {
+        var d = b.data;
+        if (d == null || d.targets == null || d.targets.length === 0) return;
+
+        var fin = b.fin();
+        var fout = b.fout();
+        var fslope = b.fslope();
+        var alpha = Math.min(1.0, Interp.pow3Out.apply(fin) * 1.1);
+
+        Draw.z(Layer.effect + 0.04);
+        // Subtle contracting horizon boundary
+        Draw.color(COL_CRIMSON, COL_ANCIENT_GOLD, fin * 0.4);
+        Draw.alpha(fout * 0.35);
+        Lines.stroke(1.8 * fout);
+        Lines.circle(b.x, b.y, (d.radius || 160) * (0.82 + 0.18 * fout));
+
+        // Nucleoid-style per-target lock-on markers (squares on blocks, inward spikes on units)
+        for (var i = 0; i < d.targets.length; i++) {
+            var item = d.targets[i];
+            if (item == null || item.ent == null || !item.ent.isValid()) continue;
+            var tx = item.ent.getX();
+            var ty = item.ent.getY();
+            var hs = item.size || 24;
+
+            if (item.isBuild) {
+                Draw.color(COL_CRIMSON, Color.white, fin * 0.65);
+                Draw.alpha(alpha * 0.42);
+                Fill.square(tx, ty, hs * 0.5);
+                Draw.alpha(alpha * 0.92);
+                Lines.stroke(2.0 * fout + 0.6);
+                Lines.square(tx, ty, hs * 0.52);
+            } else {
+                Draw.color(COL_CRIMSON, Color.white, fin * 0.7);
+                Draw.alpha(alpha);
+                Lines.stroke(2.4 * fout + 0.8);
+                Lines.spikes(tx, ty, hs * (0.5 + fout * 2.0), hs * 0.5 * fslope + 14 * fin, 4, 45);
+            }
+        }
+        Drawf.light(b.x, b.y, d.radius || 160, COL_CRIMSON, 0.35 + fin * 0.65);
+        Draw.reset();
+    },
+
+    despawned: function(b) {
+        var d = b.data;
+        if (d == null) return;
+        var team = b.team;
+        var owner = b.owner;
+        var sourceBuild = d.sourceBuild != null ? d.sourceBuild : owner;
+        var targets = d.targets;
+        var baseAng = d.angle || 45;
+        var isExecute = !!d.isExecute;
+        var hitterDmg = b.damage > 0 ? b.damage : 2400;
+        var dmgMult = d.dmgMult || 1.0;
+        var lightDmg = 1500 * dmgMult;
+        var fallbackX = b.x;
+        var fallbackY = b.y;
+
+        if (targets == null || targets.length === 0) {
+            if (!isExecute) {
+                if (!Vars.headless) {
+                    worldCleaverStrikeFx.at(fallbackX, fallbackY, baseAng + 38, COL_CRIMSON, { halfLen: 1350, halfW: 30, coreRad: 92, core: true });
+                }
+                sovereignSlashHitterBullet.create(owner, team, fallbackX, fallbackY, 0, hitterDmg, 1, 1, { sourceBuild: sourceBuild });
+            }
+            return;
+        }
+
+        for (var i = 0; i < targets.length; i++) {
+            (function(idx, item) {
+                var delay = (idx === 0 && !isExecute) ? 1.5 : Mathf.random(4, 36);
+                Time.run(delay, run(function() {
+                    if (Vars.state == null || !Vars.state.isPlaying()) return;
+                    var valid = (item.ent != null && item.ent.isValid());
+                    var tx = valid ? item.ent.getX() : item.x;
+                    var ty = valid ? item.ent.getY() : item.y;
+                    var sz = item.size || 24;
+
+                    // 1) Giant dark-core dimensional slash ripping across each marked target
+                    if (!Vars.headless) {
+                        var isPrimaryBig = (idx < 3 || sz >= 52);
+                        var cutAng = baseAng + ((idx % 2 === 0) ? 38 : -38) + Mathf.range(10);
+                        var halfLen = isPrimaryBig
+                            ? Math.max(1150, Math.min(1500, sz * 18))
+                            : Math.max(300, Math.min(720, sz * 8.5));
+                        var halfW = isPrimaryBig ? 28 : 16;
+                        var coreRad = isPrimaryBig ? Math.max(82, sz * 1.35) : Math.max(44, sz * 0.9);
+                        var jx = isPrimaryBig ? 0 : Mathf.range(sz * 0.35);
+                        var jy = isPrimaryBig ? 0 : Mathf.range(sz * 0.35);
+                        worldCleaverStrikeFx.at(tx + jx, ty + jy, cutAng, COL_CRIMSON, {
+                            halfLen: halfLen,
+                            halfW: halfW,
+                            coreRad: coreRad,
+                            core: isPrimaryBig
+                        });
+                    }
+
+                    // 2) Twin chain lightning arcs bursting from the cleaved target
+                    for (var l = 0; l < 2; l++) {
+                        Lightning.create(team, COL_CRIMSON, lightDmg, tx, ty, Mathf.random(360), 6 + Math.floor(Mathf.random(10)));
+                    }
+
+                    // 3) Explosive hitter detonation directly on the cleaved target
+                    sovereignSlashHitterBullet.create(owner, team, tx, ty, 0, hitterDmg, 1, 1, { sourceBuild: sourceBuild });
+                }));
+            })(i, targets[i]);
+        }
+    }
+});
+sovereignCleaveZoneBullet.speed = 0;
+sovereignCleaveZoneBullet.lifetime = 20;
+sovereignCleaveZoneBullet.damage = 0;
+sovereignCleaveZoneBullet.collides = false;
+sovereignCleaveZoneBullet.collidesAir = false;
+sovereignCleaveZoneBullet.collidesGround = false;
+sovereignCleaveZoneBullet.collidesTiles = false;
+sovereignCleaveZoneBullet.hittable = false;
+sovereignCleaveZoneBullet.absorbable = false;
+sovereignCleaveZoneBullet.keepVelocity = false;
+sovereignCleaveZoneBullet.despawnHit = false;
+sovereignCleaveZoneBullet.hitEffect = Fx.none;
+sovereignCleaveZoneBullet.despawnEffect = Fx.none;
+
+function spawnSovereignCleaveZone(owner, team, x, y, radius, angle, isExecute, skipUnitId) {
+    if (team == null) return;
+    var r = radius || 165;
+    var targets = [];
+    var maxTargets = 16;
+
+    // 1) Prioritize enemy units inside cleave radius
+    Units.nearbyEnemies(team, x, y, r, cons(function(u) {
+        if (targets.length >= maxTargets) return;
+        if (u == null || u.dead || !u.isValid()) return;
+        if (skipUnitId != null && u.id === skipUnitId) return;
+        targets.push({
+            ent: u,
+            x: u.getX(),
+            y: u.getY(),
+            size: Math.min(95, u.hitSize || 24),
+            isBuild: false
+        });
+    }));
+
+    // 2) Also lock onto enemy buildings inside cleave radius (just like Nucleoid's BlackHoleBehavior!)
+    if (targets.length < maxTargets && Vars.indexer != null) {
+        Vars.indexer.eachBlock(null, x, y, r, boolf(function(build) {
+            return build != null && build.team !== team && !build.dead && build.isValid();
+        }), cons(function(build) {
+            if (targets.length >= maxTargets) return;
+            targets.push({
+                ent: build,
+                x: build.getX(),
+                y: build.getY(),
+                size: Math.min(80, build.hitSize ? build.hitSize() : (build.block ? build.block.size * 8 : 16)),
+                isBuild: true
+            });
+        }));
+    }
+
+    if (isExecute && targets.length === 0) return;
+
+    var dmgMult = isSovereignUnit(owner) ? (1.0 + getStolenStats(owner).dmgBonus) : 1.0;
+    var hitterDmg = 2400 * dmgMult;
+    sovereignCleaveZoneBullet.create(owner, team, x, y, angle || 0, hitterDmg, 1, 1, {
+        targets: targets,
+        radius: r,
+        angle: angle || 0,
+        isExecute: !!isExecute,
+        sourceBuild: owner,
+        dmgMult: dmgMult
+    });
+}
+
 // --- Tier 3+ Central Plasma Lance Piercing Rail Beam ---
 var plasmaLanceBullet = extend(RailBulletType, {
     hitEntity: function(b, entity, health) {
@@ -1732,7 +2033,9 @@ var plasmaLanceBullet = extend(RailBulletType, {
             ? b.data
             : computeScalingStats(b != null && b.owner != null ? getTurretState(b.owner) : null, b != null ? b.owner : null);
 
-        if (entity instanceof Unit && isSovereignUnit(snap.sourceBuild)) {
+        var fromSov = isSovereignUnit(snap.sourceBuild);
+
+        if (entity instanceof Unit && fromSov) {
             markSovereignVictim(entity, snap.sourceBuild);
         }
 
@@ -1741,19 +2044,24 @@ var plasmaLanceBullet = extend(RailBulletType, {
 
         addHitStacks(snap.sourceBuild, 1);
 
+        // Nucleoid-style Dimensional Slash Lock-On & Staggered Cleave Zone (hits BOTH enemy units & buildings!)
+        var didCleaveZone = false;
+        if (fromSov && b != null && entity != null && canPlayBigCleave()) {
+            didCleaveZone = true;
+            spawnSovereignCleaveZone(snap.sourceBuild, b.team, entity.x, entity.y, 165, b.rotation(), false, null);
+        }
+
         if (entity instanceof Unit) {
             var unit = entity;
             if (unit.dead) return;
 
-            var fromSov = isSovereignUnit(snap.sourceBuild);
             if (fromSov) {
                 siphonSovereign(snap.sourceBuild, 1200, 1600, unit.x, unit.y, 1.0);
             }
 
-            if (!Vars.headless) {
+            if (!Vars.headless && !didCleaveZone) {
                 var gateRad = Math.max(28, Math.min(130, (unit.hitSize || 24) * 0.72));
-                var doBig = fromSov && canPlayBigCleave();
-                lanceGateImpactFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, snap.glowColor, { rad: gateRad, big: doBig });
+                lanceGateImpactFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, snap.glowColor, { rad: gateRad, big: false });
             }
 
             // 1.5x Current-HP% hit damage (attenuated on >40k bosses, scaling up with stolen stats!)
@@ -1774,6 +2082,19 @@ var plasmaLanceBullet = extend(RailBulletType, {
             if (dot) {
                 tryExecuteUnit(unit, dot.execPct, snap.sourceBuild, 0);
             }
+        }
+    },
+
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (!direct || b == null || build == null) return;
+        var snap = (b.data != null && typeof b.data === "object")
+            ? b.data
+            : computeScalingStats(b.owner != null ? getTurretState(b.owner) : null, b.owner);
+        var fromSov = isSovereignUnit(snap.sourceBuild);
+        addHitStacks(snap.sourceBuild, 1);
+        if (fromSov && canPlayBigCleave()) {
+            spawnSovereignCleaveZone(snap.sourceBuild, b.team, x, y, 165, b.rotation(), false, null);
         }
     }
 });
