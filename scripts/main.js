@@ -692,13 +692,13 @@ function drawWorldCleaverSlash(x, y, ang, halfLen, halfW, outerCol, seed, fin, f
         for (var i = 0; i < 10; i++) {
             var frac = -0.58 + (1.16 * i / 9.0);
             var side = (i % 2 === 0) ? 1 : -1;
-            var drift = (10 + 58 * spDist) * side;
+            var drift = (18 + 92 * spDist) * side;
             var ex = x + ux * (curLen * 0.45 * frac) + nx * drift;
             var ey = y + uy * (curLen * 0.45 * frac) + ny * drift;
             Draw.color(col, Color.white, spOut * 0.5);
             Draw.alpha(spOut * 0.85);
-            Lines.stroke(1.4 * spOut);
-            Lines.lineAngle(ex, ey, ang + side * 78, 8 + 14 * spOut);
+            Lines.stroke(2.2 * spOut);
+            Lines.lineAngle(ex, ey, ang + side * 78, 14 + 24 * spOut);
         }
     }
 }
@@ -715,7 +715,7 @@ function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
     var curHalf = halfLen * (0.12 + 0.88 * zip);
     var curGap = gap * (0.78 + 0.22 * zip);
     var railAlpha = (fin < 0.18) ? (0.35 + 0.65 * zip) : Interp.pow2Out.apply(1.0 - (fin - 0.18) / 0.82);
-    var railW = (fin < 0.18) ? (1.2 + 2.2 * zip) : (3.6 * railAlpha);
+    var railW = (fin < 0.18) ? (2.0 + 4.0 * zip) : (6.0 * railAlpha);
 
     Draw.z(Layer.effect + 0.05);
     for (var s = -1; s <= 1; s += 2) {
@@ -729,9 +729,9 @@ function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
         // Tight additive outer shimmer
         Draw.blend(Blending.additive);
         Tmp.c1.set(beamCol);
-        Tmp.c1.a = Mathf.clamp(railAlpha * 0.42, 0, 1);
+        Tmp.c1.a = Mathf.clamp(railAlpha * 0.44, 0, 1);
         Draw.color(Tmp.c1);
-        Lines.stroke(railW * 2.6);
+        Lines.stroke(railW * 2.8);
         Lines.line(x1, y1, x2, y2);
         Draw.blend();
 
@@ -740,24 +740,23 @@ function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
         Lines.stroke(railW);
         Lines.line(x1, y1, x2, y2);
         Draw.color(Color.white, Math.min(1, railAlpha * 1.15));
-        Lines.stroke(Math.max(0.7, railW * 0.48));
+        Lines.stroke(Math.max(1.0, railW * 0.48));
         Lines.line(x1, y1, x2, y2);
 
-        // 4 Crisp starburst orb anchors with tiny horizontal lens-flares!
-        var orbR = (4.8 * railAlpha + 1.2) * zip;
-        drawAdditiveGlow(x1, y1, orbR * 3.0, beamCol, railAlpha * 0.55);
-        drawAdditiveGlow(x2, y2, orbR * 3.0, beamCol, railAlpha * 0.55);
+        // 4 Crisp starburst orb anchors with clean horizontal lens-flares!
+        var orbR = (8.2 * railAlpha + 2.0) * zip;
+        drawAdditiveGlow(x1, y1, orbR * 3.2, beamCol, railAlpha * 0.58);
+        drawAdditiveGlow(x2, y2, orbR * 3.2, beamCol, railAlpha * 0.58);
         Draw.color(beamCol, railAlpha);
-        Fill.circle(x1, y1, orbR * 1.15);
-        Fill.circle(x2, y2, orbR * 1.15);
+        Fill.circle(x1, y1, orbR * 1.18);
+        Fill.circle(x2, y2, orbR * 1.18);
         Draw.color(Color.white, railAlpha);
-        Fill.circle(x1, y1, orbR * 0.65);
-        Fill.circle(x2, y2, orbR * 0.65);
-        // Tiny clean flare needles on each anchor orb
-        Drawf.tri(x1, y1, 1.8 * railAlpha, orbR * 3.6, ang + 90);
-        Drawf.tri(x1, y1, 1.8 * railAlpha, orbR * 3.6, ang - 90);
-        Drawf.tri(x2, y2, 1.8 * railAlpha, orbR * 3.6, ang + 90);
-        Drawf.tri(x2, y2, 1.8 * railAlpha, orbR * 3.6, ang - 90);
+        Fill.circle(x1, y1, orbR * 0.68);
+        Fill.circle(x2, y2, orbR * 0.68);
+        Drawf.tri(x1, y1, 3.0 * railAlpha, orbR * 4.2, ang + 90);
+        Drawf.tri(x1, y1, 3.0 * railAlpha, orbR * 4.2, ang - 90);
+        Drawf.tri(x2, y2, 3.0 * railAlpha, orbR * 4.2, ang + 90);
+        Drawf.tri(x2, y2, 3.0 * railAlpha, orbR * 4.2, ang - 90);
     }
 
     // Phase 2 only (0.14 -> 0.85): 4 delicate organic forked lightning arcs crackling across the gap!
@@ -770,7 +769,7 @@ function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
             var ay1 = y + uy * along - ny * curGap;
             var ax2 = x + ux * along + nx * curGap;
             var ay2 = y + uy * along + ny * curGap;
-            drawForkedArc(ax1, ay1, ax2, ay2, beamCol, 1.3 * arcAlpha, seed + a * 31, arcAlpha * 0.92);
+            drawForkedArc(ax1, ay1, ax2, ay2, beamCol, 2.1 * arcAlpha, seed + a * 31, arcAlpha * 0.94);
         }
     }
 }
@@ -780,118 +779,116 @@ function drawSupernovaCore(x, y, rad, outerCol, fin, fout) {
     var col = outerCol != null ? outerCol : COL_CRIMSON;
     var finOut = Interp.pow4Out.apply(fin);
 
-    // Punchy early white-hot flash (peaks at 0.08, shrinks cleanly by 0.45!)
+    // Punchy early white-hot flash
     if (fin < 0.50) {
         var fp = 1.0 - (fin / 0.50);
         var fCurve = Interp.pow3Out.apply(fp);
         Draw.z(Layer.effect + 0.06);
-        drawAdditiveGlow(x, y, rad * 1.45 * fCurve, col, fCurve * 0.65);
+        drawAdditiveGlow(x, y, rad * 1.55 * fCurve, col, fCurve * 0.68);
         Draw.color(col, Color.white, 0.55);
-        Fill.circle(x, y, rad * 0.68 * fCurve);
+        Fill.circle(x, y, rad * 0.74 * fCurve);
         Draw.color(Color.white, fCurve);
-        Fill.circle(x, y, rad * 0.46 * fCurve);
+        Fill.circle(x, y, rad * 0.50 * fCurve);
     }
 
-    // Single razor-clean thin expanding shockwave ring + 4 minimal reticle ticks
+    // Single razor-clean expanding shockwave ring + 4 minimal reticle ticks
     Draw.z(Layer.effect + 0.04);
-    var ringR = rad * (0.55 + 1.15 * finOut);
+    var ringR = rad * (0.60 + 1.35 * finOut);
     Draw.color(col, Color.white, fout * 0.4);
-    Lines.stroke(1.8 * fout);
+    Lines.stroke(2.8 * fout);
     Lines.circle(x, y, ringR);
     for (var i = 0; i < 4; i++) {
         var ta = i * 90 + 45;
-        Lines.lineAngle(x + Angles.trnsx(ta, ringR + 4), y + Angles.trnsy(ta, ringR + 4), ta + 180, 10 * fout);
+        Lines.lineAngle(x + Angles.trnsx(ta, ringR + 6), y + Angles.trnsy(ta, ringR + 6), ta + 180, 16 * fout);
     }
 }
 
 // Signature 2-Stage Execute Finisher (Singularity Swallow -> Blinding Flash -> Colossal Final Cut!)
-var executeEffect = new Effect(88, 2400, cons(function(e) {
+var executeEffect = new Effect(92, 3600, cons(function(e) {
     var fin = e.fin();
-    var targetScale = Math.max(42, Math.min(165, e.rotation > 10 ? e.rotation * 0.9 : 64));
+    var targetScale = Math.max(72, Math.min(240, e.rotation > 10 ? e.rotation * 1.35 : 96));
     var cutAng = 34 + (e.id % 5) * 7;
 
     if (fin < 0.24) {
         // STAGE 1: Pitch-black singularity swallows target + hairline crimson lock-on ring snaps shut!
         var p1 = fin / 0.24;
         var p1In = Interp.pow3In.apply(p1);
-        var lockR = targetScale * (1.75 - 1.05 * p1In);
+        var lockR = targetScale * (1.85 - 1.10 * p1In);
 
         Draw.z(Layer.effect + 0.05);
         Draw.color(COL_CRIMSON, Color.white, p1 * 0.5);
-        Lines.stroke(1.8 + p1 * 1.4);
+        Lines.stroke(2.6 + p1 * 2.2);
         Lines.circle(e.x, e.y, lockR);
-        Lines.spikes(e.x, e.y, lockR + 4, 14 * p1, 4, 45);
+        Lines.spikes(e.x, e.y, lockR + 8, 22 * p1, 4, 45);
 
         // Razor sightline preview along the coming final cut
         var ux = Angles.trnsx(cutAng, 1);
         var uy = Angles.trnsy(cutAng, 1);
-        var sLen = 950 * p1In;
+        var sLen = 1450 * p1In;
         Draw.color(Color.white, p1 * 0.85);
-        Lines.stroke(1.0);
+        Lines.stroke(1.6);
         Lines.line(e.x - ux * sLen, e.y - uy * sLen, e.x + ux * sLen, e.y + uy * sLen);
 
         // Growing pitch-black singularity sphere
         Draw.color(COL_CRIMSON);
-        Fill.circle(e.x, e.y, targetScale * 0.34 * p1);
+        Fill.circle(e.x, e.y, targetScale * 0.40 * p1);
         Draw.color(Color.white);
-        Fill.circle(e.x, e.y, targetScale * 0.28 * p1);
+        Fill.circle(e.x, e.y, targetScale * 0.33 * p1);
         Draw.color(Color.black);
-        Fill.circle(e.x, e.y, targetScale * 0.24 * p1);
+        Fill.circle(e.x, e.y, targetScale * 0.28 * p1);
     } else {
-        // STAGE 2: Brief white-hot flash -> ONE Colossal 2,100-wu Crimson-Black Final Cut + Dark Shards!
+        // STAGE 2: Brief white-hot flash -> ONE Colossal 3,300-wu Crimson-Black Final Cut + Dark Shards!
         var p2 = (fin - 0.24) / 0.76;
         var p2Out = 1.0 - p2;
         var finOut = Interp.pow3Out.apply(p2);
 
-        drawSupernovaCore(e.x, e.y, Math.max(72, targetScale * 1.1), COL_CRIMSON, p2, p2Out);
-        drawWorldCleaverSlash(e.x, e.y, cutAng, 1080, 22, COL_CRIMSON, e.id, Math.min(1, p2 + 0.14), p2Out);
+        drawSupernovaCore(e.x, e.y, Math.max(115, targetScale * 1.45), COL_CRIMSON, p2, p2Out);
+        drawWorldCleaverSlash(e.x, e.y, cutAng, 1650, 36, COL_CRIMSON, e.id, Math.min(1, p2 + 0.14), p2Out);
 
         // 16 sharp black-and-crimson reality shards drifting outward with drag
         Draw.z(Layer.effect + 0.06);
-        Angles.randLenVectors(e.id, 16, targetScale * 0.25 + finOut * (targetScale * 2.1), new Floatc2({
+        Angles.randLenVectors(e.id, 16, targetScale * 0.35 + finOut * (targetScale * 2.5), new Floatc2({
             get: function(x, y) {
                 var a = Mathf.angle(x, y);
                 Draw.color(COL_CRIMSON, Color.white, p2Out * 0.35);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 4.2, p2Out * 20.0, a);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 4.2, p2Out * 7.0, a + 180);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 6.8, p2Out * 34.0, a);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 6.8, p2Out * 12.0, a + 180);
                 Draw.color(Color.black);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 2.0, p2Out * 11.0, a);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 3.2, p2Out * 18.0, a);
             }
         }));
-        Drawf.light(e.x, e.y, targetScale * 2.4 * p2Out, COL_CRIMSON, 0.92);
+        Drawf.light(e.x, e.y, targetScale * 2.8 * p2Out, COL_CRIMSON, 0.95);
     }
     Draw.reset();
 }));
 
-// --- CLEAN, DISTINCT, NON-SPAMMY PER-WEAPON HIT EFFECTS ---
+// --- CLEAN, DISTINCT, FLAGSHIP-SCALE PER-WEAPON HIT EFFECTS ---
 
-// 1. Dorsal Apex Reaper Primary Shells — Tight, Surgical Spatial Cut + Sheared Sparks (ZERO Spam!)
-var voidSlashHitFx = new Effect(18, 180, cons(function(e) {
+// 1. Dorsal Apex Reaper Primary Shells — Crisp Flagship-Scale Spatial Cut + Sheared Sparks
+var voidSlashHitFx = new Effect(20, 420, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var sz = (e.data && e.data.rad) ? e.data.rad : 28;
+    var sz = (e.data && e.data.rad) ? e.data.rad : 42;
     var cutAng = e.rotation + ((e.id % 2 === 0) ? 32 : -32);
-    var cutLen = Math.max(38, Math.min(82, sz * 1.45)) * (0.4 + 0.6 * Interp.pow3Out.apply(fin));
+    var cutLen = Math.max(95, Math.min(175, sz * 2.45)) * (0.4 + 0.6 * Interp.pow3Out.apply(fin));
     var col = e.color != null ? e.color : COL_VOID_BRIGHT;
 
     Draw.z(Layer.effect + 0.05);
-    // Single crisp dark-cored surgical cut
     Draw.color(col, Color.white, fout * 0.45);
-    Drawf.tri(e.x, e.y, 4.4 * fout, cutLen, cutAng);
-    Drawf.tri(e.x, e.y, 4.4 * fout, cutLen, cutAng + 180);
+    Drawf.tri(e.x, e.y, 8.5 * fout, cutLen, cutAng);
+    Drawf.tri(e.x, e.y, 8.5 * fout, cutLen, cutAng + 180);
     Draw.color(Color.black, fout);
-    Drawf.tri(e.x, e.y, 1.8 * fout, cutLen * 0.72, cutAng);
-    Drawf.tri(e.x, e.y, 1.8 * fout, cutLen * 0.72, cutAng + 180);
+    Drawf.tri(e.x, e.y, 3.6 * fout, cutLen * 0.74, cutAng);
+    Drawf.tri(e.x, e.y, 3.6 * fout, cutLen * 0.74, cutAng + 180);
 
-    // 4 clean sheared spark streaks
-    Angles.randLenVectors(e.id, 4, 8 + Interp.pow3Out.apply(fin) * sz * 1.25, new Floatc2({
+    Angles.randLenVectors(e.id, 4, 14 + Interp.pow3Out.apply(fin) * sz * 2.1, new Floatc2({
         get: function(x, y) {
             Draw.color(Color.white, col, fin);
-            Lines.stroke(1.4 * fout);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + 10 * fout);
+            Lines.stroke(2.2 * fout);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 10 + 18 * fout);
         }
     }));
-    Drawf.light(e.x, e.y, cutLen * 1.1 * fout, col, 0.55);
+    Drawf.light(e.x, e.y, cutLen * 1.2 * fout, col, 0.62);
     Draw.reset();
 }));
 
@@ -908,7 +905,7 @@ var voidSiphonBeamFx = new Effect(20, 900, cons(function(e) {
     if (len < 4) return;
     var nx = -dy / len;
     var ny = dx / len;
-    var curveAmp = ((e.id % 2 === 0) ? 1 : -1) * Math.min(46, len * 0.14);
+    var curveAmp = ((e.id % 2 === 0) ? 1 : -1) * Math.min(54, len * 0.14);
     var segs = 6;
     var px = e.x;
     var py = e.y;
@@ -919,8 +916,8 @@ var voidSiphonBeamFx = new Effect(20, 900, cons(function(e) {
         var cx = e.x + dx * u + nx * arc;
         var cy = e.y + dy * u + ny * arc;
         Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, u);
-        Draw.alpha(fout * 0.55);
-        Lines.stroke(fout * 1.8);
+        Draw.alpha(fout * 0.62);
+        Lines.stroke(fout * 2.4);
         Lines.line(px, py, cx, cy);
         px = cx;
         py = cy;
@@ -930,121 +927,118 @@ var voidSiphonBeamFx = new Effect(20, 900, cons(function(e) {
     var orbArc = Math.sin(orbU * Math.PI) * curveAmp;
     var ox = e.x + dx * orbU + nx * orbArc;
     var oy = e.y + dy * orbU + ny * orbArc;
-    Draw.color(Color.white, fout * 0.9);
-    Fill.circle(ox, oy, 2.2 * fout);
+    Draw.color(Color.white, fout * 0.92);
+    Fill.circle(ox, oy, 3.2 * fout);
     Draw.reset();
 }));
 
-// 3. Central Plasma Lance — THE SIGNATURE 3-Phase 1,900-wu Crimson-Black World-Cleaver Slash!
-var lanceGateImpactFx = new Effect(72, 2400, cons(function(e) {
+// 3. Central Plasma Lance — THE SIGNATURE 3-Phase 2,800-wu Crimson-Black World-Cleaver Slash!
+var lanceGateImpactFx = new Effect(76, 3200, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var sz = (e.data && e.data.rad) ? e.data.rad : 50;
+    var sz = (e.data && e.data.rad) ? e.data.rad : 58;
     var isBig = !(e.data && e.data.big === false);
     var cleaveAng = e.rotation + ((e.id % 2 === 0) ? 38 : -38);
 
     if (isBig) {
-        // Full 3-phase screen-spanning crimson-black World-Cleaver + crisp white impact flash!
-        drawWorldCleaverSlash(e.x, e.y, cleaveAng, 960, 18.5, COL_CRIMSON, e.id, fin, fout);
+        drawWorldCleaverSlash(e.x, e.y, cleaveAng, 1400, 30, COL_CRIMSON, e.id, fin, fout);
         if (fin >= 0.14) {
             var p = (fin - 0.14) / 0.86;
-            drawSupernovaCore(e.x, e.y, Math.max(56, sz * 0.95), COL_CRIMSON, p, 1.0 - p);
+            drawSupernovaCore(e.x, e.y, Math.max(92, sz * 1.45), COL_CRIMSON, p, 1.0 - p);
         }
-        Drawf.light(e.x, e.y, 180 * fout, COL_CRIMSON, 0.9);
+        Drawf.light(e.x, e.y, 260 * fout, COL_CRIMSON, 0.92);
     } else {
-        // Clean localized secondary pierce cut (keeps the main World-Cleaver uncluttered!)
-        var cutLen = Math.max(65, sz * 1.9) * Interp.pow3Out.apply(Math.min(1, fin * 4));
+        var cutLen = Math.max(110, sz * 2.8) * Interp.pow3Out.apply(Math.min(1, fin * 4));
         Draw.z(Layer.effect + 0.06);
         Draw.color(COL_CRIMSON, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 6.0 * fout, cutLen, cleaveAng);
-        Drawf.tri(e.x, e.y, 6.0 * fout, cutLen, cleaveAng + 180);
+        Drawf.tri(e.x, e.y, 10.0 * fout, cutLen, cleaveAng);
+        Drawf.tri(e.x, e.y, 10.0 * fout, cutLen, cleaveAng + 180);
         Draw.color(Color.black, fout);
-        Drawf.tri(e.x, e.y, 2.6 * fout, cutLen * 0.78, cleaveAng);
-        Drawf.tri(e.x, e.y, 2.6 * fout, cutLen * 0.78, cleaveAng + 180);
+        Drawf.tri(e.x, e.y, 4.4 * fout, cutLen * 0.78, cleaveAng);
+        Drawf.tri(e.x, e.y, 4.4 * fout, cutLen * 0.78, cleaveAng + 180);
     }
     Draw.reset();
 }));
 
-// 4. Heavy Solar-Obliterator — THE SIGNATURE 3-Phase Twin Golden Pylon Lightning-Gate!
-var solarShieldBreakFx = new Effect(52, 1100, cons(function(e) {
+// 4. Heavy Solar-Obliterator — THE SIGNATURE 3-Phase Colossal Twin Golden Pylon Lightning-Gate!
+var solarShieldBreakFx = new Effect(56, 1600, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var sz = (e.data && e.data.rad) ? e.data.rad : 44;
+    var sz = (e.data && e.data.rad) ? e.data.rad : 54;
     var shielded = !!(e.data && e.data.shielded);
     var showGate = !(e.data && e.data.gate === false);
     var gateAng = e.rotation + 90 + ((e.id % 2 === 0) ? 10 : -10);
 
     if (showGate) {
-        drawTwinPylonGate(e.x, e.y, gateAng, Math.max(165, Math.min(240, sz * 2.6)), 18, COL_ANCIENT_GOLD, e.id, fin, fout);
+        drawTwinPylonGate(e.x, e.y, gateAng, Math.max(290, Math.min(440, sz * 4.4)), 30, COL_ANCIENT_GOLD, e.id, fin, fout);
     }
-    drawSupernovaCore(e.x, e.y, Math.max(34, sz * 0.58), COL_ANCIENT_GOLD, fin, fout);
+    drawSupernovaCore(e.x, e.y, Math.max(64, sz * 1.05), COL_ANCIENT_GOLD, fin, fout);
 
     if (shielded) {
         var finOut = Interp.pow3Out.apply(fin);
-        var rad = sz * 0.65 + finOut * sz * 1.1;
+        var rad = sz * 1.0 + finOut * sz * 1.6;
         Draw.z(Layer.effect + 0.06);
         Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.7);
-        Lines.stroke(fout * 3.0);
+        Lines.stroke(fout * 4.8);
         Lines.poly(e.x, e.y, 6, rad, finOut * 16);
     }
-    Drawf.light(e.x, e.y, 160 * fout, COL_ANCIENT_GOLD, 0.85);
+    Drawf.light(e.x, e.y, 260 * fout, COL_ANCIENT_GOLD, 0.9);
     Draw.reset();
 }));
 
-// 5. Chrono-Swarm Missiles — Clean, Tight Amber Impact Flare + Minimal Lock Tick (ZERO X-Spam!)
-var chronoLockHitFx = new Effect(18, 160, cons(function(e) {
+// 5. Chrono-Swarm Missiles — Crisp Flagship-Scale Amber Impact Flare + Lock Tick
+var chronoLockHitFx = new Effect(20, 320, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = Interp.pow3Out.apply(fin);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 22;
-    var r = Math.min(44, sz * (1.05 - 0.35 * finOut));
+    var sz = (e.data && e.data.rad) ? e.data.rad : 36;
+    var r = Math.max(46, Math.min(88, sz * (1.55 - 0.45 * finOut)));
 
     Draw.z(Layer.effect + 0.04);
     Draw.color(COL_ANCIENT_ORANGE, Color.white, fout * 0.5);
-    Fill.circle(e.x, e.y, 6.5 * fout);
-    Lines.stroke(1.6 * fout);
+    Fill.circle(e.x, e.y, 12.0 * fout);
+    Lines.stroke(2.8 * fout);
     Lines.poly(e.x, e.y, 4, r, 45 + finOut * 22);
 
-    Angles.randLenVectors(e.id, 3, 6 + finOut * r * 1.4, new Floatc2({
+    Angles.randLenVectors(e.id, 3, 12 + finOut * r * 1.5, new Floatc2({
         get: function(x, y) {
             Draw.color(COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, fin);
-            Lines.stroke(1.2 * fout);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 5 + 8 * fout);
+            Lines.stroke(2.0 * fout);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 10 + 16 * fout);
         }
     }));
     Draw.reset();
 }));
 
-// 6. Ion-Disruptor Rail — Crisp High-Voltage White-Cyan Spark & Organic Forked Chain-Lightning!
-var ionCageHitFx = new Effect(20, 220, cons(function(e) {
+// 6. Ion-Disruptor Rail — High-Voltage White-Cyan Spark & Bold Forked Chain-Lightning!
+var ionCageHitFx = new Effect(22, 420, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = Interp.pow3Out.apply(fin);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 26;
-    var r = Math.min(58, sz * 0.7 + finOut * sz * 0.8);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 38;
+    var r = Math.max(58, Math.min(108, sz * 1.15 + finOut * sz * 1.25));
 
     Draw.z(Layer.effect + 0.05);
     Draw.color(Color.white, fout);
-    Fill.circle(e.x, e.y, 6.0 * fout);
+    Fill.circle(e.x, e.y, 11.5 * fout);
     Draw.color(COL_ION_CYAN, Color.white, fout * 0.45);
-    Lines.stroke(1.8 * fout);
+    Lines.stroke(3.2 * fout);
     Lines.circle(e.x, e.y, r);
 
-    // 3 short radial high-voltage micro-arcs
     for (var i = 0; i < 3; i++) {
         var a = (e.id * 47 + i * 120) % 360;
-        drawForkedArc(e.x, e.y, e.x + Angles.trnsx(a, r * 1.25), e.y + Angles.trnsy(a, r * 1.25), COL_ION_CYAN, 1.1 * fout, e.id + i * 17, fout * 0.9);
+        drawForkedArc(e.x, e.y, e.x + Angles.trnsx(a, r * 1.45), e.y + Angles.trnsy(a, r * 1.45), COL_ION_CYAN, 1.9 * fout, e.id + i * 17, fout * 0.92);
     }
-    Drawf.light(e.x, e.y, r * 1.6 * fout, COL_ION_CYAN, 0.7);
+    Drawf.light(e.x, e.y, r * 1.8 * fout, COL_ION_CYAN, 0.78);
     Draw.reset();
 }));
 
-var ionChainArcFx = new Effect(18, 280, cons(function(e) {
+var ionChainArcFx = new Effect(20, 420, cons(function(e) {
     if (e.data == null) return;
     var fout = e.fout();
-    drawForkedArc(e.x, e.y, e.data.x, e.data.y, COL_ION_CYAN, 1.5 * fout, e.id, fout);
+    drawForkedArc(e.x, e.y, e.data.x, e.data.y, COL_ION_CYAN, 2.6 * fout, e.id, fout);
     Draw.color(Color.white, fout);
-    Fill.circle(e.data.x, e.data.y, 3.2 * fout);
+    Fill.circle(e.data.x, e.data.y, 5.8 * fout);
     Draw.reset();
 }));
 
@@ -2512,406 +2506,387 @@ function playLayeredSfx(x, y, sfxA, pitchA, volA, sfxB, pitchB, volB) {
 // --- New Horizon-Grade Multi-Layer Ship Attack VFX Suite ---
 
 // 1. Solar-Obliterator Lance: Charge-Up Anticipation, Muzzle Lance, Trail & crossSpin Impact!
-var solarChargeFx = new Effect(20, 120, cons(function(e) {
+var solarChargeFx = new Effect(20, 220, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var collapse = e.fout(Interp.pow2Out);
 
-    drawAdditiveGlow(e.x, e.y, 10 + fin * 22, COL_ANCIENT_GOLD, fin * 0.55);
+    drawAdditiveGlow(e.x, e.y, 18 + fin * 38, COL_ANCIENT_GOLD, fin * 0.58);
 
-    // Collapsing Ancient hexagon + counter-rotating diamond converging onto muzzle!
+    // Collapsing Ancient ring converging onto muzzle
     Draw.color(COL_ANCIENT_GOLD, Color.white, fin * 0.7);
-    Lines.stroke(0.8 + fin * 2.4);
-    Lines.poly(e.x, e.y, 6, 4 + collapse * 28, e.rotation + fin * 90);
-    Lines.stroke(0.6 + fin * 1.6);
-    Lines.poly(e.x, e.y, 4, 3 + collapse * 22, e.rotation - fin * 110 + 45);
+    Lines.stroke(1.4 + fin * 3.6);
+    Lines.circle(e.x, e.y, 6 + collapse * 48);
 
     // Inward-streaming plasma charge needles
     for (var i = 0; i < 6; i++) {
         var ang = e.rotation + i * 60 + fin * 40;
-        var dist = 4 + collapse * 32;
+        var dist = 8 + collapse * 56;
         var px = e.x + Angles.trnsx(ang, dist);
         var py = e.y + Angles.trnsy(ang, dist);
         Draw.color(Color.white, COL_ANCIENT_ORANGE, fout);
-        Drawf.tri(px, py, 2.6 * fin, 9.0 * fin, ang + 180);
+        Drawf.tri(px, py, 4.2 * fin, 16.0 * fin, ang + 180);
     }
 
     // Intensifying core star flare right at firing moment
     Draw.color(Color.white, fin);
-    Fill.circle(e.x, e.y, 1.5 + fin * 4.8);
-    Drawf.tri(e.x, e.y, 2.6 * fin, 16 * fin, e.rotation);
-    Drawf.tri(e.x, e.y, 2.6 * fin, 16 * fin, e.rotation + 180);
-    Drawf.light(e.x, e.y, 48 * fin, COL_ANCIENT_GOLD, 0.7);
+    Fill.circle(e.x, e.y, 2.5 + fin * 8.5);
+    Drawf.tri(e.x, e.y, 4.4 * fin, 28 * fin, e.rotation);
+    Drawf.tri(e.x, e.y, 4.4 * fin, 28 * fin, e.rotation + 180);
+    Drawf.light(e.x, e.y, 84 * fin, COL_ANCIENT_GOLD, 0.75);
     Draw.reset();
 }));
 solarChargeFx.followParent = true;
 
-var solarShootFx = new Effect(28, 170, cons(function(e) {
+var solarShootFx = new Effect(28, 320, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var fpow = e.fout(Interp.pow2Out);
     var finOut = e.fin(Interp.circleOut);
 
-    drawAdditiveGlow(e.x, e.y, 16 + finOut * 44, COL_ANCIENT_GOLD, fout * 0.62);
+    drawAdditiveGlow(e.x, e.y, 26 + finOut * 74, COL_ANCIENT_GOLD, fout * 0.65);
 
-    // Elongated NH triShoot golden lance + swept wings
+    // Elongated golden lance + swept wings
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.85);
-    Drawf.tri(e.x, e.y, 8.5 * fpow, 48 * fpow, e.rotation);
-    Drawf.tri(e.x, e.y, 6.2 * fpow, 14 * fpow, e.rotation + 180);
-    Drawf.tri(e.x, e.y, 4.8 * fpow, 26 * fpow, e.rotation + 40);
-    Drawf.tri(e.x, e.y, 4.8 * fpow, 26 * fpow, e.rotation - 40);
+    Drawf.tri(e.x, e.y, 14.0 * fpow, 82 * fpow, e.rotation);
+    Drawf.tri(e.x, e.y, 10.0 * fpow, 24 * fpow, e.rotation + 180);
+    Drawf.tri(e.x, e.y, 8.0 * fpow, 44 * fpow, e.rotation + 38);
+    Drawf.tri(e.x, e.y, 8.0 * fpow, 44 * fpow, e.rotation - 38);
     Draw.color(Color.white, fout);
-    Drawf.tri(e.x, e.y, 3.6 * fout, 30 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 6.0 * fout, 52 * fout, e.rotation);
 
-    // Shockwave diamond + orange halo ring
-    Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.5);
-    Lines.stroke(fout * 3.0);
-    Lines.poly(e.x, e.y, 4, 5 + finOut * 26, e.rotation + 45);
+    // Shockwave ring
     Draw.color(COL_ANCIENT_ORANGE, fout * 0.85);
-    Lines.stroke(fout * 2.0);
-    Lines.circle(e.x, e.y, 4 + finOut * 22);
+    Lines.stroke(fout * 3.4);
+    Lines.circle(e.x, e.y, 8 + finOut * 42);
 
-    Angles.randLenVectors(e.id, 10, 8 + finOut * 42, e.rotation, 32, new Floatc2({
+    Angles.randLenVectors(e.id, 10, 14 + finOut * 72, e.rotation, 32, new Floatc2({
         get: function(x, y) {
             Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-            Lines.stroke(fout * 1.8);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 3 + fout * 10);
+            Lines.stroke(fout * 2.6);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + fout * 18);
         }
     }));
-    Drawf.light(e.x, e.y, 72 * fout, COL_ANCIENT_GOLD, 0.8);
+    Drawf.light(e.x, e.y, 120 * fout, COL_ANCIENT_GOLD, 0.85);
     Draw.reset();
 }));
 
-var solarTrailFx = new Effect(18, 60, cons(function(e) {
+var solarTrailFx = new Effect(18, 90, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Drawf.tri(e.x, e.y, 2.8 * fout, 10.5 * fout, e.rotation + 180);
-    Drawf.tri(e.x, e.y, 2.2 * fout, 5.5 * fout, e.rotation + 90);
-    Drawf.tri(e.x, e.y, 2.2 * fout, 5.5 * fout, e.rotation - 90);
+    Drawf.tri(e.x, e.y, 4.2 * fout, 16.0 * fout, e.rotation + 180);
+    Drawf.tri(e.x, e.y, 3.0 * fout, 8.5 * fout, e.rotation + 90);
+    Drawf.tri(e.x, e.y, 3.0 * fout, 8.5 * fout, e.rotation - 90);
     Draw.color(COL_ANCIENT_ORANGE, fout * 0.7);
-    Fill.poly(e.x, e.y, 4, 2.4 * fout, e.rotation + 45);
+    Fill.poly(e.x, e.y, 4, 3.6 * fout, e.rotation + 45);
     Draw.reset();
 }));
 
-var solarHitFx = new Effect(42, 220, cons(function(e) {
+var solarHitFx = new Effect(42, 420, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
     var rotSpin = e.fout(Interp.pow3In);
     var extend = Mathf.curve(fin, 0, 0.06);
 
-    drawAdditiveGlow(e.x, e.y, 18 + finOut * 58, COL_ANCIENT_GOLD, fout * 0.68);
+    drawAdditiveGlow(e.x, e.y, 30 + finOut * 98, COL_ANCIENT_GOLD, fout * 0.70);
 
     Draw.color(COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, fin);
-    Draw.alpha(fout * 0.30);
-    Fill.circle(e.x, e.y, 8 + finOut * 30);
+    Draw.alpha(fout * 0.28);
+    Fill.circle(e.x, e.y, 14 + finOut * 52);
 
-    // Expanding double shockwave rings + NH square45 diamond
+    // Expanding shockwave ring
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.85);
-    Lines.stroke(fout * 4.5);
-    Lines.circle(e.x, e.y, 6 + finOut * 44);
-    Lines.stroke(fout * 2.4);
-    Lines.poly(e.x, e.y, 4, 6 + finOut * 38, 45 + finOut * 55);
+    Lines.stroke(fout * 7.2);
+    Lines.circle(e.x, e.y, 10 + finOut * 78);
 
-    // Giant spinning 4+4 golden crossSpinBlast star flare!
+    // Giant spinning 4-point golden star flare
     for (var i = 0; i < 4; i++) {
         var a1 = e.rotation + i * 90 + 45 + 110 * rotSpin;
         Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 5.4 * fout, (14 + 46 * extend) * fout, a1);
+        Drawf.tri(e.x, e.y, 9.2 * fout, (24 + 80 * extend) * fout, a1);
         Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 2.4 * fout, (8 + 24 * extend) * fout, a1);
-
-        var a2 = e.rotation + i * 90 - 130 * rotSpin;
-        Draw.color(COL_ANCIENT_ORANGE, COL_ANCIENT_GOLD, fin);
-        Drawf.tri(e.x, e.y, 3.2 * fout, (10 + 26 * extend) * fout, a2);
+        Drawf.tri(e.x, e.y, 4.0 * fout, (14 + 44 * extend) * fout, a1);
     }
 
     // Dark-amber hot plasma center
     Draw.color(Color.white);
-    Fill.circle(e.x, e.y, 8.5 * fout);
+    Fill.circle(e.x, e.y, 14.5 * fout);
     Draw.color(Color.valueOf("3c2414"));
-    Fill.circle(e.x, e.y, 4.5 * fout);
+    Fill.circle(e.x, e.y, 8.0 * fout);
 
     // Crisp outward plasma sparks
-    Angles.randLenVectors(e.id, 14, 8 + finOut * 52, new Floatc2({
+    Angles.randLenVectors(e.id, 14, 14 + finOut * 92, new Floatc2({
         get: function(x, y) {
             Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
-            Lines.stroke(fout * 1.9);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 4 + fout * 12);
+            Lines.stroke(fout * 2.8);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 7 + fout * 22);
         }
     }));
-    Drawf.light(e.x, e.y, 96 * fout, COL_ANCIENT_GOLD, 0.85);
+    Drawf.light(e.x, e.y, 165 * fout, COL_ANCIENT_GOLD, 0.9);
     Draw.reset();
 }));
 
 // 2. Chrono-Swarm VLS Missiles: Smoke Plume Launch, Ember Ribbon Trail & Diamond Cluster Blast!
-var swarmLaunchFx = new Effect(34, 130, cons(function(e) {
+var swarmLaunchFx = new Effect(34, 220, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.pow2Out);
 
-    drawAdditiveGlow(e.x, e.y, 10 + finOut * 20, COL_ANCIENT_ORANGE, fout * 0.45);
+    drawAdditiveGlow(e.x, e.y, 16 + finOut * 34, COL_ANCIENT_ORANGE, fout * 0.48);
 
-    // Hexagonal VLS launch seal ring
+    // VLS launch seal ring
     Draw.color(COL_ANCIENT_ORANGE, COL_ANCIENT_GOLD, fin);
-    Lines.stroke(fout * 2.4);
-    Lines.poly(e.x, e.y, 6, 3 + finOut * 16, finOut * 65);
+    Lines.stroke(fout * 3.6);
+    Lines.circle(e.x, e.y, 5 + finOut * 26);
 
-    // NH missileShoot-style billowing thruster smoke plume
+    // Billowing thruster smoke plume
     Draw.color(Color.valueOf("6e7080"), Color.valueOf("2d2f39"), fin);
     Draw.alpha(fout * 0.58);
-    Angles.randLenVectors(e.id, 10, 5 + finOut * 28, e.rotation + 180, 32, new Floatc2({
+    Angles.randLenVectors(e.id, 10, 8 + finOut * 46, e.rotation + 180, 32, new Floatc2({
         get: function(x, y) {
-            Fill.circle(e.x + x, e.y + y, 1.4 + fout * 4.4);
+            Fill.circle(e.x + x, e.y + y, 2.2 + fout * 7.2);
         }
     }));
 
     // Bright forward ignition spike
     Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
-    Drawf.tri(e.x, e.y, 4.4 * fout, 20 * fout, e.rotation);
-    Drawf.tri(e.x, e.y, 3.2 * fout, 10 * fout, e.rotation + 180);
+    Drawf.tri(e.x, e.y, 7.2 * fout, 34 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 5.2 * fout, 16 * fout, e.rotation + 180);
     Draw.reset();
 }));
 
-var swarmTrailFx = new Effect(22, 60, cons(function(e) {
+var swarmTrailFx = new Effect(22, 85, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     Draw.color(Color.valueOf("6e7080"), fout * 0.35);
-    Fill.circle(e.x, e.y, 1.0 + fout * 2.8);
+    Fill.circle(e.x, e.y, 1.6 + fout * 4.4);
     Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
-    Fill.poly(e.x, e.y, 4, 2.2 * fout, e.rotation + 45 + fin * 70);
+    Fill.poly(e.x, e.y, 4, 3.4 * fout, e.rotation + 45 + fin * 70);
     Draw.reset();
 }));
 
-var swarmDetonateFx = new Effect(32, 160, cons(function(e) {
+var swarmDetonateFx = new Effect(32, 300, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
     var extend = Mathf.curve(fin, 0, 0.08);
 
-    drawAdditiveGlow(e.x, e.y, 12 + finOut * 36, COL_ANCIENT_ORANGE, fout * 0.55);
+    drawAdditiveGlow(e.x, e.y, 20 + finOut * 62, COL_ANCIENT_ORANGE, fout * 0.58);
 
     Draw.color(COL_ANCIENT_ORANGE, COL_VOID_MID, fin);
-    Draw.alpha(fout * 0.30);
-    Fill.circle(e.x, e.y, 6 + finOut * 26);
+    Draw.alpha(fout * 0.28);
+    Fill.circle(e.x, e.y, 10 + finOut * 46);
 
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Lines.stroke(fout * 3.0);
-    Lines.poly(e.x, e.y, 4, 5 + finOut * 30, 45 - finOut * 50);
-    Draw.color(COL_VOID_BRIGHT, fout * 0.85);
-    Lines.stroke(fout * 1.8);
-    Lines.circle(e.x, e.y, 4 + finOut * 26);
+    Lines.stroke(fout * 4.8);
+    Lines.circle(e.x, e.y, 8 + finOut * 52);
 
     for (var i = 0; i < 4; i++) {
         Draw.color(COL_ANCIENT_ORANGE, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 3.8 * fout, (10 + 24 * extend) * fout, i * 90 + 45 - finOut * 45);
+        Drawf.tri(e.x, e.y, 6.2 * fout, (16 + 42 * extend) * fout, i * 90 + 45 - finOut * 45);
     }
 
-    Angles.randLenVectors(e.id, 10, 6 + finOut * 36, new Floatc2({
+    Angles.randLenVectors(e.id, 10, 10 + finOut * 62, new Floatc2({
         get: function(x, y) {
             Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, fin);
-            Fill.poly(e.x + x, e.y + y, 4, fout * 3.0, 45 + fin * 80);
+            Fill.poly(e.x + x, e.y + y, 4, fout * 4.8, 45 + fin * 80);
         }
     }));
-    Drawf.light(e.x, e.y, 64 * fout, COL_ANCIENT_ORANGE, 0.75);
+    Drawf.light(e.x, e.y, 110 * fout, COL_ANCIENT_ORANGE, 0.8);
     Draw.reset();
 }));
 
-// 3. Ion-Disruptor Rail Projector: NH triLine Electric Rail Chevrons + Cyan Cross-Blast!
-var ionRailPointFx = new Effect(20, 90, cons(function(e) {
+// 3. Ion-Disruptor Rail Projector: Electric Rail Chevrons + Cyan Cross-Blast!
+var ionRailPointFx = new Effect(20, 150, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var fpow = e.fout(Interp.pow2Out);
 
     // Outer cyan glow spine + white inner core
     Draw.color(COL_ION_CYAN, COL_ANCIENT_GOLD, fin * 0.45);
-    Lines.stroke(fout * 3.8);
-    Lines.lineAngle(e.x, e.y, e.rotation, 12 * fpow);
-    Lines.lineAngle(e.x, e.y, e.rotation + 180, 12 * fpow);
+    Lines.stroke(fout * 6.0);
+    Lines.lineAngle(e.x, e.y, e.rotation, 20 * fpow);
+    Lines.lineAngle(e.x, e.y, e.rotation + 180, 20 * fpow);
     Draw.color(Color.white, fout);
-    Lines.stroke(fout * 1.6);
-    Lines.lineAngle(e.x, e.y, e.rotation, 11 * fpow);
-    Lines.lineAngle(e.x, e.y, e.rotation + 180, 11 * fpow);
+    Lines.stroke(fout * 2.5);
+    Lines.lineAngle(e.x, e.y, e.rotation, 18 * fpow);
+    Lines.lineAngle(e.x, e.y, e.rotation + 180, 18 * fpow);
 
-    // Golden-cyan NH triLine transverse chevrons
+    // Golden-cyan transverse chevrons
     Draw.color(COL_ANCIENT_GOLD, COL_ION_CYAN, fin);
-    Drawf.tri(e.x, e.y, 3.4 * fpow, 11.5 * fpow, e.rotation + 90);
-    Drawf.tri(e.x, e.y, 3.4 * fpow, 11.5 * fpow, e.rotation - 90);
+    Drawf.tri(e.x, e.y, 5.4 * fpow, 19.0 * fpow, e.rotation + 90);
+    Drawf.tri(e.x, e.y, 5.4 * fpow, 19.0 * fpow, e.rotation - 90);
     Draw.reset();
 }));
 
-var ionShootFx = new Effect(20, 100, cons(function(e) {
+var ionShootFx = new Effect(20, 190, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.pow3Out);
 
-    drawAdditiveGlow(e.x, e.y, 10 + finOut * 24, COL_ION_CYAN, fout * 0.55);
+    drawAdditiveGlow(e.x, e.y, 18 + finOut * 42, COL_ION_CYAN, fout * 0.58);
 
     Draw.color(Color.white, COL_ION_CYAN, fin);
-    Drawf.tri(e.x, e.y, 5.2 * fout, 28 * fout, e.rotation);
-    Drawf.tri(e.x, e.y, 3.4 * fout, 12 * fout, e.rotation + 180);
-    Lines.stroke(fout * 2.2);
-    Lines.poly(e.x, e.y, 4, 3 + finOut * 16, e.rotation + 45);
-    Draw.color(COL_ANCIENT_GOLD, fout * 0.85);
-    Lines.stroke(fout * 1.3);
-    Lines.poly(e.x, e.y, 4, 2 + finOut * 12, e.rotation);
-    Drawf.light(e.x, e.y, 44 * fout, COL_ION_CYAN, 0.7);
+    Drawf.tri(e.x, e.y, 8.6 * fout, 48 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 5.6 * fout, 20 * fout, e.rotation + 180);
+    Lines.stroke(fout * 3.4);
+    Lines.circle(e.x, e.y, 6 + finOut * 28);
+    Drawf.light(e.x, e.y, 78 * fout, COL_ION_CYAN, 0.75);
     Draw.reset();
 }));
 
-var ionHitFx = new Effect(24, 120, cons(function(e) {
+var ionHitFx = new Effect(24, 240, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
     var extend = Mathf.curve(fin, 0, 0.08);
 
-    drawAdditiveGlow(e.x, e.y, 10 + finOut * 30, COL_ION_CYAN, fout * 0.55);
+    drawAdditiveGlow(e.x, e.y, 18 + finOut * 54, COL_ION_CYAN, fout * 0.58);
 
     Draw.color(Color.white, COL_ION_CYAN, fin);
-    Lines.stroke(fout * 2.8);
-    Lines.poly(e.x, e.y, 4, 4 + finOut * 22, 45 + finOut * 65);
+    Lines.stroke(fout * 4.5);
+    Lines.circle(e.x, e.y, 8 + finOut * 40);
     for (var i = 0; i < 4; i++) {
-        Drawf.tri(e.x, e.y, 3.0 * fout, (8 + 20 * extend) * fout, i * 90 + 45 + finOut * 30);
+        Drawf.tri(e.x, e.y, 5.0 * fout, (14 + 36 * extend) * fout, i * 90 + 45 + finOut * 30);
     }
     Draw.color(COL_ANCIENT_GOLD, fout * 0.9);
-    Angles.randLenVectors(e.id, 8, 5 + finOut * 30, new Floatc2({
+    Angles.randLenVectors(e.id, 8, 9 + finOut * 52, new Floatc2({
         get: function(x, y) {
-            Lines.stroke(fout * 1.6);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 3.5 + fout * 7);
+            Lines.stroke(fout * 2.5);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + fout * 12);
         }
     }));
-    Drawf.light(e.x, e.y, 50 * fout, COL_ION_CYAN, 0.7);
+    Drawf.light(e.x, e.y, 90 * fout, COL_ION_CYAN, 0.75);
     Draw.reset();
 }));
 
 // 4. Aegis Prism Point-Defense: Sparkling Crystalline Golden Star Intercept
-var prismShootFx = new Effect(14, 70, cons(function(e) {
+var prismShootFx = new Effect(14, 110, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Drawf.tri(e.x, e.y, 3.6 * fout, 17 * fout, e.rotation);
-    Lines.stroke(fout * 1.6);
-    Lines.poly(e.x, e.y, 4, 2 + fin * 10, 45);
+    Drawf.tri(e.x, e.y, 5.4 * fout, 26 * fout, e.rotation);
+    Lines.stroke(fout * 2.4);
+    Lines.poly(e.x, e.y, 4, 3 + fin * 15, 45);
     Draw.reset();
 }));
 
-var prismHitFx = new Effect(18, 80, cons(function(e) {
+var prismHitFx = new Effect(18, 130, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.pow2Out);
-    drawAdditiveGlow(e.x, e.y, 6 + finOut * 16, COL_ANCIENT_GOLD, fout * 0.5);
+    drawAdditiveGlow(e.x, e.y, 10 + finOut * 26, COL_ANCIENT_GOLD, fout * 0.52);
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Lines.stroke(fout * 2.2);
-    Lines.poly(e.x, e.y, 4, 3 + finOut * 15, 45 + finOut * 55);
+    Lines.stroke(fout * 3.4);
+    Lines.poly(e.x, e.y, 4, 5 + finOut * 24, 45 + finOut * 55);
     for (var i = 0; i < 4; i++) {
-        Drawf.tri(e.x, e.y, 2.2 * fout, 12 * fout, i * 90 + 45);
+        Drawf.tri(e.x, e.y, 3.4 * fout, 19 * fout, i * 90 + 45);
     }
     Draw.reset();
 }));
 
 // 5. Ship Primary Apex Reaper Trail & Dark-Core crossSpin Impact!
-var shipReaperTrailFx = new Effect(20, 70, cons(function(e) {
+var shipReaperTrailFx = new Effect(20, 110, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, fin);
-    Drawf.tri(e.x, e.y, 3.6 * fout, 13 * fout, e.rotation + 180);
-    Drawf.tri(e.x, e.y, 2.2 * fout, 6.5 * fout, e.rotation + 90);
-    Drawf.tri(e.x, e.y, 2.2 * fout, 6.5 * fout, e.rotation - 90);
+    Drawf.tri(e.x, e.y, 5.4 * fout, 20 * fout, e.rotation + 180);
+    Drawf.tri(e.x, e.y, 3.2 * fout, 10.0 * fout, e.rotation + 90);
+    Drawf.tri(e.x, e.y, 3.2 * fout, 10.0 * fout, e.rotation - 90);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 1.8 * fout);
+    Fill.circle(e.x, e.y, 2.8 * fout);
     Draw.reset();
 }));
 
-var shipReaperHitFx = new Effect(38, 220, cons(function(e) {
+var shipReaperHitFx = new Effect(38, 420, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
     var rotSpin = e.fout(Interp.pow3In);
     var extend = Mathf.curve(fin, 0, 0.06);
 
-    drawAdditiveGlow(e.x, e.y, 16 + finOut * 56, COL_VOID_BRIGHT, fout * 0.65);
+    drawAdditiveGlow(e.x, e.y, 28 + finOut * 96, COL_VOID_BRIGHT, fout * 0.68);
 
     Draw.color(Color.white, COL_VOID_BRIGHT, fin);
-    Lines.stroke(fout * 4.4);
-    Lines.circle(e.x, e.y, 5 + finOut * 42);
-    Lines.stroke(fout * 2.4);
-    Lines.poly(e.x, e.y, 4, 6 + finOut * 36, 45 + finOut * 60);
+    Lines.stroke(fout * 7.2);
+    Lines.circle(e.x, e.y, 10 + finOut * 74);
 
     for (var i = 0; i < 4; i++) {
         var a1 = e.rotation + i * 90 + 45 + 120 * rotSpin;
         Draw.color(COL_VOID_BRIGHT, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 5.2 * fout, (14 + 44 * extend) * fout, a1);
+        Drawf.tri(e.x, e.y, 8.8 * fout, (24 + 78 * extend) * fout, a1);
         Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 2.3 * fout, (8 + 24 * extend) * fout, a1);
+        Drawf.tri(e.x, e.y, 3.8 * fout, (14 + 42 * extend) * fout, a1);
     }
 
     Draw.color(COL_APEX_GOLD);
-    Fill.circle(e.x, e.y, 9.0 * fout);
+    Fill.circle(e.x, e.y, 15.5 * fout);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 5.5 * fout);
+    Fill.circle(e.x, e.y, 9.5 * fout);
 
-    Angles.randLenVectors(e.id, 12, 8 + finOut * 48, new Floatc2({
+    Angles.randLenVectors(e.id, 12, 14 + finOut * 84, new Floatc2({
         get: function(x, y) {
             Draw.color(COL_APEX_GOLD, COL_VOID_BRIGHT, fin);
-            Lines.stroke(fout * 1.8);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 4 + fout * 11);
+            Lines.stroke(fout * 2.8);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 7 + fout * 19);
         }
     }));
-    Drawf.light(e.x, e.y, 90 * fout, COL_VOID_BRIGHT, 0.85);
+    Drawf.light(e.x, e.y, 155 * fout, COL_VOID_BRIGHT, 0.9);
     Draw.reset();
 }));
 
 // 6. Ancient Sovereign Signature Ability: Event-Horizon Gravitational Implosion (Charge & Blast!)
-var voidPulseChargeFx = new Effect(36, 260, cons(function(e) {
+var voidPulseChargeFx = new Effect(36, 580, cons(function(e) {
     var fin = e.fin();
     var collapse = e.fout(Interp.pow3In);
 
     Draw.z(Layer.effect + 0.04);
     // Clean single contracting gravity horizon ring
     Draw.color(COL_ANCIENT_GOLD, Color.white, fin * 0.45);
-    Lines.stroke(1.2 + fin * 2.2);
-    Lines.circle(e.x, e.y, 18 + collapse * 130);
+    Lines.stroke(2.0 + fin * 3.8);
+    Lines.circle(e.x, e.y, 32 + collapse * 230);
 
     // 10 crisp inward-falling pale-gold gravity filaments sucked into the black hole!
     for (var i = 0; i < 10; i++) {
         var ang = i * 36 + fin * 35;
-        var dist = 24 + collapse * 145;
+        var dist = 40 + collapse * 260;
         var sx = e.x + Angles.trnsx(ang, dist);
         var sy = e.y + Angles.trnsy(ang, dist);
         Draw.color(Color.white, COL_ANCIENT_GOLD, 1 - fin * 0.7);
-        Lines.stroke(1.5 * fin);
-        Lines.lineAngle(sx, sy, ang + 180, 12 + 24 * fin);
+        Lines.stroke(2.4 * fin);
+        Lines.lineAngle(sx, sy, ang + 180, 20 + 42 * fin);
     }
 
     // Swelling pitch-black event horizon with razor-thin white lensing rim
     Draw.z(Layer.effect + 0.08);
-    Draw.color(Color.white, 0.9);
-    Fill.circle(e.x, e.y, 8 + fin * 22);
+    Draw.color(Color.white, 0.92);
+    Fill.circle(e.x, e.y, 14 + fin * 38);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 6 + fin * 19);
-    Drawf.light(e.x, e.y, 150 * fin, COL_ANCIENT_GOLD, 0.75);
+    Fill.circle(e.x, e.y, 11 + fin * 33);
+    Drawf.light(e.x, e.y, 260 * fin, COL_ANCIENT_GOLD, 0.8);
     Draw.reset();
 }));
 
-var voidSingularityShockwaveFx = new Effect(76, 1200, cons(function(e) {
+var voidSingularityShockwaveFx = new Effect(76, 1800, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = Interp.pow4Out.apply(fin);
-    var maxR = Math.max(220, e.rotation);
-    var rad = 28 + finOut * maxR;
+    var maxR = Math.max(260, e.rotation);
+    var rad = 36 + finOut * (maxR * 1.25);
 
-    // 1) Crisp, high-contrast gravitational shockwave ring + thin trailing echo wave (no mandala clutter!)
+    // 1) Crisp, high-contrast gravitational shockwave ring + thin trailing echo wave
     Draw.z(Layer.effect + 0.04);
     Draw.color(Color.white, COL_ANCIENT_GOLD, Math.min(1, fin * 1.4));
-    Lines.stroke(fout * 5.5);
+    Lines.stroke(fout * 9.5);
     Lines.circle(e.x, e.y, rad);
 
     if (fin > 0.08) {
-        var echoR = 20 + Interp.pow3Out.apply((fin - 0.08) / 0.92) * (maxR * 0.86);
+        var echoR = 28 + Interp.pow3Out.apply((fin - 0.08) / 0.92) * (maxR * 1.05);
         Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, fin);
         Draw.alpha(fout * 0.65);
-        Lines.stroke(fout * 1.8);
+        Lines.stroke(fout * 3.4);
         Lines.circle(e.x, e.y, echoR);
     }
 
@@ -2921,25 +2896,25 @@ var voidSingularityShockwaveFx = new Effect(76, 1200, cons(function(e) {
         : Interp.pow2In.apply(1.0 - (fin - 0.22) / 0.78);
     if (holeCurve > 0.02) {
         Draw.z(Layer.effect + 0.09);
-        drawAdditiveGlow(e.x, e.y, 95 * holeCurve, COL_ANCIENT_GOLD, holeCurve * 0.55);
+        drawAdditiveGlow(e.x, e.y, 165 * holeCurve, COL_ANCIENT_GOLD, holeCurve * 0.58);
         Draw.color(COL_ANCIENT_GOLD, holeCurve);
-        Fill.circle(e.x, e.y, 44 * holeCurve);
+        Fill.circle(e.x, e.y, 78 * holeCurve);
         Draw.color(Color.white, holeCurve);
-        Fill.circle(e.x, e.y, 38 * holeCurve);
+        Fill.circle(e.x, e.y, 68 * holeCurve);
         Draw.color(Color.black);
-        Fill.circle(e.x, e.y, 33 * holeCurve);
+        Fill.circle(e.x, e.y, 60 * holeCurve);
     }
 
     // 3) 14 clean radial velocity streaks sheared outward by the gravity wave
     Draw.z(Layer.effect + 0.05);
-    Angles.randLenVectors(e.id, 14, 34 + finOut * (maxR + 24), new Floatc2({
+    Angles.randLenVectors(e.id, 14, 48 + finOut * (maxR * 1.28 + 36), new Floatc2({
         get: function(x, y) {
             Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-            Lines.stroke(fout * 1.8);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 10 + fout * 26);
+            Lines.stroke(fout * 2.8);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 18 + fout * 44);
         }
     }));
-    Drawf.light(e.x, e.y, rad * 1.3 * fout, COL_ANCIENT_GOLD, 0.85);
+    Drawf.light(e.x, e.y, rad * 1.35 * fout, COL_ANCIENT_GOLD, 0.9);
     Draw.reset();
 }));
 
