@@ -3673,59 +3673,64 @@ swarmWingR.moveRot = -6;
 swarmWingR.heatColor = COL_ANCIENT_ORANGE;
 chronoSwarmWeapon.parts.add(swarmWingR);
 
-// --- 4. Forward Prow: Twin Ion-Disruptor Rail Projectors (+/-47.25, +42.0) ---
-var ionProjectorWeapon = new Weapon("scaling-turret-ancient-ion-projector");
-ionProjectorWeapon.mirror = true;
-ionProjectorWeapon.alternate = true;
-ionProjectorWeapon.rotate = true;
-ionProjectorWeapon.rotateSpeed = 2.65; // Compact forward-bow shoulder projectors — nimble anti-flanker tracking
-ionProjectorWeapon.top = true;
-ionProjectorWeapon.x = 47.25;
-ionProjectorWeapon.y = 42.0;
-ionProjectorWeapon.shootY = 30.6;
-ionProjectorWeapon.reload = 20;
-ionProjectorWeapon.recoil = 3.15;
-ionProjectorWeapon.recoils = 2;
-ionProjectorWeapon.recoilTime = 16;
-ionProjectorWeapon.shootCone = 20;
-ionProjectorWeapon.shadow = 21;
-ionProjectorWeapon.heatColor = COL_ION_CYAN;
-ionProjectorWeapon.shootSound = ionShootSfx;
-ionProjectorWeapon.shoot = new ShootAlternate(9.6);
-ionProjectorWeapon.bullet = ionDisruptorBeam;
+// --- 4. Port Bow Blade: Twin Resized Ion-Disruptor Rail Projectors (-45.5, +96.0 & -34.0, +164.0) ---
+function makePortIonProjector(xPos, yPos, rotSpeed) {
+    var w = new Weapon("scaling-turret-ancient-ion-projector");
+    w.mirror = false;
+    w.rotate = true;
+    w.rotateSpeed = rotSpeed;
+    w.top = true;
+    w.x = xPos;
+    w.y = yPos;
+    w.shootY = 19.9;
+    w.reload = 20;
+    w.recoil = 2.05;
+    w.recoils = 2;
+    w.recoilTime = 16;
+    w.shootCone = 20;
+    w.shadow = 14;
+    w.heatColor = COL_ION_CYAN;
+    w.shootSound = ionShootSfx;
+    w.shoot = new ShootAlternate(6.2);
+    w.bullet = ionDisruptorBeam;
 
-var ionBarrelR = new RegionPart("-barrel-r");
-ionBarrelR.under = true;
-ionBarrelR.outline = false;
-ionBarrelR.recoilIndex = 0;
-ionBarrelR.progress = DrawPart.PartProgress.recoil;
-ionBarrelR.moveY = -5.95;
-ionBarrelR.heatColor = COL_ION_CYAN;
-ionProjectorWeapon.parts.add(ionBarrelR);
+    var br = new RegionPart("-barrel-r");
+    br.under = true;
+    br.outline = false;
+    br.recoilIndex = 0;
+    br.progress = DrawPart.PartProgress.recoil;
+    br.moveY = -3.9;
+    br.heatColor = COL_ION_CYAN;
+    w.parts.add(br);
 
-var ionBarrelL = new RegionPart("-barrel-l");
-ionBarrelL.under = true;
-ionBarrelL.outline = false;
-ionBarrelL.recoilIndex = 1;
-ionBarrelL.progress = DrawPart.PartProgress.recoil;
-ionBarrelL.moveY = -5.95;
-ionBarrelL.heatColor = COL_ION_CYAN;
-ionProjectorWeapon.parts.add(ionBarrelL);
+    var bl = new RegionPart("-barrel-l");
+    bl.under = true;
+    bl.outline = false;
+    bl.recoilIndex = 1;
+    bl.progress = DrawPart.PartProgress.recoil;
+    bl.moveY = -3.9;
+    bl.heatColor = COL_ION_CYAN;
+    w.parts.add(bl);
 
-var ionCoreRing = new ShapePart();
-ionCoreRing.y = 0.0;
-ionCoreRing.hollow = true;
-ionCoreRing.sides = 4;
-ionCoreRing.radius = 4.4;
-ionCoreRing.radiusTo = 9.8;
-ionCoreRing.stroke = 0;
-ionCoreRing.strokeTo = 2.1;
-ionCoreRing.rotateSpeed = 3.8;
-ionCoreRing.progress = DrawPart.PartProgress.warmup;
-ionCoreRing.color = COL_ION_CYAN;
-ionCoreRing.colorTo = COL_ANCIENT_GOLD;
-ionCoreRing.layer = Layer.effect;
-ionProjectorWeapon.parts.add(ionCoreRing);
+    var ring = new ShapePart();
+    ring.y = 0.0;
+    ring.hollow = true;
+    ring.sides = 4;
+    ring.radius = 2.9;
+    ring.radiusTo = 6.4;
+    ring.stroke = 0;
+    ring.strokeTo = 1.4;
+    ring.rotateSpeed = 3.8;
+    ring.progress = DrawPart.PartProgress.warmup;
+    ring.color = COL_ION_CYAN;
+    ring.colorTo = COL_ANCIENT_GOLD;
+    ring.layer = Layer.effect;
+    w.parts.add(ring);
+
+    return w;
+}
+var ionProjectorAft = makePortIonProjector(-45.5, 96.0, 2.65);   // Mid-port bow blade mount — clears Reaper barrels
+var ionProjectorFore = makePortIonProjector(-34.0, 164.0, 2.85); // Upper-port bow blade mount — nimble forward tracking
 
 // --- 5. Outer Wing-Blades: Twin Aegis Prism Point-Defense Arrays (+/-105.0, -70.0) ---
 var aegisPrismPD = new PointDefenseWeapon("scaling-turret-ancient-aegis-pd");
@@ -4888,7 +4893,8 @@ ancientSovereign.abilities.add(sovereignEscapeAbility);
 ancientSovereign.weapons.add(dorsalReaperWeapon);
 ancientSovereign.weapons.add(solarObliteratorWeapon);
 ancientSovereign.weapons.add(chronoSwarmWeapon);
-ancientSovereign.weapons.add(ionProjectorWeapon);
+ancientSovereign.weapons.add(ionProjectorAft);
+ancientSovereign.weapons.add(ionProjectorFore);
 ancientSovereign.weapons.add(aegisPrismPD);
 ancientSovereign.weapons.add(prowSpinalCannon);
 ancientSovereign.weapons.add(sternDisruptorWeapon);
