@@ -9,5 +9,5 @@ Adds the [accent]Apex Reaper[] 4x4 early-game scaling turret and the New Horizon
 - Direct hits deal [gold]% Current Health[] damage; stacking [violet]Void Corrosion[] DoT deals [white]% Max Health True Damage[] (ignores armor) with live status VFX & crimson execute reticle.
 - [gold]Ancient Sovereign[] endgame boss dreadnought (buildable via [gold]Ancient Ship Dock[]) featuring 5 completely unique, super-detailed animated turret systems (9 mounts): Dorsal Apex Reaper, Twin Solar-Obliterator Lance Cannons, Twin Chrono-Swarm VLS Missile Pods, Twin Ion-Disruptor Rail Projectors, and Twin Aegis Prism Point-Defense — powered by New Horizon-grade geometric attack VFX, charge-up anticipation, custom energy projectiles, a periodic [gold]Void Singularity Shockwave Pulse[], and [accent]11 custom Ancient sci-fi .ogg sound effects[]!
 '''
-version: "2.5.1"
+version: "2.5.2"
 minGameVersion: "136"

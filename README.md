@@ -1,14 +1,14 @@
-# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.5.1`)
+# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.5.2`)
 
 A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (an endgame New Horizon–style Ancient boss dreadnought engineered to duel and beat **Nucleoid**).
 
-## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.5.1`)
+## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.5.2`)
 
 Constructible from the 4×4 **Ancient Ship Dock** (Units tab, always unlocked):
 
 - **Full-Detail New Horizon Pixel Art**: Elongated asymmetric dreadnought hull (`768×1152`), matching detailed 4×4 orbital dock (`128×128`), live **Pester-style Black-Hole Singularity Engine**, **Spine Power Conduit** stream, and **Warp-Wake** diamond particles.
-- **New Horizon-Grade Attack VFX & 11 Custom `.ogg` Sound Effects**:
-  - **11 Bespoke Bundled `.ogg` Sci-Fi Audio Clips** (`sounds/ancient-*.ogg`): Electromagnetic rail cracks, harmonic turbine charge-ups, colossal hyper-railgun thunderclaps, golden solar plasma chimes, VLS missile ignition whooshes, razor-sharp ion rail zaps, crystalline PD pings, dark-core reality-shatter execute booms, and dreadnought warp-bass shockwaves.
+- **New Horizon-Grade Attack VFX & 11 Studio Sci-Fi `.ogg` Sound Effects**:
+  - **11 Real Public-Domain Capital Ship Sci-Fi Audio Clips** (`sounds/ancient-*.ogg`, curated from [Endless Sky](https://github.com/endless-sky/endless-sky) / Freesound CC0): Korath Detainer rail-void cannon, Sheragi Dragonflame mega-lance, Hyperspace jump charge-up & warp shockwave boom, Plasma Discharger, Firelight plasma hit, Swarm Missile launch, Warhead detonation, Ion cannon, Quarg anti-missile PD, and Nuclear shockwave execute.
   - **Signature Geometric VFX**: Counter-spinning `crossSpin` star flares, additive light blooms, pitch-black singularity implosion cores, `square45` shockwave glyphs, `triLine` rail chevrons, custom-drawn geometric energy spears, and **18-tick charge-up anticipation** on the twin Solar-Obliterator Cannons.
   - **Void Singularity Shockwave Pulse**: Every 5 seconds in combat, the Aft Black-Hole Engine executes a 32-tick collapsing-ring charge-up before unleashing a massive `360`-radius golden-crimson shockwave (`4,000` AoE dmg + `1,800` shield shred + knockback + `2` Void Corrosion stacks + Execute check).
 - **Built to Beat Nucleoid**:
@@ -42,6 +42,10 @@ Costs **`90 Copper, 65 Lead`** (always unlocked) and scales permanently with eve
 - **Thorium / Tungsten**: **Piercing Rail Slugs** (`3` pierce, every pierce adds a Hit Stack).
 - **Phase Fabric**: **Warp Execution Bolts** (`+6%` bonus Execute threshold — up to `40%` Max HP!).
 - **Surge Alloy / Carbide**: **Void Storm Rounds** (impact lightning + `1.65×` True DoT multiplier).
+
+## Audio Credits
+
+All 11 sound effects in `sounds/` are Public Domain (CC0) sci-fi space-combat audio clips sourced from [Endless Sky](https://github.com/endless-sky/endless-sky) (derived from Freesound.org public domain recordings, including contributions by TheHadnot, Nbs Dark, Saugia, and Lia Gerty), trimmed and mastered for Mindustry.
 
 ## Installation (PC & Android)
 

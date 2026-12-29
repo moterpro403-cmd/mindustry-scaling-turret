@@ -1,4 +1,4 @@
-// Apex Reaper v2.5.1 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
+// Apex Reaper v2.5.2 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -2184,9 +2184,6 @@ var solarLanceBullet = extend(BasicBulletType, {
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
             siphonSovereign(b.owner, 520, 750);
-            if (Mathf.chance(0.55)) {
-                playLayeredSfx(b.x, b.y, solarHitSfx, 1.05, 0.75, arcSfx, 1.15, 0.35);
-            }
         }
     }
 });
@@ -2545,7 +2542,6 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
             if (bullet.type.speed > 0.1) {
                 bullet.lifetime = (bossRange + 30) / bullet.type.speed;
             }
-            playLayeredSfx(bullet.x, bullet.y, arcSfx, 1.35, 0.35, null, 1, 0);
         }
 
         // Tier 3+: Fire the Central Plasma Lance right out of the ship's dorsal Apex Reaper!
@@ -2564,7 +2560,7 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
                 if (!Vars.headless) {
                     lanceShootFx.at(lx, ly, aimAngle, s.glowColor);
                     Effect.shake(8.5, 24, lx, ly);
-                    playLayeredSfx(lx, ly, lanceSfx, 0.96, 1.0, voidPulseSfx, 0.85, 0.35);
+                    playLayeredSfx(lx, ly, lanceSfx, 1.0, 1.0, null, 1, 0);
                 }
             }
         }
@@ -2770,6 +2766,7 @@ aegisPrismPD.targetSwitchInterval = 3;
 aegisPrismPD.shadow = 10;
 aegisPrismPD.color = COL_ANCIENT_GOLD;
 aegisPrismPD.shootSound = prismShootSfx;
+aegisPrismPD.shootSoundVolume = 0.55;
 
 var prismHalo = new HaloPart();
 prismHalo.y = 0;
@@ -2946,7 +2943,7 @@ ancientSovereign.constructor = prov(function() {
                     if (!Vars.headless) {
                         voidSingularityShockwaveFx.at(sx, sy, pulseRad);
                         Effect.shake(12, 34, sx, sy);
-                        playLayeredSfx(sx, sy, voidPulseSfx, 0.96, 1.0, executeSfx, 0.72, 0.45);
+                        playLayeredSfx(sx, sy, voidPulseSfx, 1.0, 1.0, null, 1, 0);
                     }
 
                     var st = getTurretState(this);
