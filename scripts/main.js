@@ -1592,6 +1592,7 @@ voidCorrosion.applyExtend = true;
 voidCorrosion.parentizeApplyEffect = true;
 voidCorrosion.damage = 0;
 voidCorrosion.show = true;
+voidCorrosion.alwaysUnlocked = true;
 
 // --- Nucleoid-Style Dimensional Slash Lock-On, Staggered Cleave & Hitter Detonation (Sovereign Gold & Violet) ---
 var worldCleaverStrikeFx = new Effect(70, 2600, cons(function(e) {
@@ -3990,6 +3991,8 @@ sovereignDisruptStatus.dragMultiplier = 1.35;
 sovereignDisruptStatus.healthMultiplier = 0.88;  // weakens hull integrity
 sovereignDisruptStatus.effect = disruptStatusFx;
 sovereignDisruptStatus.effectChance = 0.08;
+sovereignDisruptStatus.show = true;
+sovereignDisruptStatus.alwaysUnlocked = true;
 
 var sternDisruptShootFx = new Effect(12, 70, cons(function(e) {
     var fout = e.fout();
