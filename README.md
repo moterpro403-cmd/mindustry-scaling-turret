@@ -1,19 +1,28 @@
-# Apex Reaper — Scaling Turret Mod for Mindustry
+# Apex Reaper — Scaling Turret Mod for Mindustry (`v2.0.0`)
 
-A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper**, a 4×4 New Horizon–styled siege turret available from the **early game** (`90 Copper, 65 Lead`, always unlocked) that scales endlessly as it lands hits.
+A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper**, a 4×4 New Horizon–styled early-game siege turret designed to be **balanced early and earned-OP late**.
 
-## Features
+## Balanced → OP 5-Tier Hit Scaling
 
-- **Early-Game Ready**: Costs only **`90 Copper, 65 Lead`** and accepts early-game ammo (**Copper, Lead, Scrap, Coal, Silicon, Metaglass**) all the way up to endgame **Phase Fabric, Surge Alloy, and Carbide**.
-- **Permanent Hit Scaling**:
-  - Every landed hit grants **+1 Hit Stack** (and every Execute grants **+3 bonus stacks**).
-  - Scales direct hit **Current-HP%**, **Max-HP% True DoT**, **DoT stack cap**, **Execute threshold**, **fire rate** (`1.0× → 3.2×`), and visual evolution tiers (`T1 → T4`).
-  - All hit stacks and executes persist across world saves.
-- **Current-Health % Direct Hits**: Deals flat base damage plus **`4.5% → 35%` of the target's current HP** (scaled further by ammo tier).
-- **Max-Health % True Damage DoT (`Void Corrosion`) + Live Status VFX**:
-  - Stacks up to **`5 → 10`×**, dealing **`1.5% → 7.5%` Max HP/s per stack** as armor-ignoring true damage.
-  - **Live Status Effects**: Contracting violet-crimson fracture sigil on apply, rising void runes, periodic true-damage melt pulses, a rotating hex aura with orbiting **Void Crystal Shards** matching active stack count, and a pulsing **crimson Execute Lock-On Reticle** when an enemy enters the execute danger zone.
-- **Low-Health Execute**: Instantly destroys enemies at or below **`10% → 32%` Max HP** (up to `38%` with Phase Fabric) on both direct hits and DoT ticks with a crimson guillotine X-slash shockwave.
+Costs **`90 Copper, 65 Lead`** (always unlocked) and scales permanently with every landed hit (`+1` stack per hit, `+3` bonus stacks on Executes):
+
+| Tier | Hits | Range | Unlocks & Power |
+| :--- | :--- | :--- | :--- |
+| **T1 · Dormant** | `0–49` | `250` | Humble early-game pace (`3.5%` Cur-HP, `1.0%/s × 4` True DoT, `8%` Exec, `52`-tick base reload). |
+| **T2 · Awakened** | `50–149` | `275` | **Void Arc**: direct hits jump to `1` nearby enemy, spreading Void Corrosion. |
+| **T3 · Overclocked** | `150–399` | `305` | **Central Plasma Lance** (piercing rail-beam every 5th shot, `1.5×` Cur-HP + `2` DoT stacks) & **Execute Frenzy** (`+45%` fire rate for 3s on Execute). |
+| **T4 · Sovereign** | `400–999` | `335` | **Chain-Execute Void Nova** (`64`r shockwave on Execute that spreads DoT & chains up to 2×), Lance every 4th shot, `2×` Void Arc. |
+| **T5 · SINGULARITY** | `1000+` | `370` | **Earned OP Apex**: Lance every 3rd shot, `92`r 3-deep Chain-Execute Nova, `3×` Void Arc, up to `38%` Cur-HP hit, `8.5%/s × 12` True DoT, `34%` Execute (`40%` w/ Phase), `3.4×` fire rate (`4.9×` in Frenzy). |
+
+## Distinct Ammo Identities
+
+- **Copper / Lead / Scrap**: Cheap Wave-1 stack farmers (`0.8×–0.85×`).
+- **Coal / Pyratite**: Ignites targets (`Burning` + `1.05×` DoT).
+- **Silicon / Metaglass**: Fast **homing seekers** for farming hits on air swarms.
+- **Plastanium**: **Void Cluster Shrapnel** (splits into 3 DoT-spreading fragments).
+- **Thorium / Tungsten**: **Piercing Rail Slugs** (`3` pierce, every pierce adds a Hit Stack).
+- **Phase Fabric**: **Warp Execution Bolts** (`+6%` bonus Execute threshold — up to `40%` Max HP!).
+- **Surge Alloy / Carbide**: **Void Storm Rounds** (impact lightning + `1.65×` True DoT multiplier).
 
 ## Installation (PC & Android)
 

@@ -3,11 +3,12 @@ displayName: "Apex Reaper - Scaling Turret"
 author: "moterpro403-cmd"
 repo: "moterpro403-cmd/mindustry-scaling-turret"
 description: '''
-Adds the [accent]Apex Reaper[] 4x4 early-game scaling turret:
-- Permanently scales with every [gold]hit[] landed (+3 bonus stacks on Executes).
+Adds the [accent]Apex Reaper[] 4x4 early-game scaling turret (Balanced early -> Earned OP late):
+- Starts humble (90 Copper, 65 Lead) and evolves across [gold]5 Hit-Scaling Tiers[]:
+  T1 Dormant -> T2 Void Arc -> T3 Central Plasma Lance + Execute Frenzy -> T4 Chain-Execute Void Nova -> T5 Apex Singularity!
 - Direct hits deal [gold]% Current Health[] damage.
-- Applies stacking [violet]Void Corrosion[] DoT dealing [white]% Max Health True Damage[] (ignores armor) with live status VFX & execute lock-on reticle.
-- Instantly [crimson]Executes[] low-health enemies on direct hits or DoT ticks.
+- Stacking [violet]Void Corrosion[] DoT deals [white]% Max Health True Damage[] (ignores armor) with live status VFX & crimson execute reticle.
+- Distinct ammo types (homing Silicon, cluster Plastanium, piercing Thorium, execute Phase, storm Surge).
 '''
-version: "1.3.0"
+version: "2.0.0"
 minGameVersion: "136"
