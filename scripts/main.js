@@ -367,43 +367,59 @@ var reaperHitEffect = new Effect(24, 120, cons(function(e) {
     Draw.reset();
 }));
 
-// New Horizon-style giant crossSpin muzzle blast when Central Plasma Lance fires!
-var lanceShootFx = new Effect(42, 260, cons(function(e) {
+// Sovereign Dorsal Plasma Lance Muzzle: 280-wu Swept Void-Wing Flare + 4 Perspective 3D Rail Shock Ellipses!
+var lanceShootFx = new Effect(52, 820, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var finOut = e.fin(Interp.circleOut);
-    var extend = Mathf.curve(fin, 0, 0.06);
-    var rotSpin = e.fout(Interp.pow3In);
+    var finOut = Interp.pow3Out.apply(fin);
+    var col = e.color != null ? e.color : COL_CRIMSON;
+    var rot = e.rotation;
 
-    drawAdditiveGlow(e.x, e.y, 24 + finOut * 72, e.color, fout * 0.65);
+    // 1) Volumetric muzzle shock dome
+    drawVolumetricDome(e.x, e.y, 30 + finOut * 140, col, fout * 0.72, fout * 0.12);
 
-    // Dual expanding shockwave rings + Ancient hexagon
-    Draw.color(Color.white, e.color, fin);
-    Lines.stroke(fout * 4.5);
-    Lines.circle(e.x, e.y, 6 + finOut * 44);
-    Lines.stroke(fout * 2.4);
-    Lines.poly(e.x, e.y, 6, 8 + finOut * 36, e.rotation + finOut * 60);
-
-    // Giant counter-spinning 4+4 crossSpin star flares!
-    for (var i = 0; i < 4; i++) {
-        var a1 = e.rotation + 90 * i + 120 * rotSpin;
-        Draw.color(e.color, Color.white, fout * 0.4);
-        Drawf.tri(e.x, e.y, 6.5 * fout, (26 + 58 * extend) * fout, a1);
-        Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 3.0 * fout, (14 + 32 * extend) * fout, a1);
-
-        var a2 = e.rotation + 90 * i + 45 - 160 * rotSpin;
-        Draw.color(COL_CRIMSON, e.color, fin);
-        Drawf.tri(e.x, e.y, 4.2 * fout, (16 + 34 * extend) * fout, a2);
+    // 2) 4 perspective 3D shockwave ellipses marching forward along the dorsal rail!
+    Draw.z(Layer.effect + 0.06);
+    for (var k = 0; k < 4; k++) {
+        var dist = (18 + k * 28) + finOut * (55 + k * 36);
+        var ex = e.x + Angles.trnsx(rot, dist);
+        var ey = e.y + Angles.trnsy(rot, dist);
+        var rMajor = (26 + k * 14) * (0.45 + 0.85 * finOut);
+        var rMinor = rMajor * 0.34;
+        Draw.color(k % 2 === 0 ? col : COL_ANCIENT_GOLD, Color.white, fout * 0.45);
+        Draw.alpha(fout * (0.95 - k * 0.14));
+        Lines.stroke((5.2 - k * 0.8) * fout);
+        drawTiltedRing(ex, ey, rMinor, rMajor, rot, 24);
     }
 
-    // Forward spear blast
-    Draw.color(Color.white, e.color, fin * 0.5);
-    Drawf.tri(e.x, e.y, 10 * fout, 68 * fout, e.rotation);
-    Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 7.5 * fout);
+    // 3) Humongous 280-wu Swept Sovereign Wing Muzzle Flare (obsidian slit + white core + crimson-gold wings!)
+    Draw.z(Layer.effect + 0.08);
+    var wingScl = Interp.pow2Out.apply(fout);
+    for (var s = -1; s <= 1; s += 2) {
+        Draw.color(col, COL_ANCIENT_GOLD, fin * 0.35);
+        Drawf.tri(e.x, e.y, 26 * wingScl, 280 * wingScl, rot + s * 22);
+        Drawf.tri(e.x, e.y, 22 * wingScl, 220 * wingScl, rot + s * 90);
+        Drawf.tri(e.x, e.y, 16 * wingScl, 130 * wingScl, rot + s * 142);
 
-    Drawf.light(e.x, e.y, 110 * fout, e.color, 0.85);
+        Draw.color(Color.white, wingScl);
+        Drawf.tri(e.x, e.y, 12 * wingScl, 195 * wingScl, rot + s * 22);
+        Drawf.tri(e.x, e.y, 10 * wingScl, 145 * wingScl, rot + s * 90);
+
+        Draw.color(Color.black, wingScl);
+        Drawf.tri(e.x, e.y, 6.2 * wingScl, 140 * wingScl, rot + s * 22);
+        Drawf.tri(e.x, e.y, 5.0 * wingScl, 100 * wingScl, rot + s * 90);
+    }
+
+    // Forward spear + obsidian core
+    Draw.color(Color.white, col, fin * 0.45);
+    Drawf.tri(e.x, e.y, 22 * wingScl, 240 * wingScl, rot);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 18 * fout);
+    Draw.color(Color.white, fout);
+    Lines.stroke(2.8 * fout);
+    Lines.circle(e.x, e.y, 20 * fout);
+
+    Drawf.light(e.x, e.y, 280 * fout, col, 0.92);
     Draw.reset();
 }));
 
@@ -505,49 +521,41 @@ var voidArcEffect = new Effect(20, 180, cons(function(e) {
     Draw.reset();
 }));
 
-var voidNovaEffect = new Effect(48, 320, cons(function(e) {
+var voidNovaEffect = new Effect(88, 1600, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var finOut = e.fin(Interp.circleOut);
-    var maxR = Math.max(56, e.rotation);
-    var rad = 10 + finOut * maxR;
-    var extend = Mathf.curve(fin, 0, 0.08);
+    var finOut = Interp.pow4Out.apply(fin);
+    var maxR = Math.max(110, e.rotation * 1.45);
+    var rad = 22 + finOut * maxR;
 
-    drawAdditiveGlow(e.x, e.y, rad * 1.25, COL_CRIMSON, fout * 0.55);
+    // 1) Volumetric hollow-center glowing blast shell (NH/Exo Fill.light technique!)
+    drawVolumetricDome(e.x, e.y, rad, COL_CRIMSON, Interp.pow5Out.apply(fout) * 0.82, 0);
 
-    Draw.color(COL_VOID_DARK, COL_CRIMSON, fin);
-    Draw.alpha(fout * 0.28);
-    Fill.circle(e.x, e.y, rad * 0.72);
-
-    // Expanding multi-stage shockwave rings + counter-rotating Ancient sigils
-    Draw.color(Color.white, COL_CRIMSON, fin * 0.85);
-    Lines.stroke(fout * 6.0);
+    // 2) Bold outer shockwave ring + 20 obsidian-cored shattered-reality corona fangs riding the rim!
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(Color.white, COL_CRIMSON, Math.min(1, fin * 1.25));
+    Lines.stroke(fout * 9.5);
     Lines.circle(e.x, e.y, rad);
-    Lines.stroke(fout * 3.2);
-    Lines.circle(e.x, e.y, rad * 0.76);
-    Lines.stroke(fout * 2.8);
-    Lines.poly(e.x, e.y, 6, rad * 0.92, finOut * 95);
-    Draw.color(Color.white, COL_VOID_BRIGHT, fin);
-    Lines.stroke(fout * 2.0);
-    Lines.poly(e.x, e.y, 4, rad * 0.68, -finOut * 125 + 45);
+    drawCoronaRim(e.x, e.y, rad, 20, e.id, COL_CRIMSON, true, 16 * fout, rad * 0.28 * fout, rad * 0.20 * fout, fout * 0.95);
 
-    // 4 spinning star spears
-    for (var i = 0; i < 4; i++) {
-        Drawf.tri(e.x, e.y, 5.5 * fout, (maxR * 0.95 * extend) * fout, i * 90 + 45 + finOut * 65);
-    }
+    // 3) 2 tilted 3D golden-crimson warp ellipses expanding obliquely
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(COL_ANCIENT_GOLD, COL_CRIMSON, fin);
+    Draw.alpha(fout * 0.82);
+    Lines.stroke(fout * 4.0);
+    drawTiltedRing(e.x, e.y, rad * 0.94, rad * 0.36, 28 + finOut * 34, 36);
+    drawTiltedRing(e.x, e.y, rad * 0.86, rad * 0.32, -32 - finOut * 28, 36);
 
-    // Dark singularity center flash
+    // 4) Humongous Spinning Sovereign Eclipse Star + Obsidian Singularity Core
+    var starR = Math.max(150, maxR * 1.25) * Interp.pow2Out.apply(fout);
+    drawSovereignEclipseStar(e.x, e.y, starR, 14 * fout, 45 + finOut * 95, COL_CRIMSON, fout);
+    Draw.z(Layer.effect + 0.11);
+    Draw.color(Color.white, fout);
+    Fill.circle(e.x, e.y, 26 * fout);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 12 * fout);
+    Fill.circle(e.x, e.y, 21 * fout);
 
-    Angles.randLenVectors(e.id, 18, 12 + finOut * maxR * 1.08, new Floatc2({
-        get: function(x, y) {
-            Draw.color(COL_VOID_BRIGHT, COL_CRIMSON, fin);
-            Lines.stroke(fout * 2.0);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 4 + fout * 14);
-        }
-    }));
-    Drawf.light(e.x, e.y, rad * 1.8 * fout, COL_CRIMSON, 0.8);
+    Drawf.light(e.x, e.y, rad * 2.1 * fout, COL_CRIMSON, 0.92);
     Draw.reset();
 }));
 
@@ -626,84 +634,219 @@ function drawForkedArc(x1, y1, x2, y2, col, width, seed, alpha) {
     }
 }
 
-// 1. 3-Phase Screen-Spanning Black-Core World-Cleaver Slash (Telegraph -> Violent Rip -> Scar Pinch)
-function drawWorldCleaverSlash(x, y, ang, halfLen, halfW, outerCol, seed, fin, fout) {
-    var col = outerCol != null ? outerCol : COL_CRIMSON;
-    var ux = Angles.trnsx(ang, 1);
-    var uy = Angles.trnsy(ang, 1);
+// --- BESPOKE ANCIENT SOVEREIGN VFX PRIMITIVES (Exogenesis & New Horizon Capital-Ship Craft) ---
 
-    if (fin < 0.14) {
-        // PHASE 1: Razor-thin hairline sightline snaps across the target + contracting black point!
-        var p1 = fin / 0.14;
-        var sLen = halfLen * Interp.pow3Out.apply(p1);
-        Draw.z(Layer.effect + 0.08);
-        Draw.color(col, 0.75 * p1);
-        Lines.stroke(2.8 * p1);
-        Lines.line(x - ux * sLen, y - uy * sLen, x + ux * sLen, y + uy * sLen);
-        Draw.color(Color.white, 0.95);
-        Lines.stroke(1.1);
-        Lines.line(x - ux * sLen, y - uy * sLen, x + ux * sLen, y + uy * sLen);
-        Draw.color(Color.black);
-        Fill.circle(x, y, 6.5 * p1);
-        return;
-    }
-
-    // PHASE 2 (0.14 -> 0.30): Violent rip open | PHASE 3 (0.30 -> 1.0): Slow pinch shut!
-    var openCurve = (fin < 0.30)
-        ? Interp.pow5Out.apply((fin - 0.14) / 0.16)
-        : Interp.pow2In.apply(1.0 - (fin - 0.30) / 0.70);
-    var w = halfW * openCurve;
-    var curLen = halfLen * (fin < 0.30 ? 1.0 : (0.55 + 0.45 * openCurve));
-    if (w < 0.25) return;
-
-    // Tight, crisp crimson outer rim (NO muddy oversized additive wash!)
-    Draw.z(Layer.effect + 0.05);
+// A. Volumetric Hollow-Center Glowing Blast Shell (NH collapserBulletExplode / Exo odinNukeShockWave Fill.light!)
+function drawVolumetricDome(x, y, rad, col, edgeAlpha, centerAlpha) {
+    if (rad < 2 || edgeAlpha <= 0.01) return;
+    var c = col != null ? col : COL_CRIMSON;
+    var sides = Math.max(20, Math.min(72, Lines.circleVertices(rad)));
+    Draw.z(Layer.effect + 0.09);
     Draw.blend(Blending.additive);
-    Tmp.c1.set(col);
-    Tmp.c1.a = Mathf.clamp(openCurve * 0.48, 0, 1);
-    Draw.color(Tmp.c1);
-    Drawf.tri(x, y, w * 1.95, curLen * 1.03, ang);
-    Drawf.tri(x, y, w * 1.95, curLen * 1.03, ang + 180);
+    Tmp.c1.set(c);
+    Tmp.c1.a = Mathf.clamp(centerAlpha || 0, 0, 1);
+    Tmp.c2.set(c);
+    Tmp.c2.a = Mathf.clamp(edgeAlpha, 0, 1);
+    Fill.light(x, y, sides, rad, Tmp.c1, Tmp.c2);
     Draw.blend();
+}
 
-    // Crisp razor crimson sheath + tight white edge + thick pitch-black void canyon!
+// B. 3D Perspective Tilted Orbital / Shockwave Ellipse (zero API ambiguity across Mindustry v7 & v8!)
+function drawTiltedRing(x, y, radX, radY, rotDeg, segs) {
+    if (radX < 0.5 && radY < 0.5) return;
+    var n = segs || 28;
+    var radRot = rotDeg * Mathf.degRad;
+    var cosR = Math.cos(radRot);
+    var sinR = Math.sin(radRot);
+    Lines.beginLine();
+    for (var i = 0; i < n; i++) {
+        var th = (i / n) * Math.PI * 2;
+        var lx = Math.cos(th) * radX;
+        var ly = Math.sin(th) * radY;
+        Lines.linePoint(x + lx * cosR - ly * sinR, y + lx * sinR + ly * cosR);
+    }
+    Lines.endLine(true);
+}
+
+// C. Shattered-Reality Corona Fangs Riding Directly on an Expanding Shockwave Perimeter!
+function drawCoronaRim(x, y, rad, count, seed, outerCol, darkCore, toothW, lenIn, lenOut, alpha) {
+    if (alpha <= 0.02 || rad < 4) return;
+    var col = outerCol != null ? outerCol : COL_CRIMSON;
     Draw.z(Layer.effect + 0.07);
-    Draw.color(col, Color.white, openCurve * 0.32);
-    Drawf.tri(x, y, w * 1.28, curLen, ang);
-    Drawf.tri(x, y, w * 1.28, curLen, ang + 180);
+    for (var i = 0; i < count; i++) {
+        var ang = (i * 360.0 / count) + (Mathf.randomSeed(seed + i * 19) - 0.5) * (240.0 / count);
+        var scl = 0.58 + Mathf.randomSeed(seed + i * 43 + 7) * 0.72;
+        var px = x + Angles.trnsx(ang, rad);
+        var py = y + Angles.trnsy(ang, rad);
+        var w = toothW * scl;
+        var lIn = lenIn * scl;
+        var lOut = lenOut * scl;
 
-    Draw.color(Color.white, Mathf.clamp(openCurve * 1.15, 0, 1));
-    Drawf.tri(x, y, w * 0.86, curLen * 0.98, ang);
-    Drawf.tri(x, y, w * 0.86, curLen * 0.98, ang + 180);
+        Draw.color(col, Color.white, alpha * 0.3);
+        Draw.alpha(alpha);
+        if (lIn > 1) Drawf.tri(px, py, w, lIn, ang + 180);
+        if (lOut > 1) Drawf.tri(px, py, w * 0.82, lOut, ang);
 
-    Draw.z(Layer.effect + 0.10);
-    Draw.color(Color.black, Mathf.clamp(openCurve * 1.8, 0, 1));
-    Drawf.tri(x, y, w * 0.60, curLen * 0.95, ang);
-    Drawf.tri(x, y, w * 0.60, curLen * 0.95, ang + 180);
-
-    // Fine sheared embers peeling perpendicular off the dimensional cut!
-    if (fin >= 0.14 && fin < 0.78) {
-        var sp = (fin - 0.14) / 0.64;
-        var spOut = 1.0 - sp;
-        var spDist = Interp.pow3Out.apply(sp);
-        var nx = -uy;
-        var ny = ux;
-        Draw.z(Layer.effect + 0.08);
-        for (var i = 0; i < 10; i++) {
-            var frac = -0.58 + (1.16 * i / 9.0);
-            var side = (i % 2 === 0) ? 1 : -1;
-            var drift = (18 + 92 * spDist) * side;
-            var ex = x + ux * (curLen * 0.45 * frac) + nx * drift;
-            var ey = y + uy * (curLen * 0.45 * frac) + ny * drift;
-            Draw.color(col, Color.white, spOut * 0.5);
-            Draw.alpha(spOut * 0.85);
-            Lines.stroke(2.2 * spOut);
-            Lines.lineAngle(ex, ey, ang + side * 78, 14 + 24 * spOut);
+        if (darkCore) {
+            Draw.color(Color.black, Math.min(1, alpha * 1.4));
+            if (lIn > 2) Drawf.tri(px, py, w * 0.46, lIn * 0.74, ang + 180);
+            if (lOut > 2) Drawf.tri(px, py, w * 0.38, lOut * 0.68, ang);
         }
     }
 }
 
-// 2. 3-Phase Twin Golden Pylon Lightning-Gate (Anchor Zip -> Branching Discharge -> Hairline Fade)
+// D. Ancient Sovereign's Unique Emblem: Obsidian-Slit 4+4 Swept Relic Eclipse Star!
+function drawSovereignEclipseStar(x, y, wingLen, wingW, rotDeg, outerCol, alpha) {
+    if (alpha <= 0.02 || wingLen < 4) return;
+    var col = outerCol != null ? outerCol : COL_CRIMSON;
+    Draw.z(Layer.effect + 0.09);
+
+    // 4 secondary royal-gold relic crown spikes at +45 deg
+    for (var j = 0; j < 4; j++) {
+        var ga = rotDeg + j * 90 + 45;
+        Draw.color(COL_ANCIENT_GOLD, Color.white, alpha * 0.45);
+        Draw.alpha(alpha * 0.88);
+        Drawf.tri(x, y, wingW * 0.58, wingLen * 0.54, ga);
+        Draw.color(Color.black, Math.min(1, alpha * 1.3));
+        Drawf.tri(x, y, wingW * 0.24, wingLen * 0.36, ga);
+    }
+
+    // 4 humongous primary Sovereign eclipse blades (outer glow -> white ridge -> obsidian void slit!)
+    for (var i = 0; i < 4; i++) {
+        var a = rotDeg + i * 90;
+        Draw.color(col, Color.white, alpha * 0.28);
+        Draw.alpha(alpha);
+        Drawf.tri(x, y, wingW * 1.15, wingLen, a);
+
+        Draw.color(Color.white, Math.min(1, alpha * 1.15));
+        Drawf.tri(x, y, wingW * 0.64, wingLen * 0.84, a);
+
+        Draw.z(Layer.effect + 0.11);
+        Draw.color(Color.black, Math.min(1, alpha * 1.6));
+        Drawf.tri(x, y, wingW * 0.34, wingLen * 0.68, a);
+        Draw.z(Layer.effect + 0.09);
+    }
+}
+
+// 1. Humongous 3-Phase Sovereign Rift Cleaver (3D Warp Rings -> Violent Rift Canyon -> Obsidian Shards)
+function drawWorldCleaverSlash(x, y, ang, halfLen, halfW, outerCol, seed, fin, fout) {
+    var col = outerCol != null ? outerCol : COL_CRIMSON;
+    var ux = Angles.trnsx(ang, 1);
+    var uy = Angles.trnsy(ang, 1);
+    var nx = -uy;
+    var ny = ux;
+
+    if (fin < 0.13) {
+        // PHASE 1: Razor sightline snaps across battlefield + 2 tilted 3D warp-rings snap shut on target!
+        var p1 = fin / 0.13;
+        var p1Out = Interp.pow3Out.apply(p1);
+        var sLen = halfLen * p1Out;
+        Draw.z(Layer.effect + 0.08);
+        Draw.color(col, 0.82 * p1);
+        Lines.stroke(3.6 * p1);
+        Lines.line(x - ux * sLen, y - uy * sLen, x + ux * sLen, y + uy * sLen);
+        Draw.color(Color.white, 0.98);
+        Lines.stroke(1.4);
+        Lines.line(x - ux * sLen, y - uy * sLen, x + ux * sLen, y + uy * sLen);
+
+        // Contracting 3D warp ellipses around cut epicenter
+        Draw.color(COL_ANCIENT_GOLD, col, p1);
+        Lines.stroke(2.8 * p1);
+        var ringR = (1.6 - 1.15 * p1Out) * Math.max(85, halfW * 3.0);
+        drawTiltedRing(x, y, ringR * 0.32, ringR, ang, 24);
+        Draw.color(Color.black);
+        Fill.circle(x, y, 12.0 * p1);
+        return;
+    }
+
+    // PHASE 2 (0.13 -> 0.28): Violent rip open | PHASE 3 (0.28 -> 1.0): Dramatic slow pinch shut!
+    var openCurve = (fin < 0.28)
+        ? Interp.pow5Out.apply((fin - 0.13) / 0.15)
+        : Interp.pow2In.apply(1.0 - (fin - 0.28) / 0.72);
+    var w = halfW * openCurve;
+    var curLen = halfLen * (fin < 0.28 ? 1.0 : (0.58 + 0.42 * openCurve));
+    if (w < 0.25) return;
+
+    // 1) Volumetric rift shock dome pulsing out from cut epicenter!
+    var domeR = Math.max(130, halfW * 4.4) * (0.3 + 0.95 * Interp.pow3Out.apply((fin - 0.13) / 0.87));
+    drawVolumetricDome(x, y, domeR, col, openCurve * 0.56, 0);
+
+    // 2) Swept Sovereign Wing cross-blades flaring asymmetrically off the cut epicenter!
+    Draw.z(Layer.effect + 0.06);
+    var wingSpan = Math.min(420, curLen * 0.26);
+    for (var sw = -1; sw <= 1; sw += 2) {
+        Draw.color(COL_ANCIENT_GOLD, col, 0.55);
+        Draw.alpha(openCurve * 0.88);
+        Drawf.tri(x, y, w * 0.72, wingSpan, ang + sw * 20);
+        Drawf.tri(x, y, w * 0.72, wingSpan, ang + 180 + sw * 20);
+        Draw.color(Color.black, Math.min(1, openCurve * 1.4));
+        Drawf.tri(x, y, w * 0.28, wingSpan * 0.72, ang + sw * 20);
+        Drawf.tri(x, y, w * 0.28, wingSpan * 0.72, ang + 180 + sw * 20);
+    }
+
+    // 3) 2 perspective 3D tilted dimensional warp rings pierced along the slash shaft!
+    Draw.z(Layer.effect + 0.07);
+    for (var rSide = -1; rSide <= 1; rSide += 2) {
+        var offset = curLen * 0.16 * rSide;
+        var rx = x + ux * offset;
+        var ry = y + uy * offset;
+        var ringMaj = Math.max(68, halfW * 2.4) * (0.55 + 0.75 * Interp.pow3Out.apply((fin - 0.13) / 0.87));
+        Draw.color(COL_ANCIENT_GOLD, col, 0.5);
+        Draw.alpha(openCurve * 0.85);
+        Lines.stroke(3.6 * openCurve);
+        drawTiltedRing(rx, ry, ringMaj * 0.28, ringMaj, ang, 24);
+    }
+
+    // 4) Humongous 4-layer Obsidian-Core Rift Canyon (additive bloom -> crimson sheath -> white razor -> pitch-black void!)
+    Draw.z(Layer.effect + 0.06);
+    Draw.blend(Blending.additive);
+    Tmp.c1.set(col);
+    Tmp.c1.a = Mathf.clamp(openCurve * 0.52, 0, 1);
+    Draw.color(Tmp.c1);
+    Drawf.tri(x, y, w * 2.15, curLen * 1.04, ang);
+    Drawf.tri(x, y, w * 2.15, curLen * 1.04, ang + 180);
+    Draw.blend();
+
+    Draw.z(Layer.effect + 0.08);
+    Draw.color(col, Color.white, openCurve * 0.34);
+    Drawf.tri(x, y, w * 1.32, curLen, ang);
+    Drawf.tri(x, y, w * 1.32, curLen, ang + 180);
+
+    Draw.color(Color.white, Mathf.clamp(openCurve * 1.2, 0, 1));
+    Drawf.tri(x, y, w * 0.88, curLen * 0.98, ang);
+    Drawf.tri(x, y, w * 0.88, curLen * 0.98, ang + 180);
+
+    Draw.z(Layer.effect + 0.11);
+    Draw.color(Color.black, Mathf.clamp(openCurve * 1.9, 0, 1));
+    Drawf.tri(x, y, w * 0.62, curLen * 0.95, ang);
+    Drawf.tri(x, y, w * 0.62, curLen * 0.95, ang + 180);
+
+    // 5) 16 jagged obsidian-cored dimensional shards tearing perpendicular off the cut!
+    if (fin >= 0.13 && fin < 0.86) {
+        var sp = (fin - 0.13) / 0.73;
+        var spOut = 1.0 - sp;
+        var spDist = Interp.pow3Out.apply(sp);
+        Draw.z(Layer.effect + 0.09);
+        for (var i = 0; i < 16; i++) {
+            var frac = -0.62 + (1.24 * i / 15.0);
+            var side = (i % 2 === 0) ? 1 : -1;
+            var jLen = 0.65 + Mathf.randomSeed(seed + i * 29) * 0.7;
+            var drift = (26 + 155 * spDist * jLen) * side;
+            var ex = x + ux * (curLen * 0.42 * frac) + nx * drift;
+            var ey = y + uy * (curLen * 0.42 * frac) + ny * drift;
+            var shardAng = ang + side * (70 + (Mathf.randomSeed(seed + i * 13) - 0.5) * 26);
+
+            Draw.color(i % 3 === 0 ? COL_ANCIENT_GOLD : col, Color.white, spOut * 0.4);
+            Draw.alpha(spOut * 0.92);
+            Drawf.tri(ex, ey, 7.5 * spOut, (28 + 38 * spOut) * jLen, shardAng);
+            Drawf.tri(ex, ey, 7.5 * spOut, (10 + 14 * spOut) * jLen, shardAng + 180);
+            Draw.color(Color.black, spOut);
+            Drawf.tri(ex, ey, 3.4 * spOut, (18 + 22 * spOut) * jLen, shardAng);
+        }
+    }
+}
+
+// 2. Humongous 3-Phase Empyrean Twin Relic Pylon Gate (3D Warp Anchors + Branching Golden Arcs)
 function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
     var beamCol = col != null ? col : COL_ANCIENT_GOLD;
     var ux = Angles.trnsx(ang, 1);
@@ -711,11 +854,11 @@ function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
     var nx = -uy;
     var ny = ux;
 
-    var zip = Interp.pow3Out.apply(Mathf.clamp(fin / 0.18, 0, 1));
+    var zip = Interp.pow3Out.apply(Mathf.clamp(fin / 0.16, 0, 1));
     var curHalf = halfLen * (0.12 + 0.88 * zip);
-    var curGap = gap * (0.78 + 0.22 * zip);
-    var railAlpha = (fin < 0.18) ? (0.35 + 0.65 * zip) : Interp.pow2Out.apply(1.0 - (fin - 0.18) / 0.82);
-    var railW = (fin < 0.18) ? (2.0 + 4.0 * zip) : (6.0 * railAlpha);
+    var curGap = gap * (0.76 + 0.24 * zip);
+    var railAlpha = (fin < 0.16) ? (0.35 + 0.65 * zip) : Interp.pow2Out.apply(1.0 - (fin - 0.16) / 0.84);
+    var railW = (fin < 0.16) ? (3.0 + 6.0 * zip) : (9.0 * railAlpha);
 
     Draw.z(Layer.effect + 0.05);
     for (var s = -1; s <= 1; s += 2) {
@@ -726,174 +869,240 @@ function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
         var x2 = bx + ux * curHalf;
         var y2 = by + uy * curHalf;
 
-        // Tight additive outer shimmer
+        // Volumetric additive rail sheath
         Draw.blend(Blending.additive);
         Tmp.c1.set(beamCol);
-        Tmp.c1.a = Mathf.clamp(railAlpha * 0.44, 0, 1);
+        Tmp.c1.a = Mathf.clamp(railAlpha * 0.48, 0, 1);
         Draw.color(Tmp.c1);
-        Lines.stroke(railW * 2.8);
+        Lines.stroke(railW * 3.0);
         Lines.line(x1, y1, x2, y2);
         Draw.blend();
 
-        // Crisp beam + white core thread
+        // Bold royal-gold rail + blazing white spine + razor obsidian core thread
         Draw.color(beamCol, Color.white, railAlpha * 0.4);
         Lines.stroke(railW);
         Lines.line(x1, y1, x2, y2);
         Draw.color(Color.white, Math.min(1, railAlpha * 1.15));
-        Lines.stroke(Math.max(1.0, railW * 0.48));
+        Lines.stroke(Math.max(1.2, railW * 0.48));
         Lines.line(x1, y1, x2, y2);
 
-        // 4 Crisp starburst orb anchors with clean horizontal lens-flares!
-        var orbR = (8.2 * railAlpha + 2.0) * zip;
-        drawAdditiveGlow(x1, y1, orbR * 3.2, beamCol, railAlpha * 0.58);
-        drawAdditiveGlow(x2, y2, orbR * 3.2, beamCol, railAlpha * 0.58);
-        Draw.color(beamCol, railAlpha);
-        Fill.circle(x1, y1, orbR * 1.18);
-        Fill.circle(x2, y2, orbR * 1.18);
+        // 4 Humongous Pylon Relic Anchors with 3D perspective warp rings & obsidian-core starbursts!
+        var orbR = (13.0 * railAlpha + 3.0) * zip;
+        drawVolumetricDome(x1, y1, orbR * 4.2, beamCol, railAlpha * 0.55, 0);
+        drawVolumetricDome(x2, y2, orbR * 4.2, beamCol, railAlpha * 0.55, 0);
+        Draw.z(Layer.effect + 0.08);
+        Draw.color(beamCol, railAlpha * 0.9);
+        Lines.stroke(2.8 * railAlpha);
+        drawTiltedRing(x1, y1, orbR * 1.4, orbR * 3.6, ang, 20);
+        drawTiltedRing(x2, y2, orbR * 1.4, orbR * 3.6, ang, 20);
+        Fill.circle(x1, y1, orbR * 1.15);
+        Fill.circle(x2, y2, orbR * 1.15);
         Draw.color(Color.white, railAlpha);
-        Fill.circle(x1, y1, orbR * 0.68);
-        Fill.circle(x2, y2, orbR * 0.68);
-        Drawf.tri(x1, y1, 3.0 * railAlpha, orbR * 4.2, ang + 90);
-        Drawf.tri(x1, y1, 3.0 * railAlpha, orbR * 4.2, ang - 90);
-        Drawf.tri(x2, y2, 3.0 * railAlpha, orbR * 4.2, ang + 90);
-        Drawf.tri(x2, y2, 3.0 * railAlpha, orbR * 4.2, ang - 90);
+        Fill.circle(x1, y1, orbR * 0.72);
+        Fill.circle(x2, y2, orbR * 0.72);
+        Draw.color(Color.black, railAlpha);
+        Fill.circle(x1, y1, orbR * 0.38);
+        Fill.circle(x2, y2, orbR * 0.38);
+        Draw.color(Color.white, railAlpha);
+        Drawf.tri(x1, y1, 4.5 * railAlpha, orbR * 5.8, ang + 90);
+        Drawf.tri(x1, y1, 4.5 * railAlpha, orbR * 5.8, ang - 90);
+        Drawf.tri(x2, y2, 4.5 * railAlpha, orbR * 5.8, ang + 90);
+        Drawf.tri(x2, y2, 4.5 * railAlpha, orbR * 5.8, ang - 90);
     }
 
-    // Phase 2 only (0.14 -> 0.85): 4 delicate organic forked lightning arcs crackling across the gap!
-    if (fin >= 0.14 && fin < 0.85) {
-        var arcAlpha = Math.sin(((fin - 0.14) / 0.71) * Math.PI);
-        for (var a = 0; a < 4; a++) {
-            var frac = -0.68 + (1.36 * a / 3.0);
+    // Phase 2: 6 crackling forked royal-gold lightning bridges arcing across the pylon corridor!
+    if (fin >= 0.12 && fin < 0.88) {
+        var arcAlpha = Math.sin(((fin - 0.12) / 0.76) * Math.PI);
+        for (var a = 0; a < 6; a++) {
+            var frac = -0.74 + (1.48 * a / 5.0);
             var along = curHalf * frac;
             var ax1 = x + ux * along - nx * curGap;
             var ay1 = y + uy * along - ny * curGap;
             var ax2 = x + ux * along + nx * curGap;
             var ay2 = y + uy * along + ny * curGap;
-            drawForkedArc(ax1, ay1, ax2, ay2, beamCol, 2.1 * arcAlpha, seed + a * 31, arcAlpha * 0.94);
+            drawForkedArc(ax1, ay1, ax2, ay2, beamCol, 2.8 * arcAlpha, seed + a * 31, arcAlpha * 0.96);
         }
     }
 }
 
-// 3. Clean Brief White-Hot Impact Flash + Single Thin Expanding Shock Ring (Zero mandala soup!)
+// 3. Humongous Volumetric Supernova Shock Dome + Corona Rim + Sovereign Eclipse Core
 function drawSupernovaCore(x, y, rad, outerCol, fin, fout) {
     var col = outerCol != null ? outerCol : COL_CRIMSON;
     var finOut = Interp.pow4Out.apply(fin);
+    var ringR = rad * (0.45 + 1.85 * finOut);
 
-    // Punchy early white-hot flash
-    if (fin < 0.50) {
-        var fp = 1.0 - (fin / 0.50);
-        var fCurve = Interp.pow3Out.apply(fp);
-        Draw.z(Layer.effect + 0.06);
-        drawAdditiveGlow(x, y, rad * 1.55 * fCurve, col, fCurve * 0.68);
-        Draw.color(col, Color.white, 0.55);
-        Fill.circle(x, y, rad * 0.74 * fCurve);
-        Draw.color(Color.white, fCurve);
-        Fill.circle(x, y, rad * 0.50 * fCurve);
-    }
+    // 1) Volumetric hollow-center glowing blast dome (NH/Exo style!)
+    drawVolumetricDome(x, y, ringR, col, Interp.pow5Out.apply(fout) * 0.78, fout * 0.10);
 
-    // Single razor-clean expanding shockwave ring + 4 minimal reticle ticks
-    Draw.z(Layer.effect + 0.04);
-    var ringR = rad * (0.60 + 1.35 * finOut);
-    Draw.color(col, Color.white, fout * 0.4);
-    Lines.stroke(2.8 * fout);
+    // 2) Bold outer shockwave ring + jagged obsidian-cored corona fangs riding the rim
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(Color.white, col, Math.min(1, fin * 1.35));
+    Lines.stroke(Math.max(1.5, rad * 0.075) * fout);
     Lines.circle(x, y, ringR);
-    for (var i = 0; i < 4; i++) {
-        var ta = i * 90 + 45;
-        Lines.lineAngle(x + Angles.trnsx(ta, ringR + 6), y + Angles.trnsy(ta, ringR + 6), ta + 180, 16 * fout);
+    drawCoronaRim(x, y, ringR, 14, Math.floor(x + y * 7), col, true, Math.max(8, rad * 0.13) * fout, ringR * 0.26 * fout, ringR * 0.18 * fout, fout * 0.92);
+
+    // 3) Punchy white-hot flash + Sovereign Eclipse Star + obsidian core
+    if (fin < 0.72) {
+        var fp = 1.0 - (fin / 0.72);
+        var fCurve = Interp.pow2Out.apply(fp);
+        drawSovereignEclipseStar(x, y, rad * 2.25 * fCurve, Math.max(9, rad * 0.14) * fCurve, 45 + finOut * 85, col, fCurve);
+        Draw.z(Layer.effect + 0.11);
+        Draw.color(Color.white, fCurve);
+        Fill.circle(x, y, rad * 0.42 * fCurve);
+        Draw.color(Color.black);
+        Fill.circle(x, y, rad * 0.28 * fCurve);
     }
 }
 
-// Signature 2-Stage Execute Finisher (Singularity Swallow -> Blinding Flash -> Colossal Final Cut!)
-var executeEffect = new Effect(92, 3600, cons(function(e) {
+// Signature 2-Stage Boss Execute Finisher (140 ticks, 4,800 clip — NH collapserBulletExplode / Exo odinNuke Scale!)
+var executeEffect = new Effect(140, 4800, cons(function(e) {
     var fin = e.fin();
-    var targetScale = Math.max(72, Math.min(240, e.rotation > 10 ? e.rotation * 1.35 : 96));
+    var targetScale = Math.max(95, Math.min(280, e.rotation > 10 ? e.rotation * 1.55 : 120));
     var cutAng = 34 + (e.id % 5) * 7;
 
-    if (fin < 0.24) {
-        // STAGE 1: Pitch-black singularity swallows target + hairline crimson lock-on ring snaps shut!
-        var p1 = fin / 0.24;
+    if (fin < 0.22) {
+        // STAGE 1: 3 spinning 3D tilted accretion ellipses + collapsing crimson gravity well + 12 dark needles!
+        var p1 = fin / 0.22;
         var p1In = Interp.pow3In.apply(p1);
-        var lockR = targetScale * (1.85 - 1.10 * p1In);
+        var lockR = targetScale * (2.35 - 1.55 * p1In);
 
-        Draw.z(Layer.effect + 0.05);
-        Draw.color(COL_CRIMSON, Color.white, p1 * 0.5);
-        Lines.stroke(2.6 + p1 * 2.2);
+        drawVolumetricDome(e.x, e.y, lockR * 1.15, COL_CRIMSON, p1 * 0.62, 0);
+
+        Draw.z(Layer.effect + 0.06);
+        Draw.color(COL_CRIMSON, Color.white, p1 * 0.55);
+        Lines.stroke(3.6 + p1 * 3.4);
         Lines.circle(e.x, e.y, lockR);
-        Lines.spikes(e.x, e.y, lockR + 8, 22 * p1, 4, 45);
+        Lines.spikes(e.x, e.y, lockR + 12, 34 * p1, 4, 45);
 
-        // Razor sightline preview along the coming final cut
+        // 3 spinning 3D tilted relic accretion ellipses collapsing inward
+        Draw.color(COL_ANCIENT_GOLD, COL_CRIMSON, p1);
+        Lines.stroke(2.8 + p1 * 1.8);
+        drawTiltedRing(e.x, e.y, lockR * 1.12, lockR * 0.36, cutAng + p1 * 55, 32);
+        drawTiltedRing(e.x, e.y, lockR * 0.96, lockR * 0.30, cutAng - 60 - p1 * 48, 32);
+
+        // 12 inward-falling obsidian-and-gold gravity needles
+        for (var n = 0; n < 12; n++) {
+            var na = n * 30 + p1 * 45;
+            var nd = targetScale * 0.45 + (1.0 - p1In) * targetScale * 2.2;
+            var nx = e.x + Angles.trnsx(na, nd);
+            var ny = e.y + Angles.trnsy(na, nd);
+            Draw.color(n % 2 === 0 ? COL_ANCIENT_GOLD : COL_CRIMSON, Color.white, p1 * 0.5);
+            Drawf.tri(nx, ny, 7.5 * p1, 44 * p1, na + 180);
+            Draw.color(Color.black);
+            Drawf.tri(nx, ny, 3.2 * p1, 26 * p1, na + 180);
+        }
+
+        // Razor sightline preview across entire battlefield
         var ux = Angles.trnsx(cutAng, 1);
         var uy = Angles.trnsy(cutAng, 1);
-        var sLen = 1450 * p1In;
-        Draw.color(Color.white, p1 * 0.85);
-        Lines.stroke(1.6);
+        var sLen = 2100 * p1In;
+        Draw.color(Color.white, p1 * 0.92);
+        Lines.stroke(2.4);
         Lines.line(e.x - ux * sLen, e.y - uy * sLen, e.x + ux * sLen, e.y + uy * sLen);
 
-        // Growing pitch-black singularity sphere
+        // Swelling pitch-black event horizon
+        Draw.z(Layer.effect + 0.11);
         Draw.color(COL_CRIMSON);
-        Fill.circle(e.x, e.y, targetScale * 0.40 * p1);
+        Fill.circle(e.x, e.y, targetScale * 0.48 * p1);
         Draw.color(Color.white);
-        Fill.circle(e.x, e.y, targetScale * 0.33 * p1);
+        Fill.circle(e.x, e.y, targetScale * 0.40 * p1);
         Draw.color(Color.black);
-        Fill.circle(e.x, e.y, targetScale * 0.28 * p1);
+        Fill.circle(e.x, e.y, targetScale * 0.34 * p1);
     } else {
-        // STAGE 2: Brief white-hot flash -> ONE Colossal 3,300-wu Crimson-Black Final Cut + Dark Shards!
-        var p2 = (fin - 0.24) / 0.76;
+        // STAGE 2: HUMONGOUS Abyssal Supernova Dome + 24 Corona Fangs + 4,400-wu World-Cleaver Rift + 460-wu Eclipse Star!
+        var p2 = (fin - 0.22) / 0.78;
         var p2Out = 1.0 - p2;
-        var finOut = Interp.pow3Out.apply(p2);
+        var finOut = Interp.pow4Out.apply(p2);
+        var domeRad = Math.max(240, targetScale * 2.55) * (0.18 + 0.82 * finOut);
 
-        drawSupernovaCore(e.x, e.y, Math.max(115, targetScale * 1.45), COL_CRIMSON, p2, p2Out);
-        drawWorldCleaverSlash(e.x, e.y, cutAng, 1650, 36, COL_CRIMSON, e.id, Math.min(1, p2 + 0.14), p2Out);
+        // 1) Volumetric abyssal blast shell + 24 giant dark-cored corona fangs riding the rim!
+        drawVolumetricDome(e.x, e.y, domeRad, COL_CRIMSON, Interp.pow5Out.apply(p2Out) * 0.88, 0);
+        Draw.z(Layer.effect + 0.05);
+        Draw.color(Color.white, COL_CRIMSON, Math.min(1, p2 * 1.25));
+        Lines.stroke(13.0 * p2Out);
+        Lines.circle(e.x, e.y, domeRad);
+        drawCoronaRim(e.x, e.y, domeRad, 24, e.id, COL_CRIMSON, true, 22 * p2Out, domeRad * 0.32 * p2Out, domeRad * 0.24 * p2Out, p2Out);
 
-        // 16 sharp black-and-crimson reality shards drifting outward with drag
+        // 2) Twin tilted 3D golden-crimson orbital shock rings
         Draw.z(Layer.effect + 0.06);
-        Angles.randLenVectors(e.id, 16, targetScale * 0.35 + finOut * (targetScale * 2.5), new Floatc2({
+        Draw.color(COL_ANCIENT_GOLD, COL_CRIMSON, p2);
+        Draw.alpha(p2Out * 0.85);
+        Lines.stroke(5.2 * p2Out);
+        drawTiltedRing(e.x, e.y, domeRad * 1.06, domeRad * 0.34, cutAng + 22, 40);
+        drawTiltedRing(e.x, e.y, domeRad * 0.92, domeRad * 0.30, cutAng - 36, 40);
+
+        // 3) Colossal 4,400-wu World-Cleaver Rift + Humongous 460-wu Spinning Sovereign Eclipse Star!
+        drawWorldCleaverSlash(e.x, e.y, cutAng, 2200, 52, COL_CRIMSON, e.id, Math.min(1, p2 + 0.13), p2Out);
+        drawSovereignEclipseStar(e.x, e.y, Math.max(320, targetScale * 2.8) * Interp.pow2Out.apply(p2Out), 22 * p2Out, cutAng + 45 + finOut * 110, COL_CRIMSON, p2Out);
+
+        // 4) Pitch-black collapsing singularity heart
+        var coreR = Math.max(46, targetScale * 0.56) * Interp.pow2Out.apply(p2Out);
+        Draw.z(Layer.effect + 0.12);
+        Draw.color(COL_ANCIENT_GOLD, p2Out);
+        Fill.circle(e.x, e.y, coreR * 1.18);
+        Draw.color(Color.white, p2Out);
+        Fill.circle(e.x, e.y, coreR);
+        Draw.color(Color.black);
+        Fill.circle(e.x, e.y, coreR * 0.84);
+
+        // 5) 24 slow-drifting obsidian-and-gold reality shards
+        Draw.z(Layer.effect + 0.08);
+        Angles.randLenVectors(e.id, 24, targetScale * 0.5 + finOut * (domeRad * 1.45), new Floatc2({
             get: function(x, y) {
                 var a = Mathf.angle(x, y);
-                Draw.color(COL_CRIMSON, Color.white, p2Out * 0.35);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 6.8, p2Out * 34.0, a);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 6.8, p2Out * 12.0, a + 180);
+                Draw.color(COL_CRIMSON, COL_ANCIENT_GOLD, p2Out * 0.45);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 11.0, p2Out * 58.0, a);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 11.0, p2Out * 20.0, a + 180);
                 Draw.color(Color.black);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 3.2, p2Out * 18.0, a);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 5.2, p2Out * 34.0, a);
             }
         }));
-        Drawf.light(e.x, e.y, targetScale * 2.8 * p2Out, COL_CRIMSON, 0.95);
+        Drawf.light(e.x, e.y, domeRad * 2.2 * p2Out, COL_CRIMSON, 1.0);
     }
     Draw.reset();
 }));
 
-// --- CLEAN, DISTINCT, FLAGSHIP-SCALE PER-WEAPON HIT EFFECTS ---
+// --- BESPOKE, HUMONGOUS, PER-WEAPON HIT EFFECTS ---
 
-// 1. Dorsal Apex Reaper Primary Shells — Crisp Flagship-Scale Spatial Cut + Sheared Sparks
-var voidSlashHitFx = new Effect(20, 420, cons(function(e) {
+// 1. Dorsal Apex Reaper Primary Shells — Swept Spatial X-Rift + Dark-Core Shards
+var voidSlashHitFx = new Effect(28, 560, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var sz = (e.data && e.data.rad) ? e.data.rad : 42;
+    var finOut = Interp.pow3Out.apply(fin);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 48;
     var cutAng = e.rotation + ((e.id % 2 === 0) ? 32 : -32);
-    var cutLen = Math.max(95, Math.min(175, sz * 2.45)) * (0.4 + 0.6 * Interp.pow3Out.apply(fin));
+    var cutLen = Math.max(135, Math.min(250, sz * 3.1)) * (0.35 + 0.65 * finOut);
     var col = e.color != null ? e.color : COL_VOID_BRIGHT;
 
-    Draw.z(Layer.effect + 0.05);
-    Draw.color(col, Color.white, fout * 0.45);
-    Drawf.tri(e.x, e.y, 8.5 * fout, cutLen, cutAng);
-    Drawf.tri(e.x, e.y, 8.5 * fout, cutLen, cutAng + 180);
-    Draw.color(Color.black, fout);
-    Drawf.tri(e.x, e.y, 3.6 * fout, cutLen * 0.74, cutAng);
-    Drawf.tri(e.x, e.y, 3.6 * fout, cutLen * 0.74, cutAng + 180);
+    drawVolumetricDome(e.x, e.y, 20 + finOut * Math.max(68, sz * 1.4), col, fout * 0.48, 0);
 
-    Angles.randLenVectors(e.id, 4, 14 + Interp.pow3Out.apply(fin) * sz * 2.1, new Floatc2({
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(col, Color.white, fout * 0.45);
+    Drawf.tri(e.x, e.y, 12.5 * fout, cutLen, cutAng);
+    Drawf.tri(e.x, e.y, 12.5 * fout, cutLen, cutAng + 180);
+    Draw.color(COL_ANCIENT_GOLD, fout * 0.8);
+    Drawf.tri(e.x, e.y, 6.2 * fout, cutLen * 0.52, cutAng + 90);
+    Drawf.tri(e.x, e.y, 6.2 * fout, cutLen * 0.52, cutAng - 90);
+    Draw.z(Layer.effect + 0.09);
+    Draw.color(Color.black, fout);
+    Drawf.tri(e.x, e.y, 5.4 * fout, cutLen * 0.78, cutAng);
+    Drawf.tri(e.x, e.y, 5.4 * fout, cutLen * 0.78, cutAng + 180);
+
+    Angles.randLenVectors(e.id, 6, 18 + finOut * sz * 2.5, new Floatc2({
         get: function(x, y) {
+            var a = Mathf.angle(x, y);
             Draw.color(Color.white, col, fin);
-            Lines.stroke(2.2 * fout);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 10 + 18 * fout);
+            Drawf.tri(e.x + x, e.y + y, 4.2 * fout, 16 + 24 * fout, a);
+            Draw.color(Color.black, fout);
+            Drawf.tri(e.x + x, e.y + y, 2.0 * fout, 9 + 12 * fout, a);
         }
     }));
-    Drawf.light(e.x, e.y, cutLen * 1.2 * fout, col, 0.62);
+    Drawf.light(e.x, e.y, cutLen * 1.3 * fout, col, 0.72);
     Draw.reset();
 }));
 
-// 2. Void Siphon Tether: Subtle thin energy filament draining from struck enemy into Sovereign Core
-var voidSiphonBeamFx = new Effect(20, 900, cons(function(e) {
+// 2. Void Siphon Tether: Curved energy filament draining from struck enemy into Sovereign Core
+var voidSiphonBeamFx = new Effect(22, 1100, cons(function(e) {
     if (e.data == null) return;
     var fin = e.fin();
     var fout = e.fout();
@@ -905,8 +1114,8 @@ var voidSiphonBeamFx = new Effect(20, 900, cons(function(e) {
     if (len < 4) return;
     var nx = -dy / len;
     var ny = dx / len;
-    var curveAmp = ((e.id % 2 === 0) ? 1 : -1) * Math.min(54, len * 0.14);
-    var segs = 6;
+    var curveAmp = ((e.id % 2 === 0) ? 1 : -1) * Math.min(64, len * 0.15);
+    var segs = 7;
     var px = e.x;
     var py = e.y;
 
@@ -916,8 +1125,8 @@ var voidSiphonBeamFx = new Effect(20, 900, cons(function(e) {
         var cx = e.x + dx * u + nx * arc;
         var cy = e.y + dy * u + ny * arc;
         Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, u);
-        Draw.alpha(fout * 0.62);
-        Lines.stroke(fout * 2.4);
+        Draw.alpha(fout * 0.68);
+        Lines.stroke(fout * 3.0);
         Lines.line(px, py, cx, cy);
         px = cx;
         py = cy;
@@ -927,109 +1136,129 @@ var voidSiphonBeamFx = new Effect(20, 900, cons(function(e) {
     var orbArc = Math.sin(orbU * Math.PI) * curveAmp;
     var ox = e.x + dx * orbU + nx * orbArc;
     var oy = e.y + dy * orbU + ny * orbArc;
-    Draw.color(Color.white, fout * 0.92);
-    Fill.circle(ox, oy, 3.2 * fout);
+    Draw.color(Color.white, fout * 0.95);
+    Fill.circle(ox, oy, 4.2 * fout);
     Draw.reset();
 }));
 
-// 3. Central Plasma Lance — THE SIGNATURE 3-Phase 2,800-wu Crimson-Black World-Cleaver Slash!
-var lanceGateImpactFx = new Effect(76, 3200, cons(function(e) {
+// 3. Central Plasma Lance — Humongous 3-Phase 3,600-wu Crimson-Black World-Cleaver Slash!
+var lanceGateImpactFx = new Effect(88, 4000, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var sz = (e.data && e.data.rad) ? e.data.rad : 58;
+    var sz = (e.data && e.data.rad) ? e.data.rad : 64;
     var isBig = !(e.data && e.data.big === false);
     var cleaveAng = e.rotation + ((e.id % 2 === 0) ? 38 : -38);
 
     if (isBig) {
-        drawWorldCleaverSlash(e.x, e.y, cleaveAng, 1400, 30, COL_CRIMSON, e.id, fin, fout);
-        if (fin >= 0.14) {
-            var p = (fin - 0.14) / 0.86;
-            drawSupernovaCore(e.x, e.y, Math.max(92, sz * 1.45), COL_CRIMSON, p, 1.0 - p);
+        drawWorldCleaverSlash(e.x, e.y, cleaveAng, 1800, 44, COL_CRIMSON, e.id, fin, fout);
+        if (fin >= 0.13) {
+            var p = (fin - 0.13) / 0.87;
+            drawSupernovaCore(e.x, e.y, Math.max(120, sz * 1.85), COL_CRIMSON, p, 1.0 - p);
         }
-        Drawf.light(e.x, e.y, 260 * fout, COL_CRIMSON, 0.92);
+        Drawf.light(e.x, e.y, 340 * fout, COL_CRIMSON, 0.96);
     } else {
-        var cutLen = Math.max(110, sz * 2.8) * Interp.pow3Out.apply(Math.min(1, fin * 4));
+        var cutLen = Math.max(165, sz * 3.6) * Interp.pow3Out.apply(Math.min(1, fin * 4));
+        drawVolumetricDome(e.x, e.y, 24 + Interp.pow3Out.apply(fin) * Math.max(85, sz * 1.5), COL_CRIMSON, fout * 0.52, 0);
         Draw.z(Layer.effect + 0.06);
         Draw.color(COL_CRIMSON, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 10.0 * fout, cutLen, cleaveAng);
-        Drawf.tri(e.x, e.y, 10.0 * fout, cutLen, cleaveAng + 180);
+        Drawf.tri(e.x, e.y, 14.0 * fout, cutLen, cleaveAng);
+        Drawf.tri(e.x, e.y, 14.0 * fout, cutLen, cleaveAng + 180);
         Draw.color(Color.black, fout);
-        Drawf.tri(e.x, e.y, 4.4 * fout, cutLen * 0.78, cleaveAng);
-        Drawf.tri(e.x, e.y, 4.4 * fout, cutLen * 0.78, cleaveAng + 180);
+        Drawf.tri(e.x, e.y, 6.2 * fout, cutLen * 0.78, cleaveAng);
+        Drawf.tri(e.x, e.y, 6.2 * fout, cutLen * 0.78, cleaveAng + 180);
     }
     Draw.reset();
 }));
 
-// 4. Heavy Solar-Obliterator — THE SIGNATURE 3-Phase Colossal Twin Golden Pylon Lightning-Gate!
-var solarShieldBreakFx = new Effect(56, 1600, cons(function(e) {
+// 4. Heavy Solar-Obliterator — HUMONGOUS 1,100-wu Empyrean Twin Relic Pylon Gate + Volumetric Solar Dome!
+var solarShieldBreakFx = new Effect(96, 2800, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var sz = (e.data && e.data.rad) ? e.data.rad : 54;
+    var finOut = Interp.pow4Out.apply(fin);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 64;
     var shielded = !!(e.data && e.data.shielded);
     var showGate = !(e.data && e.data.gate === false);
     var gateAng = e.rotation + 90 + ((e.id % 2 === 0) ? 10 : -10);
 
     if (showGate) {
-        drawTwinPylonGate(e.x, e.y, gateAng, Math.max(290, Math.min(440, sz * 4.4)), 30, COL_ANCIENT_GOLD, e.id, fin, fout);
+        drawTwinPylonGate(e.x, e.y, gateAng, Math.max(460, Math.min(620, sz * 6.0)), 44, COL_ANCIENT_GOLD, e.id, fin, fout);
     }
-    drawSupernovaCore(e.x, e.y, Math.max(64, sz * 1.05), COL_ANCIENT_GOLD, fin, fout);
+    drawSupernovaCore(e.x, e.y, Math.max(96, sz * 1.55), COL_ANCIENT_GOLD, fin, fout);
 
     if (shielded) {
-        var finOut = Interp.pow3Out.apply(fin);
-        var rad = sz * 1.0 + finOut * sz * 1.6;
-        Draw.z(Layer.effect + 0.06);
+        var rad = sz * 1.2 + finOut * sz * 2.4;
+        Draw.z(Layer.effect + 0.07);
         Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.7);
-        Lines.stroke(fout * 4.8);
-        Lines.poly(e.x, e.y, 6, rad, finOut * 16);
+        Lines.stroke(fout * 6.4);
+        Lines.poly(e.x, e.y, 6, rad, finOut * 18);
+        Lines.stroke(fout * 3.2);
+        drawTiltedRing(e.x, e.y, rad * 1.15, rad * 0.42, gateAng, 28);
     }
-    Drawf.light(e.x, e.y, 260 * fout, COL_ANCIENT_GOLD, 0.9);
+    Drawf.light(e.x, e.y, 380 * fout, COL_ANCIENT_GOLD, 0.96);
     Draw.reset();
 }));
 
-// 5. Chrono-Swarm Missiles — Crisp Flagship-Scale Amber Impact Flare + Lock Tick
-var chronoLockHitFx = new Effect(20, 320, cons(function(e) {
+// 5. Chrono-Swarm Missiles — Volumetric Amber-Crimson Impact + Tilted Chrono Lock Ring
+var chronoLockHitFx = new Effect(32, 460, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = Interp.pow3Out.apply(fin);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 36;
-    var r = Math.max(46, Math.min(88, sz * (1.55 - 0.45 * finOut)));
+    var sz = (e.data && e.data.rad) ? e.data.rad : 42;
+    var r = Math.max(64, Math.min(125, sz * (1.85 - 0.55 * finOut)));
 
-    Draw.z(Layer.effect + 0.04);
+    drawVolumetricDome(e.x, e.y, 18 + finOut * r * 1.1, COL_ANCIENT_ORANGE, fout * 0.52, 0);
+
+    Draw.z(Layer.effect + 0.06);
     Draw.color(COL_ANCIENT_ORANGE, Color.white, fout * 0.5);
-    Fill.circle(e.x, e.y, 12.0 * fout);
-    Lines.stroke(2.8 * fout);
-    Lines.poly(e.x, e.y, 4, r, 45 + finOut * 22);
+    Fill.circle(e.x, e.y, 16.0 * fout);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 8.5 * fout);
 
-    Angles.randLenVectors(e.id, 3, 12 + finOut * r * 1.5, new Floatc2({
+    Draw.color(COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, fin);
+    Lines.stroke(3.6 * fout);
+    Lines.poly(e.x, e.y, 4, r, 45 + finOut * 28);
+    Lines.stroke(2.2 * fout);
+    drawTiltedRing(e.x, e.y, r * 1.12, r * 0.38, e.rotation + finOut * 45, 24);
+
+    Angles.randLenVectors(e.id, 5, 16 + finOut * r * 1.65, new Floatc2({
         get: function(x, y) {
             Draw.color(COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, fin);
-            Lines.stroke(2.0 * fout);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 10 + 16 * fout);
+            Lines.stroke(2.6 * fout);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 14 + 22 * fout);
         }
     }));
     Draw.reset();
 }));
 
-// 6. Ion-Disruptor Rail — High-Voltage White-Cyan Spark & Bold Forked Chain-Lightning!
-var ionCageHitFx = new Effect(22, 420, cons(function(e) {
+// 6. Ion-Disruptor Rail — Volumetric Cyan EMP Dome + 3D Tilted Ion Containment Rings + Forked Lightning!
+var ionCageHitFx = new Effect(36, 680, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = Interp.pow3Out.apply(fin);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 38;
-    var r = Math.max(58, Math.min(108, sz * 1.15 + finOut * sz * 1.25));
+    var sz = (e.data && e.data.rad) ? e.data.rad : 48;
+    var r = Math.max(85, Math.min(165, sz * 1.45 + finOut * sz * 1.75));
 
-    Draw.z(Layer.effect + 0.05);
+    drawVolumetricDome(e.x, e.y, r * 1.15, COL_ION_CYAN, fout * 0.62, 0);
+
+    Draw.z(Layer.effect + 0.06);
     Draw.color(Color.white, fout);
-    Fill.circle(e.x, e.y, 11.5 * fout);
+    Fill.circle(e.x, e.y, 16.0 * fout);
     Draw.color(COL_ION_CYAN, Color.white, fout * 0.45);
-    Lines.stroke(3.2 * fout);
+    Lines.stroke(4.8 * fout);
     Lines.circle(e.x, e.y, r);
 
-    for (var i = 0; i < 3; i++) {
-        var a = (e.id * 47 + i * 120) % 360;
-        drawForkedArc(e.x, e.y, e.x + Angles.trnsx(a, r * 1.45), e.y + Angles.trnsy(a, r * 1.45), COL_ION_CYAN, 1.9 * fout, e.id + i * 17, fout * 0.92);
+    // 2 tilted 3D ion containment ellipses spinning around the struck target
+    Draw.color(COL_ANCIENT_GOLD, COL_ION_CYAN, fin);
+    Draw.alpha(fout * 0.85);
+    Lines.stroke(2.8 * fout);
+    drawTiltedRing(e.x, e.y, r * 1.12, r * 0.36, 35 + finOut * 55, 28);
+    drawTiltedRing(e.x, e.y, r * 1.04, r * 0.32, -40 - finOut * 45, 28);
+
+    for (var i = 0; i < 4; i++) {
+        var a = (e.id * 47 + i * 90) % 360;
+        drawForkedArc(e.x, e.y, e.x + Angles.trnsx(a, r * 1.55), e.y + Angles.trnsy(a, r * 1.55), COL_ION_CYAN, 2.5 * fout, e.id + i * 17, fout * 0.94);
     }
-    Drawf.light(e.x, e.y, r * 1.8 * fout, COL_ION_CYAN, 0.78);
+    Drawf.light(e.x, e.y, r * 2.1 * fout, COL_ION_CYAN, 0.88);
     Draw.reset();
 }));
 
@@ -1729,53 +1958,62 @@ voidCorrosion.damage = 0;
 voidCorrosion.show = true;
 
 // --- Nucleoid-Style Dimensional Slash Lock-On, Staggered Cleave & Hitter Detonation ---
-var worldCleaverStrikeFx = new Effect(72, 3200, cons(function(e) {
+var worldCleaverStrikeFx = new Effect(96, 4600, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var d = e.data;
-    var halfLen = (d && d.halfLen) ? d.halfLen : 1250;
-    var halfW = (d && d.halfW) ? d.halfW : 28;
-    var coreRad = (d && d.coreRad) ? d.coreRad : 86;
+    var halfLen = (d && d.halfLen) ? d.halfLen : 1750;
+    var halfW = (d && d.halfW) ? d.halfW : 42;
+    var coreRad = (d && d.coreRad) ? d.coreRad : 125;
     var showCore = !(d && d.core === false);
     var col = e.color != null ? e.color : COL_CRIMSON;
 
     drawWorldCleaverSlash(e.x, e.y, e.rotation, halfLen, halfW, col, e.id, fin, fout);
-    if (showCore && fin >= 0.12) {
-        var p = (fin - 0.12) / 0.88;
+    if (showCore && fin >= 0.13) {
+        var p = (fin - 0.13) / 0.87;
         drawSupernovaCore(e.x, e.y, coreRad, col, p, 1.0 - p);
     }
-    Drawf.light(e.x, e.y, Math.min(260, halfLen * 0.22) * fout, col, 0.88);
+    Drawf.light(e.x, e.y, Math.min(360, halfLen * 0.24) * fout, col, 0.94);
     Draw.reset();
 }));
 
-var sovereignSlashHitterFx = new Effect(28, 300, cons(function(e) {
+var sovereignSlashHitterFx = new Effect(60, 920, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var finOut = Interp.pow3Out.apply(fin);
+    var finOut = Interp.pow4Out.apply(fin);
     var col = e.color != null ? e.color : COL_CRIMSON;
+    var rad = 24 + finOut * 165;
 
+    // 1) Volumetric crimson-gold blast dome
+    drawVolumetricDome(e.x, e.y, rad, col, Interp.pow5Out.apply(fout) * 0.82, 0);
+
+    // 2) Bold shockwave ring + 14 obsidian-cored corona fangs riding the perimeter
     Draw.z(Layer.effect + 0.06);
-    drawAdditiveGlow(e.x, e.y, 24 + finOut * 66, col, fout * 0.65);
+    Draw.color(Color.white, col, Math.min(1, fin * 1.3));
+    Lines.stroke(fout * 8.5);
+    Lines.circle(e.x, e.y, rad);
+    drawCoronaRim(e.x, e.y, rad, 14, e.id, col, true, 14 * fout, rad * 0.28 * fout, rad * 0.20 * fout, fout * 0.95);
 
-    Draw.color(Color.white, col, fin * 0.8);
-    Lines.stroke(fout * 5.2);
-    Lines.circle(e.x, e.y, 10 + finOut * 68);
-    Lines.stroke(fout * 2.6);
-    Lines.poly(e.x, e.y, 4, 12 + finOut * 58, 45);
+    // 3) 220-wu Spinning Sovereign Eclipse Star + obsidian core
+    drawSovereignEclipseStar(e.x, e.y, 220 * Interp.pow2Out.apply(fout), 14 * fout, 45 + finOut * 95, col, fout);
+    Draw.z(Layer.effect + 0.11);
+    Draw.color(Color.white, fout);
+    Fill.circle(e.x, e.y, 22 * fout);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 16 * fout);
 
-    for (var i = 0; i < 4; i++) {
-        Draw.color(col, Color.white, fout * 0.5);
-        Drawf.tri(e.x, e.y, 6.2 * fout, (18 + 56 * finOut) * fout, i * 90 + 45);
-    }
-
-    Angles.randLenVectors(e.id, 10, 12 + finOut * 78, new Floatc2({
+    // 4) Black-cored outward shards
+    Draw.z(Layer.effect + 0.08);
+    Angles.randLenVectors(e.id, 12, 22 + finOut * 195, new Floatc2({
         get: function(x, y) {
-            Draw.color(Color.white, col, fin);
-            Lines.stroke(fout * 2.4);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + fout * 18);
+            var a = Mathf.angle(x, y);
+            Draw.color(COL_ANCIENT_GOLD, col, fin);
+            Drawf.tri(e.x + x, e.y + y, 6.2 * fout, 16 + 32 * fout, a);
+            Draw.color(Color.black, fout);
+            Drawf.tri(e.x + x, e.y + y, 2.8 * fout, 9 + 18 * fout, a);
         }
     }));
-    Drawf.light(e.x, e.y, 130 * fout, col, 0.85);
+    Drawf.light(e.x, e.y, 240 * fout, col, 0.92);
     Draw.reset();
 }));
 
@@ -1936,10 +2174,10 @@ var sovereignCleaveZoneBullet = extend(BasicBulletType, {
                         var isPrimaryBig = (idx < 3 || sz >= 52);
                         var cutAng = baseAng + ((idx % 2 === 0) ? 38 : -38) + Mathf.range(10);
                         var halfLen = isPrimaryBig
-                            ? Math.max(1150, Math.min(1500, sz * 18))
-                            : Math.max(300, Math.min(720, sz * 8.5));
-                        var halfW = isPrimaryBig ? 28 : 16;
-                        var coreRad = isPrimaryBig ? Math.max(82, sz * 1.35) : Math.max(44, sz * 0.9);
+                            ? Math.max(1550, Math.min(1950, sz * 24))
+                            : Math.max(560, Math.min(920, sz * 12.0));
+                        var halfW = isPrimaryBig ? 42 : 24;
+                        var coreRad = isPrimaryBig ? Math.max(115, sz * 1.85) : Math.max(64, sz * 1.2);
                         var jx = isPrimaryBig ? 0 : Mathf.range(sz * 0.35);
                         var jy = isPrimaryBig ? 0 : Mathf.range(sz * 0.35);
                         worldCleaverStrikeFx.at(tx + jx, ty + jy, cutAng, COL_CRIMSON, {
@@ -2826,416 +3064,520 @@ function playLayeredSfx(x, y, sfxA, pitchA, volA, sfxB, pitchB, volB) {
 
 // --- New Horizon-Grade Multi-Layer Ship Attack VFX Suite ---
 
-// 1. Solar-Obliterator Lance: Charge-Up Anticipation, Muzzle Lance, Trail & crossSpin Impact!
-var solarChargeFx = new Effect(20, 220, cons(function(e) {
+// 1. Solar-Obliterator Lance: 3D Tilted Charge Rings, Swept 250-wu Sovereign Wing Muzzle & Volumetric Solar Supernova!
+var solarChargeFx = new Effect(28, 420, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var collapse = e.fout(Interp.pow2Out);
 
-    drawAdditiveGlow(e.x, e.y, 18 + fin * 38, COL_ANCIENT_GOLD, fin * 0.58);
+    drawVolumetricDome(e.x, e.y, 24 + fin * 74, COL_ANCIENT_GOLD, fin * 0.62, 0);
 
-    // Collapsing Ancient ring converging onto muzzle
+    // 2 collapsing 3D tilted golden accretion rings converging onto the muzzle!
+    Draw.z(Layer.effect + 0.06);
     Draw.color(COL_ANCIENT_GOLD, Color.white, fin * 0.7);
-    Lines.stroke(1.4 + fin * 3.6);
-    Lines.circle(e.x, e.y, 6 + collapse * 48);
+    Lines.stroke(1.8 + fin * 4.2);
+    var r = 10 + collapse * 82;
+    drawTiltedRing(e.x, e.y, r * 0.38, r, e.rotation + fin * 35, 24);
+    drawTiltedRing(e.x, e.y, r, r * 0.38, e.rotation - fin * 45, 24);
 
-    // Inward-streaming plasma charge needles
-    for (var i = 0; i < 6; i++) {
-        var ang = e.rotation + i * 60 + fin * 40;
-        var dist = 8 + collapse * 56;
+    // 8 inward-streaming dark-cored solar plasma spears
+    for (var i = 0; i < 8; i++) {
+        var ang = e.rotation + i * 45 + fin * 45;
+        var dist = 12 + collapse * 96;
         var px = e.x + Angles.trnsx(ang, dist);
         var py = e.y + Angles.trnsy(ang, dist);
         Draw.color(Color.white, COL_ANCIENT_ORANGE, fout);
-        Drawf.tri(px, py, 4.2 * fin, 16.0 * fin, ang + 180);
+        Drawf.tri(px, py, 6.2 * fin, 26.0 * fin, ang + 180);
+        Draw.color(Color.black, fin);
+        Drawf.tri(px, py, 2.5 * fin, 14.0 * fin, ang + 180);
     }
 
     // Intensifying core star flare right at firing moment
+    Draw.z(Layer.effect + 0.09);
     Draw.color(Color.white, fin);
-    Fill.circle(e.x, e.y, 2.5 + fin * 8.5);
-    Drawf.tri(e.x, e.y, 4.4 * fin, 28 * fin, e.rotation);
-    Drawf.tri(e.x, e.y, 4.4 * fin, 28 * fin, e.rotation + 180);
-    Drawf.light(e.x, e.y, 84 * fin, COL_ANCIENT_GOLD, 0.75);
+    Fill.circle(e.x, e.y, 4.0 + fin * 14.0);
+    Draw.color(Color.black, fin);
+    Fill.circle(e.x, e.y, 2.0 + fin * 7.5);
+    Draw.color(Color.white, fin);
+    Drawf.tri(e.x, e.y, 6.4 * fin, 46 * fin, e.rotation);
+    Drawf.tri(e.x, e.y, 6.4 * fin, 46 * fin, e.rotation + 180);
+    Drawf.light(e.x, e.y, 130 * fin, COL_ANCIENT_GOLD, 0.85);
     Draw.reset();
 }));
 solarChargeFx.followParent = true;
 
-var solarShootFx = new Effect(28, 320, cons(function(e) {
+var solarShootFx = new Effect(52, 680, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var fpow = e.fout(Interp.pow2Out);
-    var finOut = e.fin(Interp.circleOut);
+    var fpow = Interp.pow2Out.apply(fout);
+    var finOut = Interp.pow3Out.apply(fin);
+    var rot = e.rotation;
 
-    drawAdditiveGlow(e.x, e.y, 26 + finOut * 74, COL_ANCIENT_GOLD, fout * 0.65);
+    // 1) Volumetric golden blast dome at muzzle
+    drawVolumetricDome(e.x, e.y, 26 + finOut * 115, COL_ANCIENT_GOLD, fout * 0.68, fout * 0.10);
 
-    // Elongated golden lance + swept wings
-    Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.85);
-    Drawf.tri(e.x, e.y, 14.0 * fpow, 82 * fpow, e.rotation);
-    Drawf.tri(e.x, e.y, 10.0 * fpow, 24 * fpow, e.rotation + 180);
-    Drawf.tri(e.x, e.y, 8.0 * fpow, 44 * fpow, e.rotation + 38);
-    Drawf.tri(e.x, e.y, 8.0 * fpow, 44 * fpow, e.rotation - 38);
-    Draw.color(Color.white, fout);
-    Drawf.tri(e.x, e.y, 6.0 * fout, 52 * fout, e.rotation);
+    // 2) Exogenesis PrometheusBeamShockWave-style 3 perspective 3D golden ellipses marching down the barrel!
+    Draw.z(Layer.effect + 0.06);
+    for (var k = 0; k < 3; k++) {
+        var dist = (16 + k * 24) + finOut * (48 + k * 32);
+        var ex = e.x + Angles.trnsx(rot, dist);
+        var ey = e.y + Angles.trnsy(rot, dist);
+        var rMaj = (24 + k * 14) * (0.45 + 0.85 * finOut);
+        Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.75);
+        Draw.alpha(fout * (0.95 - k * 0.16));
+        Lines.stroke((5.0 - k * 0.9) * fout);
+        drawTiltedRing(ex, ey, rMaj * 0.34, rMaj, rot, 24);
+    }
 
-    // Shockwave ring
-    Draw.color(COL_ANCIENT_ORANGE, fout * 0.85);
-    Lines.stroke(fout * 3.4);
-    Lines.circle(e.x, e.y, 8 + finOut * 42);
+    // 3) Humongous 250-wu Swept Sovereign Wing Solar Muzzle Flare (gold -> white -> obsidian void slit!)
+    Draw.z(Layer.effect + 0.08);
+    for (var s = -1; s <= 1; s += 2) {
+        Draw.color(COL_ANCIENT_ORANGE, COL_ANCIENT_GOLD, fout * 0.5);
+        Drawf.tri(e.x, e.y, 22 * fpow, 250 * fpow, rot + s * 24);
+        Drawf.tri(e.x, e.y, 19 * fpow, 190 * fpow, rot + s * 90);
+        Drawf.tri(e.x, e.y, 14 * fpow, 110 * fpow, rot + s * 138);
 
-    Angles.randLenVectors(e.id, 10, 14 + finOut * 72, e.rotation, 32, new Floatc2({
+        Draw.color(Color.white, fpow);
+        Drawf.tri(e.x, e.y, 10 * fpow, 175 * fpow, rot + s * 24);
+        Drawf.tri(e.x, e.y, 8.5 * fpow, 130 * fpow, rot + s * 90);
+
+        Draw.color(Color.black, fpow);
+        Drawf.tri(e.x, e.y, 4.8 * fpow, 120 * fpow, rot + s * 24);
+    }
+    Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.45);
+    Drawf.tri(e.x, e.y, 20 * fpow, 210 * fpow, rot);
+
+    Angles.randLenVectors(e.id, 12, 18 + finOut * 115, rot, 32, new Floatc2({
         get: function(x, y) {
             Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-            Lines.stroke(fout * 2.6);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + fout * 18);
+            Lines.stroke(fout * 3.0);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 10 + fout * 26);
         }
     }));
-    Drawf.light(e.x, e.y, 120 * fout, COL_ANCIENT_GOLD, 0.85);
+    Drawf.light(e.x, e.y, 220 * fout, COL_ANCIENT_GOLD, 0.92);
     Draw.reset();
 }));
 
-var solarTrailFx = new Effect(18, 90, cons(function(e) {
+var solarTrailFx = new Effect(18, 110, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Drawf.tri(e.x, e.y, 4.2 * fout, 16.0 * fout, e.rotation + 180);
-    Drawf.tri(e.x, e.y, 3.0 * fout, 8.5 * fout, e.rotation + 90);
-    Drawf.tri(e.x, e.y, 3.0 * fout, 8.5 * fout, e.rotation - 90);
-    Draw.color(COL_ANCIENT_ORANGE, fout * 0.7);
-    Fill.poly(e.x, e.y, 4, 3.6 * fout, e.rotation + 45);
+    Drawf.tri(e.x, e.y, 5.2 * fout, 22.0 * fout, e.rotation + 180);
+    Drawf.tri(e.x, e.y, 3.6 * fout, 11.0 * fout, e.rotation + 90);
+    Drawf.tri(e.x, e.y, 3.6 * fout, 11.0 * fout, e.rotation - 90);
+    Draw.color(Color.black, fout * 0.85);
+    Drawf.tri(e.x, e.y, 2.2 * fout, 13.0 * fout, e.rotation + 180);
     Draw.reset();
 }));
 
-var solarHitFx = new Effect(42, 420, cons(function(e) {
+var solarHitFx = new Effect(84, 1100, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var finOut = e.fin(Interp.circleOut);
-    var rotSpin = e.fout(Interp.pow3In);
-    var extend = Mathf.curve(fin, 0, 0.06);
+    var finOut = Interp.pow4Out.apply(fin);
+    var rad = 28 + finOut * 205;
 
-    drawAdditiveGlow(e.x, e.y, 30 + finOut * 98, COL_ANCIENT_GOLD, fout * 0.70);
+    // 1) Volumetric Empyrean Solar Supernova Dome (440 wu across!)
+    drawVolumetricDome(e.x, e.y, rad, COL_ANCIENT_GOLD, Interp.pow5Out.apply(fout) * 0.84, 0);
 
-    Draw.color(COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, fin);
-    Draw.alpha(fout * 0.28);
-    Fill.circle(e.x, e.y, 14 + finOut * 52);
+    // 2) Bold shockwave ring + 18 obsidian-gold corona fangs riding the perimeter!
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(Color.white, COL_ANCIENT_GOLD, Math.min(1, fin * 1.25));
+    Lines.stroke(fout * 10.5);
+    Lines.circle(e.x, e.y, rad);
+    drawCoronaRim(e.x, e.y, rad, 18, e.id, COL_ANCIENT_GOLD, true, 16 * fout, rad * 0.28 * fout, rad * 0.22 * fout, fout * 0.95);
 
-    // Expanding shockwave ring
-    Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.85);
-    Lines.stroke(fout * 7.2);
-    Lines.circle(e.x, e.y, 10 + finOut * 78);
+    // 3) 2 tilted 3D solar orbital rings
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(COL_ANCIENT_ORANGE, COL_ANCIENT_GOLD, fout);
+    Draw.alpha(fout * 0.82);
+    Lines.stroke(fout * 4.2);
+    drawTiltedRing(e.x, e.y, rad * 0.96, rad * 0.34, e.rotation + 24 + finOut * 36, 32);
+    drawTiltedRing(e.x, e.y, rad * 0.88, rad * 0.30, e.rotation - 32 - finOut * 28, 32);
 
-    // Giant spinning 4-point golden star flare
-    for (var i = 0; i < 4; i++) {
-        var a1 = e.rotation + i * 90 + 45 + 110 * rotSpin;
-        Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 9.2 * fout, (24 + 80 * extend) * fout, a1);
-        Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 4.0 * fout, (14 + 44 * extend) * fout, a1);
-    }
-
-    // Dark-amber hot plasma center
-    Draw.color(Color.white);
-    Fill.circle(e.x, e.y, 14.5 * fout);
-    Draw.color(Color.valueOf("3c2414"));
-    Fill.circle(e.x, e.y, 8.0 * fout);
-
-    // Crisp outward plasma sparks
-    Angles.randLenVectors(e.id, 14, 14 + finOut * 92, new Floatc2({
-        get: function(x, y) {
-            Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
-            Lines.stroke(fout * 2.8);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 7 + fout * 22);
-        }
-    }));
-    Drawf.light(e.x, e.y, 165 * fout, COL_ANCIENT_GOLD, 0.9);
-    Draw.reset();
-}));
-
-// 2. Chrono-Swarm VLS Missiles: Smoke Plume Launch, Ember Ribbon Trail & Diamond Cluster Blast!
-var swarmLaunchFx = new Effect(34, 220, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.pow2Out);
-
-    drawAdditiveGlow(e.x, e.y, 16 + finOut * 34, COL_ANCIENT_ORANGE, fout * 0.48);
-
-    // VLS launch seal ring
-    Draw.color(COL_ANCIENT_ORANGE, COL_ANCIENT_GOLD, fin);
-    Lines.stroke(fout * 3.6);
-    Lines.circle(e.x, e.y, 5 + finOut * 26);
-
-    // Billowing thruster smoke plume
-    Draw.color(Color.valueOf("6e7080"), Color.valueOf("2d2f39"), fin);
-    Draw.alpha(fout * 0.58);
-    Angles.randLenVectors(e.id, 10, 8 + finOut * 46, e.rotation + 180, 32, new Floatc2({
-        get: function(x, y) {
-            Fill.circle(e.x + x, e.y + y, 2.2 + fout * 7.2);
-        }
-    }));
-
-    // Bright forward ignition spike
-    Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
-    Drawf.tri(e.x, e.y, 7.2 * fout, 34 * fout, e.rotation);
-    Drawf.tri(e.x, e.y, 5.2 * fout, 16 * fout, e.rotation + 180);
-    Draw.reset();
-}));
-
-var swarmTrailFx = new Effect(22, 85, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    Draw.color(Color.valueOf("6e7080"), fout * 0.35);
-    Fill.circle(e.x, e.y, 1.6 + fout * 4.4);
-    Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
-    Fill.poly(e.x, e.y, 4, 3.4 * fout, e.rotation + 45 + fin * 70);
-    Draw.reset();
-}));
-
-var swarmDetonateFx = new Effect(32, 300, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.circleOut);
-    var extend = Mathf.curve(fin, 0, 0.08);
-
-    drawAdditiveGlow(e.x, e.y, 20 + finOut * 62, COL_ANCIENT_ORANGE, fout * 0.58);
-
-    Draw.color(COL_ANCIENT_ORANGE, COL_VOID_MID, fin);
-    Draw.alpha(fout * 0.28);
-    Fill.circle(e.x, e.y, 10 + finOut * 46);
-
-    Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Lines.stroke(fout * 4.8);
-    Lines.circle(e.x, e.y, 8 + finOut * 52);
-
-    for (var i = 0; i < 4; i++) {
-        Draw.color(COL_ANCIENT_ORANGE, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 6.2 * fout, (16 + 42 * extend) * fout, i * 90 + 45 - finOut * 45);
-    }
-
-    Angles.randLenVectors(e.id, 10, 10 + finOut * 62, new Floatc2({
-        get: function(x, y) {
-            Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, fin);
-            Fill.poly(e.x + x, e.y + y, 4, fout * 4.8, 45 + fin * 80);
-        }
-    }));
-    Drawf.light(e.x, e.y, 110 * fout, COL_ANCIENT_ORANGE, 0.8);
-    Draw.reset();
-}));
-
-// 3. Ion-Disruptor Rail Projector: Electric Rail Chevrons + Cyan Cross-Blast!
-var ionRailPointFx = new Effect(20, 150, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var fpow = e.fout(Interp.pow2Out);
-
-    // Outer cyan glow spine + white inner core
-    Draw.color(COL_ION_CYAN, COL_ANCIENT_GOLD, fin * 0.45);
-    Lines.stroke(fout * 6.0);
-    Lines.lineAngle(e.x, e.y, e.rotation, 20 * fpow);
-    Lines.lineAngle(e.x, e.y, e.rotation + 180, 20 * fpow);
+    // 4) Humongous 290-wu Spinning Sovereign Eclipse Star + obsidian-amber core!
+    drawSovereignEclipseStar(e.x, e.y, 290 * Interp.pow2Out.apply(fout), 17 * fout, e.rotation + 45 + finOut * 110, COL_ANCIENT_GOLD, fout);
+    Draw.z(Layer.effect + 0.11);
     Draw.color(Color.white, fout);
-    Lines.stroke(fout * 2.5);
-    Lines.lineAngle(e.x, e.y, e.rotation, 18 * fpow);
-    Lines.lineAngle(e.x, e.y, e.rotation + 180, 18 * fpow);
+    Fill.circle(e.x, e.y, 26 * fout);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 19 * fout);
 
-    // Golden-cyan transverse chevrons
-    Draw.color(COL_ANCIENT_GOLD, COL_ION_CYAN, fin);
-    Drawf.tri(e.x, e.y, 5.4 * fpow, 19.0 * fpow, e.rotation + 90);
-    Drawf.tri(e.x, e.y, 5.4 * fpow, 19.0 * fpow, e.rotation - 90);
-    Draw.reset();
-}));
-
-var ionShootFx = new Effect(20, 190, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.pow3Out);
-
-    drawAdditiveGlow(e.x, e.y, 18 + finOut * 42, COL_ION_CYAN, fout * 0.58);
-
-    Draw.color(Color.white, COL_ION_CYAN, fin);
-    Drawf.tri(e.x, e.y, 8.6 * fout, 48 * fout, e.rotation);
-    Drawf.tri(e.x, e.y, 5.6 * fout, 20 * fout, e.rotation + 180);
-    Lines.stroke(fout * 3.4);
-    Lines.circle(e.x, e.y, 6 + finOut * 28);
-    Drawf.light(e.x, e.y, 78 * fout, COL_ION_CYAN, 0.75);
-    Draw.reset();
-}));
-
-var ionHitFx = new Effect(24, 240, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.circleOut);
-    var extend = Mathf.curve(fin, 0, 0.08);
-
-    drawAdditiveGlow(e.x, e.y, 18 + finOut * 54, COL_ION_CYAN, fout * 0.58);
-
-    Draw.color(Color.white, COL_ION_CYAN, fin);
-    Lines.stroke(fout * 4.5);
-    Lines.circle(e.x, e.y, 8 + finOut * 40);
-    for (var i = 0; i < 4; i++) {
-        Drawf.tri(e.x, e.y, 5.0 * fout, (14 + 36 * extend) * fout, i * 90 + 45 + finOut * 30);
-    }
-    Draw.color(COL_ANCIENT_GOLD, fout * 0.9);
-    Angles.randLenVectors(e.id, 8, 9 + finOut * 52, new Floatc2({
+    // 5) 18 crisp outward obsidian-gold plasma shards
+    Draw.z(Layer.effect + 0.08);
+    Angles.randLenVectors(e.id, 18, 24 + finOut * 235, new Floatc2({
         get: function(x, y) {
-            Lines.stroke(fout * 2.5);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + fout * 12);
+            var a = Mathf.angle(x, y);
+            Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
+            Drawf.tri(e.x + x, e.y + y, 6.8 * fout, 16 + 34 * fout, a);
+            Draw.color(Color.black, fout);
+            Drawf.tri(e.x + x, e.y + y, 3.0 * fout, 9 + 18 * fout, a);
         }
     }));
-    Drawf.light(e.x, e.y, 90 * fout, COL_ION_CYAN, 0.75);
+    Drawf.light(e.x, e.y, 310 * fout, COL_ANCIENT_GOLD, 0.95);
+    Draw.reset();
+}));
+
+// 2. Chrono-Swarm VLS Missiles: Billowing Thruster Plume Launch & Volumetric Amber-Crimson Blast!
+var swarmLaunchFx = new Effect(44, 360, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = Interp.pow3Out.apply(fin);
+
+    drawVolumetricDome(e.x, e.y, 18 + finOut * 56, COL_ANCIENT_ORANGE, fout * 0.54, 0);
+
+    // Perspective VLS launch seal ring
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(COL_ANCIENT_ORANGE, COL_ANCIENT_GOLD, fin);
+    Lines.stroke(fout * 4.2);
+    drawTiltedRing(e.x, e.y, (12 + finOut * 36) * 0.42, 12 + finOut * 36, e.rotation, 20);
+
+    // Billowing multi-stage thruster smoke plume
+    Draw.color(Color.valueOf("6e7080"), Color.valueOf("2d2f39"), fin);
+    Draw.alpha(fout * 0.62);
+    Angles.randLenVectors(e.id, 14, 10 + finOut * 78, e.rotation + 180, 34, new Floatc2({
+        get: function(x, y) {
+            Fill.circle(e.x + x, e.y + y, 3.0 + fout * 10.5);
+        }
+    }));
+
+    // Swept forward ignition wings
+    Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
+    Drawf.tri(e.x, e.y, 10.5 * fout, 54 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 6.8 * fout, 28 * fout, e.rotation + 38);
+    Drawf.tri(e.x, e.y, 6.8 * fout, 28 * fout, e.rotation - 38);
+    Draw.reset();
+}));
+
+var swarmTrailFx = new Effect(22, 100, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(Color.valueOf("6e7080"), fout * 0.36);
+    Fill.circle(e.x, e.y, 2.0 + fout * 5.2);
+    Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
+    Fill.poly(e.x, e.y, 4, 4.2 * fout, e.rotation + 45 + fin * 70);
+    Draw.reset();
+}));
+
+var swarmDetonateFx = new Effect(54, 580, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = Interp.pow4Out.apply(fin);
+    var rad = 18 + finOut * 115;
+
+    // 1) Volumetric amber-crimson detonation shell
+    drawVolumetricDome(e.x, e.y, rad, COL_ANCIENT_ORANGE, Interp.pow4Out.apply(fout) * 0.72, 0);
+
+    // 2) Billowing dark smoke wave underneath
+    Draw.z(Layer.effect + 0.03);
+    Draw.color(Color.valueOf("4a3b38"), Color.valueOf("1b1922"), fin);
+    Draw.alpha(fout * 0.45);
+    Angles.randLenVectors(e.id + 5, 10, 12 + finOut * 95, new Floatc2({
+        get: function(x, y) {
+            Fill.circle(e.x + x, e.y + y, 4.5 + fout * 16.0);
+        }
+    }));
+
+    // 3) Shockwave ring + 12 dark-cored corona fangs + Sovereign star core
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+    Lines.stroke(fout * 6.5);
+    Lines.circle(e.x, e.y, rad);
+    drawCoronaRim(e.x, e.y, rad, 12, e.id, COL_ANCIENT_ORANGE, true, 11 * fout, rad * 0.25 * fout, rad * 0.18 * fout, fout * 0.9);
+    drawSovereignEclipseStar(e.x, e.y, 135 * Interp.pow2Out.apply(fout), 10 * fout, 45 - finOut * 70, COL_ANCIENT_ORANGE, fout);
+
+    Drawf.light(e.x, e.y, 190 * fout, COL_ANCIENT_ORANGE, 0.88);
+    Draw.reset();
+}));
+
+// 3. Ion-Disruptor Rail Projector: Swept Rail Wings + 3D Perspective Shock Ellipses + Volumetric EMP Shell!
+var ionRailPointFx = new Effect(24, 190, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var fpow = Interp.pow2Out.apply(fout);
+
+    Draw.color(COL_ION_CYAN, COL_ANCIENT_GOLD, fin * 0.45);
+    Lines.stroke(fout * 7.5);
+    Lines.lineAngle(e.x, e.y, e.rotation, 24 * fpow);
+    Lines.lineAngle(e.x, e.y, e.rotation + 180, 24 * fpow);
+    Draw.color(Color.white, fout);
+    Lines.stroke(fout * 3.0);
+    Lines.lineAngle(e.x, e.y, e.rotation, 22 * fpow);
+    Lines.lineAngle(e.x, e.y, e.rotation + 180, 22 * fpow);
+
+    Draw.color(COL_ANCIENT_GOLD, COL_ION_CYAN, fin);
+    Drawf.tri(e.x, e.y, 7.2 * fpow, 26.0 * fpow, e.rotation + 90);
+    Drawf.tri(e.x, e.y, 7.2 * fpow, 26.0 * fpow, e.rotation - 90);
+    Draw.reset();
+}));
+
+var ionShootFx = new Effect(36, 420, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = Interp.pow3Out.apply(fin);
+    var rot = e.rotation;
+
+    drawVolumetricDome(e.x, e.y, 20 + finOut * 82, COL_ION_CYAN, fout * 0.65, 0);
+
+    // 3 perspective 3D cyan rail shock ellipses marching forward
+    Draw.z(Layer.effect + 0.06);
+    for (var k = 0; k < 3; k++) {
+        var dist = (12 + k * 18) + finOut * (36 + k * 24);
+        var ex = e.x + Angles.trnsx(rot, dist);
+        var ey = e.y + Angles.trnsy(rot, dist);
+        var rMaj = (18 + k * 10) * (0.45 + 0.85 * finOut);
+        Draw.color(Color.white, COL_ION_CYAN, fin * 0.75);
+        Draw.alpha(fout * (0.95 - k * 0.18));
+        Lines.stroke((3.8 - k * 0.7) * fout);
+        drawTiltedRing(ex, ey, rMaj * 0.32, rMaj, rot, 20);
+    }
+
+    // Swept rail wings
+    Draw.z(Layer.effect + 0.08);
+    for (var s = -1; s <= 1; s += 2) {
+        Draw.color(COL_ION_CYAN, COL_ANCIENT_GOLD, fin * 0.4);
+        Drawf.tri(e.x, e.y, 13 * fout, 145 * fout, rot + s * 28);
+        Drawf.tri(e.x, e.y, 10 * fout, 98 * fout, rot + s * 90);
+        Draw.color(Color.white, fout);
+        Drawf.tri(e.x, e.y, 5.5 * fout, 95 * fout, rot + s * 28);
+    }
+    Draw.color(Color.white, COL_ION_CYAN, fin * 0.5);
+    Drawf.tri(e.x, e.y, 13 * fout, 125 * fout, rot);
+    Drawf.light(e.x, e.y, 150 * fout, COL_ION_CYAN, 0.85);
+    Draw.reset();
+}));
+
+var ionHitFx = new Effect(48, 620, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = Interp.pow4Out.apply(fin);
+    var rad = 18 + finOut * 135;
+
+    drawVolumetricDome(e.x, e.y, rad, COL_ION_CYAN, Interp.pow4Out.apply(fout) * 0.76, 0);
+
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(Color.white, COL_ION_CYAN, fin);
+    Lines.stroke(fout * 7.2);
+    Lines.circle(e.x, e.y, rad);
+    drawCoronaRim(e.x, e.y, rad, 12, e.id, COL_ION_CYAN, true, 12 * fout, rad * 0.25 * fout, rad * 0.20 * fout, fout * 0.92);
+
+    // Tilted 3D cyan-gold EMP containment ring + Eclipse Star
+    Draw.color(COL_ANCIENT_GOLD, COL_ION_CYAN, fin);
+    Draw.alpha(fout * 0.85);
+    Lines.stroke(fout * 3.4);
+    drawTiltedRing(e.x, e.y, rad * 1.05, rad * 0.34, 30 + finOut * 65, 28);
+    drawSovereignEclipseStar(e.x, e.y, 155 * Interp.pow2Out.apply(fout), 11 * fout, 45 + finOut * 80, COL_ION_CYAN, fout);
+
+    Drawf.light(e.x, e.y, 210 * fout, COL_ION_CYAN, 0.9);
     Draw.reset();
 }));
 
 // 4. Aegis Prism Point-Defense: Sparkling Crystalline Golden Star Intercept
-var prismShootFx = new Effect(14, 110, cons(function(e) {
+var prismShootFx = new Effect(16, 130, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Drawf.tri(e.x, e.y, 5.4 * fout, 26 * fout, e.rotation);
-    Lines.stroke(fout * 2.4);
-    Lines.poly(e.x, e.y, 4, 3 + fin * 15, 45);
+    Drawf.tri(e.x, e.y, 6.2 * fout, 32 * fout, e.rotation);
+    Lines.stroke(fout * 2.8);
+    Lines.poly(e.x, e.y, 4, 4 + fin * 18, 45);
     Draw.reset();
 }));
 
-var prismHitFx = new Effect(18, 130, cons(function(e) {
+var prismHitFx = new Effect(22, 160, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var finOut = e.fin(Interp.pow2Out);
-    drawAdditiveGlow(e.x, e.y, 10 + finOut * 26, COL_ANCIENT_GOLD, fout * 0.52);
+    var finOut = Interp.pow3Out.apply(fin);
+    drawVolumetricDome(e.x, e.y, 12 + finOut * 36, COL_ANCIENT_GOLD, fout * 0.56, 0);
+    Draw.z(Layer.effect + 0.06);
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-    Lines.stroke(fout * 3.4);
-    Lines.poly(e.x, e.y, 4, 5 + finOut * 24, 45 + finOut * 55);
+    Lines.stroke(fout * 3.8);
+    Lines.poly(e.x, e.y, 4, 6 + finOut * 30, 45 + finOut * 55);
     for (var i = 0; i < 4; i++) {
-        Drawf.tri(e.x, e.y, 3.4 * fout, 19 * fout, i * 90 + 45);
+        Drawf.tri(e.x, e.y, 4.0 * fout, 26 * fout, i * 90 + 45);
     }
     Draw.reset();
 }));
 
-// 5. Ship Primary Apex Reaper Trail & Dark-Core crossSpin Impact!
-var shipReaperTrailFx = new Effect(20, 110, cons(function(e) {
+// 5. Ship Primary Apex Reaper Trail & Humongous Volumetric Void-Eclipse Impact!
+var shipReaperTrailFx = new Effect(20, 120, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, fin);
-    Drawf.tri(e.x, e.y, 5.4 * fout, 20 * fout, e.rotation + 180);
-    Drawf.tri(e.x, e.y, 3.2 * fout, 10.0 * fout, e.rotation + 90);
-    Drawf.tri(e.x, e.y, 3.2 * fout, 10.0 * fout, e.rotation - 90);
+    Drawf.tri(e.x, e.y, 6.2 * fout, 24 * fout, e.rotation + 180);
+    Drawf.tri(e.x, e.y, 3.6 * fout, 12.0 * fout, e.rotation + 90);
+    Drawf.tri(e.x, e.y, 3.6 * fout, 12.0 * fout, e.rotation - 90);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 2.8 * fout);
+    Fill.circle(e.x, e.y, 3.2 * fout);
     Draw.reset();
 }));
 
-var shipReaperHitFx = new Effect(38, 420, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.circleOut);
-    var rotSpin = e.fout(Interp.pow3In);
-    var extend = Mathf.curve(fin, 0, 0.06);
-
-    drawAdditiveGlow(e.x, e.y, 28 + finOut * 96, COL_VOID_BRIGHT, fout * 0.68);
-
-    Draw.color(Color.white, COL_VOID_BRIGHT, fin);
-    Lines.stroke(fout * 7.2);
-    Lines.circle(e.x, e.y, 10 + finOut * 74);
-
-    for (var i = 0; i < 4; i++) {
-        var a1 = e.rotation + i * 90 + 45 + 120 * rotSpin;
-        Draw.color(COL_VOID_BRIGHT, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 8.8 * fout, (24 + 78 * extend) * fout, a1);
-        Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 3.8 * fout, (14 + 42 * extend) * fout, a1);
-    }
-
-    Draw.color(COL_APEX_GOLD);
-    Fill.circle(e.x, e.y, 15.5 * fout);
-    Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 9.5 * fout);
-
-    Angles.randLenVectors(e.id, 12, 14 + finOut * 84, new Floatc2({
-        get: function(x, y) {
-            Draw.color(COL_APEX_GOLD, COL_VOID_BRIGHT, fin);
-            Lines.stroke(fout * 2.8);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 7 + fout * 19);
-        }
-    }));
-    Drawf.light(e.x, e.y, 155 * fout, COL_VOID_BRIGHT, 0.9);
-    Draw.reset();
-}));
-
-// 6. Ancient Sovereign Signature Ability: Event-Horizon Gravitational Implosion (Charge & Blast!)
-var voidPulseChargeFx = new Effect(36, 580, cons(function(e) {
-    var fin = e.fin();
-    var collapse = e.fout(Interp.pow3In);
-
-    Draw.z(Layer.effect + 0.04);
-    // Clean single contracting gravity horizon ring
-    Draw.color(COL_ANCIENT_GOLD, Color.white, fin * 0.45);
-    Lines.stroke(2.0 + fin * 3.8);
-    Lines.circle(e.x, e.y, 32 + collapse * 230);
-
-    // 10 crisp inward-falling pale-gold gravity filaments sucked into the black hole!
-    for (var i = 0; i < 10; i++) {
-        var ang = i * 36 + fin * 35;
-        var dist = 40 + collapse * 260;
-        var sx = e.x + Angles.trnsx(ang, dist);
-        var sy = e.y + Angles.trnsy(ang, dist);
-        Draw.color(Color.white, COL_ANCIENT_GOLD, 1 - fin * 0.7);
-        Lines.stroke(2.4 * fin);
-        Lines.lineAngle(sx, sy, ang + 180, 20 + 42 * fin);
-    }
-
-    // Swelling pitch-black event horizon with razor-thin white lensing rim
-    Draw.z(Layer.effect + 0.08);
-    Draw.color(Color.white, 0.92);
-    Fill.circle(e.x, e.y, 14 + fin * 38);
-    Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 11 + fin * 33);
-    Drawf.light(e.x, e.y, 260 * fin, COL_ANCIENT_GOLD, 0.8);
-    Draw.reset();
-}));
-
-var voidSingularityShockwaveFx = new Effect(76, 1800, cons(function(e) {
+var shipReaperHitFx = new Effect(68, 880, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = Interp.pow4Out.apply(fin);
-    var maxR = Math.max(260, e.rotation);
-    var rad = 36 + finOut * (maxR * 1.25);
+    var rad = 22 + finOut * 165;
 
-    // 1) Crisp, high-contrast gravitational shockwave ring + thin trailing echo wave
-    Draw.z(Layer.effect + 0.04);
-    Draw.color(Color.white, COL_ANCIENT_GOLD, Math.min(1, fin * 1.4));
-    Lines.stroke(fout * 9.5);
+    // 1) Volumetric Void-Magenta Blast Shell
+    drawVolumetricDome(e.x, e.y, rad, COL_VOID_BRIGHT, Interp.pow5Out.apply(fout) * 0.80, 0);
+
+    // 2) Bold shockwave ring + 14 obsidian-cored void corona fangs
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(Color.white, COL_VOID_BRIGHT, Math.min(1, fin * 1.3));
+    Lines.stroke(fout * 9.0);
     Lines.circle(e.x, e.y, rad);
+    drawCoronaRim(e.x, e.y, rad, 14, e.id, COL_VOID_BRIGHT, true, 14 * fout, rad * 0.28 * fout, rad * 0.20 * fout, fout * 0.94);
 
-    if (fin > 0.08) {
-        var echoR = 28 + Interp.pow3Out.apply((fin - 0.08) / 0.92) * (maxR * 1.05);
-        Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, fin);
-        Draw.alpha(fout * 0.65);
-        Lines.stroke(fout * 3.4);
+    // 3) Tilted 3D golden-violet orbital ring + 220-wu Spinning Sovereign Eclipse Star
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, fin);
+    Draw.alpha(fout * 0.8);
+    Lines.stroke(fout * 3.6);
+    drawTiltedRing(e.x, e.y, rad * 0.94, rad * 0.34, e.rotation + 35 + finOut * 55, 32);
+
+    drawSovereignEclipseStar(e.x, e.y, 220 * Interp.pow2Out.apply(fout), 14 * fout, e.rotation + 45 + finOut * 100, COL_VOID_BRIGHT, fout);
+
+    // 4) Obsidian singularity core + sheared black-core void shards
+    Draw.z(Layer.effect + 0.11);
+    Draw.color(COL_APEX_GOLD, fout);
+    Fill.circle(e.x, e.y, 24 * fout);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 17 * fout);
+
+    Draw.z(Layer.effect + 0.08);
+    Angles.randLenVectors(e.id, 14, 22 + finOut * 190, new Floatc2({
+        get: function(x, y) {
+            var a = Mathf.angle(x, y);
+            Draw.color(COL_APEX_GOLD, COL_VOID_BRIGHT, fin);
+            Drawf.tri(e.x + x, e.y + y, 6.0 * fout, 15 + 30 * fout, a);
+            Draw.color(Color.black, fout);
+            Drawf.tri(e.x + x, e.y + y, 2.8 * fout, 9 + 16 * fout, a);
+        }
+    }));
+    Drawf.light(e.x, e.y, 260 * fout, COL_VOID_BRIGHT, 0.94);
+    Draw.reset();
+}));
+
+// 6. Ancient Sovereign Signature Ability: HUMONGOUS Abyssal Singularity Implosion (NH collapserBulletExplode / Exo odinNuke Scale!)
+var voidPulseChargeFx = new Effect(46, 1100, cons(function(e) {
+    var fin = e.fin();
+    var collapse = e.fout(Interp.pow3In);
+    var ringR = 44 + collapse * 320;
+
+    // 1) Volumetric inward-pulling golden-crimson gravity well
+    drawVolumetricDome(e.x, e.y, ringR * 1.05, COL_ANCIENT_GOLD, fin * 0.65, 0);
+
+    // 2) 3 spinning 3D tilted golden-violet accretion ellipses collapsing onto the Event Horizon!
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(COL_ANCIENT_GOLD, Color.white, fin * 0.5);
+    Lines.stroke(2.4 + fin * 5.0);
+    Lines.circle(e.x, e.y, ringR);
+    Lines.stroke(2.0 + fin * 3.2);
+    drawTiltedRing(e.x, e.y, ringR * 1.12, ringR * 0.36, 20 + fin * 75, 36);
+    Draw.color(COL_CRIMSON, COL_ANCIENT_GOLD, fin);
+    drawTiltedRing(e.x, e.y, ringR * 0.96, ringR * 0.30, -38 - fin * 65, 36);
+    Draw.color(COL_VOID_BRIGHT, Color.white, fin * 0.4);
+    drawTiltedRing(e.x, e.y, ringR * 0.84, ringR * 0.28, 78 + fin * 55, 32);
+
+    // 3) 16 long inward-falling obsidian-and-gold gravity lances sucked into the black hole!
+    for (var i = 0; i < 16; i++) {
+        var ang = i * 22.5 + fin * 48;
+        var dist = 54 + collapse * 360;
+        var sx = e.x + Angles.trnsx(ang, dist);
+        var sy = e.y + Angles.trnsy(ang, dist);
+        Draw.color(i % 2 === 0 ? COL_ANCIENT_GOLD : COL_CRIMSON, Color.white, fin * 0.5);
+        Drawf.tri(sx, sy, 8.5 * fin, 30 + 62 * fin, ang + 180);
+        Draw.color(Color.black, fin);
+        Drawf.tri(sx, sy, 3.8 * fin, 16 + 34 * fin, ang + 180);
+    }
+
+    // 4) Swelling 58-wu pitch-black Event Horizon with razor golden-white lensing rim
+    Draw.z(Layer.effect + 0.11);
+    Draw.color(COL_ANCIENT_GOLD, 0.95);
+    Fill.circle(e.x, e.y, 20 + fin * 46);
+    Draw.color(Color.white, 0.96);
+    Fill.circle(e.x, e.y, 17 + fin * 40);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 14 + fin * 35);
+    Drawf.light(e.x, e.y, 380 * fin, COL_ANCIENT_GOLD, 0.9);
+    Draw.reset();
+}));
+
+var voidSingularityShockwaveFx = new Effect(150, 3200, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = Interp.pow4Out.apply(fin);
+    var maxR = Math.max(300, e.rotation);
+    var rad = 48 + finOut * (maxR * 1.50);
+
+    // 1) HUMONGOUS Volumetric Abyssal Blast Dome (~900 wu across!) + Secondary Crimson-Gold Echo Shell!
+    drawVolumetricDome(e.x, e.y, rad, COL_ANCIENT_GOLD, Interp.pow5Out.apply(fout) * 0.88, 0);
+    if (fin > 0.06) {
+        var echoP = (fin - 0.06) / 0.94;
+        var echoOut = 1.0 - echoP;
+        var echoR = 36 + Interp.pow3Out.apply(echoP) * (maxR * 1.24);
+        drawVolumetricDome(e.x, e.y, echoR, COL_CRIMSON, Interp.pow5Out.apply(echoOut) * 0.56, 0);
+        Draw.z(Layer.effect + 0.05);
+        Draw.color(COL_CRIMSON, COL_ANCIENT_GOLD, echoP);
+        Draw.alpha(echoOut * 0.78);
+        Lines.stroke(echoOut * 6.0);
         Lines.circle(e.x, e.y, echoR);
     }
 
-    // 2) Pitch-black event horizon core expanding sharply then collapsing cleanly to a point
-    var holeCurve = (fin < 0.22)
-        ? Interp.pow3Out.apply(fin / 0.22)
-        : Interp.pow2In.apply(1.0 - (fin - 0.22) / 0.78);
+    // 2) Bold outer shockwave ring + 24 GIANT obsidian-cored shattered-reality corona fangs riding the rim!
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(Color.white, COL_ANCIENT_GOLD, Math.min(1, fin * 1.3));
+    Lines.stroke(fout * 14.5);
+    Lines.circle(e.x, e.y, rad);
+    drawCoronaRim(e.x, e.y, rad, 24, e.id, COL_ANCIENT_GOLD, true, 26 * fout, rad * 0.28 * fout, rad * 0.22 * fout, fout);
+
+    // 3) 3 exploding 3D tilted golden-crimson accretion ellipses snapping outward from the singularity!
+    Draw.z(Layer.effect + 0.07);
+    Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.45);
+    Draw.alpha(fout * 0.88);
+    Lines.stroke(fout * 6.5);
+    drawTiltedRing(e.x, e.y, rad * 1.04, rad * 0.34, 18 + finOut * 42, 44);
+    Draw.color(COL_CRIMSON, COL_ANCIENT_GOLD, fin);
+    Draw.alpha(fout * 0.80);
+    Lines.stroke(fout * 4.8);
+    drawTiltedRing(e.x, e.y, rad * 0.92, rad * 0.30, -40 - finOut * 35, 40);
+    Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, fin);
+    Draw.alpha(fout * 0.68);
+    Lines.stroke(fout * 3.6);
+    drawTiltedRing(e.x, e.y, rad * 0.78, rad * 0.28, 76 + finOut * 28, 36);
+
+    // 4) Humongous 440-wu Spinning Sovereign Eclipse Star + 115-wu Collapsing Pitch-Black Event Horizon Core!
+    var starCurve = Interp.pow2Out.apply(fout);
+    drawSovereignEclipseStar(e.x, e.y, 440 * starCurve, 26 * fout, 45 + finOut * 125, COL_ANCIENT_GOLD, fout);
+
+    var holeCurve = (fin < 0.18)
+        ? Interp.pow3Out.apply(fin / 0.18)
+        : Interp.pow2In.apply(1.0 - (fin - 0.18) / 0.82);
     if (holeCurve > 0.02) {
-        Draw.z(Layer.effect + 0.09);
-        drawAdditiveGlow(e.x, e.y, 165 * holeCurve, COL_ANCIENT_GOLD, holeCurve * 0.58);
+        Draw.z(Layer.effect + 0.12);
+        drawVolumetricDome(e.x, e.y, 240 * holeCurve, COL_ANCIENT_GOLD, holeCurve * 0.70, 0);
+        Draw.z(Layer.effect + 0.13);
+        Draw.color(COL_CRIMSON, holeCurve);
+        Fill.circle(e.x, e.y, 128 * holeCurve);
         Draw.color(COL_ANCIENT_GOLD, holeCurve);
-        Fill.circle(e.x, e.y, 78 * holeCurve);
+        Fill.circle(e.x, e.y, 115 * holeCurve);
         Draw.color(Color.white, holeCurve);
-        Fill.circle(e.x, e.y, 68 * holeCurve);
+        Fill.circle(e.x, e.y, 102 * holeCurve);
         Draw.color(Color.black);
-        Fill.circle(e.x, e.y, 60 * holeCurve);
+        Fill.circle(e.x, e.y, 90 * holeCurve);
     }
 
-    // 3) 14 clean radial velocity streaks sheared outward by the gravity wave
-    Draw.z(Layer.effect + 0.05);
-    Angles.randLenVectors(e.id, 14, 48 + finOut * (maxR * 1.28 + 36), new Floatc2({
+    // 5) 22 giant black-cored radial reality lances sheared outward by the gravity wave!
+    Draw.z(Layer.effect + 0.08);
+    Angles.randLenVectors(e.id, 22, 72 + finOut * (rad * 1.18), new Floatc2({
         get: function(x, y) {
+            var a = Mathf.angle(x, y);
             Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-            Lines.stroke(fout * 2.8);
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 18 + fout * 44);
+            Drawf.tri(e.x + x, e.y + y, 12.0 * fout, 24 + 62 * fout, a);
+            Drawf.tri(e.x + x, e.y + y, 12.0 * fout, 12 + 22 * fout, a + 180);
+            Draw.color(Color.black, fout);
+            Drawf.tri(e.x + x, e.y + y, 5.5 * fout, 14 + 34 * fout, a);
         }
     }));
-    Drawf.light(e.x, e.y, rad * 1.35 * fout, COL_ANCIENT_GOLD, 0.9);
+    Drawf.light(e.x, e.y, rad * 1.65 * fout, COL_ANCIENT_GOLD, 1.0);
     Draw.reset();
 }));
 
