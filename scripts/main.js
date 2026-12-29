@@ -1,4 +1,4 @@
-// Apex Reaper v2.0.0 - Balanced-to-OP Scaling Turret Mod for Mindustry (v7 & v8 compatible)
+// Apex Reaper v2.1.0 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -46,9 +46,9 @@ function clearMap(obj) {
     }
 }
 
-function getTurretState(build) {
-    if (build == null) return null;
-    var key = String(build.id);
+function getTurretState(owner) {
+    if (owner == null) return null;
+    var key = (owner instanceof Unit ? "u_" : "b_") + String(owner.id);
     var st = turretStates[key];
     if (!st) {
         st = {
@@ -70,7 +70,9 @@ Events.on(ResetEvent, cons(function() {
 
 Events.on(UnitDestroyEvent, cons(function(ev) {
     if (ev != null && ev.unit != null) {
-        delete unitDots[String(ev.unit.id)];
+        var uid = String(ev.unit.id);
+        delete unitDots[uid];
+        delete turretStates["u_" + uid];
     }
 }));
 
@@ -337,9 +339,15 @@ var voidPulseEffect = new Effect(26, 100, cons(function(e) {
     }));
 }));
 
+function isEntityAlive(ent) {
+    if (ent == null || ent.dead) return false;
+    if (typeof ent.isAdded === "function") return ent.isAdded();
+    return !!ent.added;
+}
+
 // --- Stack & Tier Progression Helper ---
 function addHitStacks(build, count) {
-    if (build == null || !build.added || build.dead) return;
+    if (!isEntityAlive(build)) return;
     var st = getTurretState(build);
     if (!st) return;
     st.hitStacks += count;
@@ -399,7 +407,7 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
 
         var ownerTeam = null;
         var snap = null;
-        if (sourceBuild != null && sourceBuild.added && !sourceBuild.dead) {
+        if (isEntityAlive(sourceBuild)) {
             ownerTeam = sourceBuild.team;
             var st = getTurretState(sourceBuild);
             if (st) {
@@ -1278,7 +1286,7 @@ apexReaper.buildType = function() {
 
         onRemoved: function() {
             this.super$onRemoved();
-            delete turretStates[String(this.id)];
+            delete turretStates["b_" + String(this.id)];
         },
 
         version: function() {
@@ -1310,3 +1318,452 @@ apexReaper.buildType = function() {
         }
     });
 };
+
+// ============================================================================
+// ANCIENT SOVEREIGN — New Horizon-Style Ancient Capital Ship
+// Mounted with the full animated, 5-Tier Hit-Scaling Apex Reaper dorsal turret,
+// twin Ancient Pulse Laser Cannons, twin Point-Defense batteries, a 240-deg
+// Ancient Amber-Gold Shield Arc, and a Pester-style Black-Hole Singularity Engine.
+// ============================================================================
+
+var COL_ANCIENT_GOLD = Color.valueOf("f6d869");
+var COL_ANCIENT_MID = Color.valueOf("e8b84b");
+
+var ancientPulseShootFx = new Effect(14, 60, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+    Drawf.tri(e.x, e.y, 3.2 * fout, 15 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 3.2 * fout, 5 * fout, e.rotation + 180);
+    Lines.stroke(fout * 1.4);
+    Lines.circle(e.x, e.y, 2 + fin * 7);
+}));
+
+var ancientPulseHitFx = new Effect(16, 60, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+    Lines.stroke(fout * 1.8);
+    Lines.circle(e.x, e.y, 2 + fin * 12);
+    for (var i = 0; i < 4; i++) {
+        Drawf.tri(e.x, e.y, 2.0 * fout, 8 * fout, e.rotation + i * 90);
+    }
+}));
+
+// Secondary Ancient Pulse Bolt (authentic New Horizon Ancient gold pulse fire)
+var ancientPulseBullet = new BasicBulletType(9.5, 42);
+ancientPulseBullet.lifetime = 32;
+ancientPulseBullet.width = 8.5;
+ancientPulseBullet.height = 17;
+ancientPulseBullet.frontColor = Color.white;
+ancientPulseBullet.backColor = COL_ANCIENT_GOLD;
+ancientPulseBullet.trailColor = COL_ANCIENT_MID;
+ancientPulseBullet.trailLength = 8;
+ancientPulseBullet.trailWidth = 2.0;
+ancientPulseBullet.hitColor = COL_ANCIENT_GOLD;
+ancientPulseBullet.shootEffect = ancientPulseShootFx;
+ancientPulseBullet.hitEffect = ancientPulseHitFx;
+ancientPulseBullet.despawnEffect = ancientPulseHitFx;
+ancientPulseBullet.pierce = true;
+ancientPulseBullet.pierceCap = 2;
+ancientPulseBullet.pierceDamageFactor = 0.25;
+
+// Main Dorsal Apex Reaper Bullet for the Capital Ship (full 5-tier scaling + Surge/Phase hybrid identity)
+var shipReaperBullet = makeScalingBullet({
+    speed: 10.2,
+    flatDamage: 38,
+    lifetime: 36,
+    width: 13,
+    height: 22,
+    ammoMultiplier: 1,
+    reloadMultiplier: 1.0,
+    lightning: 2,
+    curHpMult: 1.15,
+    dotMult: 1.25,
+    execBonus: 0.02,
+    dotDuration: 280,
+    frontColor: Color.valueOf("fef08a"),
+    backColor: COL_VOID_MID
+});
+
+// Helper to build the exact multi-part animated Apex Reaper DrawParts for the ship's dorsal Weapon
+function addReaperWeaponParts(weapon) {
+    var wL = new RegionPart("-wing-l");
+    wL.under = true;
+    wL.outline = true;
+    wL.progress = DrawPart.PartProgress.warmup;
+    wL.moveX = -2.8;
+    wL.moveY = 0.5;
+    wL.moveRot = 8;
+    wL.heatColor = Color.valueOf("c084fc");
+    weapon.parts.add(wL);
+
+    var wR = new RegionPart("-wing-r");
+    wR.under = true;
+    wR.outline = true;
+    wR.progress = DrawPart.PartProgress.warmup;
+    wR.moveX = 2.8;
+    wR.moveY = 0.5;
+    wR.moveRot = -8;
+    wR.heatColor = Color.valueOf("c084fc");
+    weapon.parts.add(wR);
+
+    var bR = new RegionPart("-barrel-r");
+    bR.under = true;
+    bR.outline = true;
+    bR.recoilIndex = 0;
+    bR.progress = DrawPart.PartProgress.warmup;
+    bR.moveX = 0.5;
+    bR.moveY = 1.6;
+    bR.heatColor = Color.valueOf("ff3b8d");
+    bR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -3.8, 0));
+    weapon.parts.add(bR);
+
+    var bL = new RegionPart("-barrel-l");
+    bL.under = true;
+    bL.outline = true;
+    bL.recoilIndex = 1;
+    bL.progress = DrawPart.PartProgress.warmup;
+    bL.moveX = -0.5;
+    bL.moveY = 1.6;
+    bL.heatColor = Color.valueOf("ff3b8d");
+    bL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -3.8, 0));
+    weapon.parts.add(bL);
+
+    var lP = new RegionPart("-lance");
+    lP.under = true;
+    lP.outline = true;
+    lP.progress = DrawPart.PartProgress.warmup;
+    lP.moveY = 2.6;
+    lP.heatColor = COL_VOID_BRIGHT;
+    weapon.parts.add(lP);
+
+    var lSpark = new ShapePart();
+    lSpark.y = 11.5;
+    lSpark.sides = 4;
+    lSpark.hollow = false;
+    lSpark.radius = 0;
+    lSpark.radiusTo = 2.6;
+    lSpark.rotateSpeed = 4.5;
+    lSpark.progress = DrawPart.PartProgress.warmup;
+    lSpark.color = COL_VOID_BRIGHT;
+    lSpark.colorTo = Color.white;
+    lSpark.layer = Layer.effect;
+    weapon.parts.add(lSpark);
+
+    var cRing = new ShapePart();
+    cRing.y = -4.0;
+    cRing.hollow = true;
+    cRing.circle = false;
+    cRing.sides = 6;
+    cRing.radius = 2.2;
+    cRing.radiusTo = 6.2;
+    cRing.stroke = 0;
+    cRing.strokeTo = 1.3;
+    cRing.rotateSpeed = -2.6;
+    cRing.progress = DrawPart.PartProgress.warmup;
+    cRing.color = Color.valueOf("f43f5e");
+    cRing.colorTo = COL_VOID_BRIGHT;
+    cRing.layer = Layer.effect;
+    weapon.parts.add(cRing);
+
+    var cBlades = new HaloPart();
+    cBlades.y = -4.0;
+    cBlades.shapes = 4;
+    cBlades.tri = true;
+    cBlades.radius = 2.0;
+    cBlades.radiusTo = 3.2;
+    cBlades.triLength = 0;
+    cBlades.triLengthTo = 6.4;
+    cBlades.haloRadius = 4.2;
+    cBlades.haloRadiusTo = 8.0;
+    cBlades.haloRotateSpeed = 2.1;
+    cBlades.progress = DrawPart.PartProgress.warmup;
+    cBlades.color = Color.valueOf("c084fc");
+    cBlades.colorTo = Color.valueOf("ff3b6b");
+    cBlades.layer = Layer.effect;
+    weapon.parts.add(cBlades);
+}
+
+// 1. Dorsal Mounted Apex Reaper Scaling Turret Weapon
+var dorsalReaperWeapon = extend(Weapon, "scaling-turret-apex-reaper", {
+    update: function(unit, mount) {
+        var st = getTurretState(unit);
+        if (st) {
+            if (st.frenzyTimer > 0) {
+                st.frenzyTimer = Math.max(0, st.frenzyTimer - Time.delta);
+            }
+            // Apply live 5-tier + Frenzy reload speed scaling to the ship's dorsal Apex Reaper!
+            var s = computeScalingStats(st, unit);
+            if (mount.reload > 0 && s.reloadMult > 1.0) {
+                mount.reload = Math.max(0, mount.reload - Time.delta * (s.reloadMult - 1.0));
+            }
+        }
+        this.super$update(unit, mount);
+    },
+
+    handleBullet: function(unit, mount, bullet) {
+        this.super$handleBullet(unit, mount, bullet);
+        var st = getTurretState(unit);
+        var s = computeScalingStats(st, unit);
+        if (bullet != null) {
+            bullet.data = s;
+            if (bullet.type.speed > 0.1) {
+                bullet.lifetime = (s.range + 20) / bullet.type.speed;
+            }
+        }
+
+        // Tier 3+: Fire the Central Plasma Lance right out of the ship's mounted Apex Reaper!
+        if (st && s.lanceInterval > 0) {
+            st.shotCounter += 1;
+            if (st.shotCounter >= s.lanceInterval) {
+                st.shotCounter = 0;
+                var wRot = unit.rotation - 90 + mount.rotation;
+                var mx = unit.x + Angles.trnsx(unit.rotation - 90, this.x, this.y);
+                var my = unit.y + Angles.trnsy(unit.rotation - 90, this.x, this.y);
+                var lx = mx + Angles.trnsx(wRot, 0, 14);
+                var ly = my + Angles.trnsy(wRot, 0, 14);
+                var aimAngle = unit.rotation + mount.rotation;
+                plasmaLanceBullet.length = s.range + 30;
+                plasmaLanceBullet.create(unit, unit.team, lx, ly, aimAngle, -1, 1, 1, s);
+                if (!Vars.headless) {
+                    reaperShootEffect.at(lx, ly, aimAngle, s.glowColor);
+                    lanceSfx.at(lx, ly, Mathf.random(0.95, 1.15), 0.7);
+                }
+            }
+        }
+    }
+});
+
+dorsalReaperWeapon.mirror = false;
+dorsalReaperWeapon.rotate = true;
+dorsalReaperWeapon.rotateSpeed = 3.2;
+dorsalReaperWeapon.top = true;
+dorsalReaperWeapon.x = 0;
+dorsalReaperWeapon.y = -1.5; // dead-center inside the circular dorsal turret socket
+dorsalReaperWeapon.shootY = 18.5;
+dorsalReaperWeapon.reload = 48;
+dorsalReaperWeapon.recoil = 2.0;
+dorsalReaperWeapon.recoils = 2;
+dorsalReaperWeapon.recoilTime = 24;
+dorsalReaperWeapon.cooldownTime = 35;
+dorsalReaperWeapon.shootWarmupSpeed = 0.065;
+dorsalReaperWeapon.minWarmup = 0.6;
+dorsalReaperWeapon.shootCone = 20;
+dorsalReaperWeapon.shake = 2.0;
+dorsalReaperWeapon.shadow = 24;
+dorsalReaperWeapon.heatColor = Color.valueOf("ff3b8d");
+dorsalReaperWeapon.shootSound = shootSfx;
+dorsalReaperWeapon.shoot = new ShootAlternate(10.5);
+dorsalReaperWeapon.bullet = shipReaperBullet;
+addReaperWeaponParts(dorsalReaperWeapon);
+
+// 2. Twin Ancient Shoulder Pulse Laser Cannons
+var shoulderPulseWeapon = new Weapon("scaling-turret-ancient-pulse-cannon");
+shoulderPulseWeapon.mirror = true;
+shoulderPulseWeapon.alternate = true;
+shoulderPulseWeapon.rotate = true;
+shoulderPulseWeapon.rotateSpeed = 4.2;
+shoulderPulseWeapon.top = true;
+shoulderPulseWeapon.x = 21;
+shoulderPulseWeapon.y = 4;
+shoulderPulseWeapon.shootY = 9;
+shoulderPulseWeapon.reload = 22;
+shoulderPulseWeapon.recoil = 2.2;
+shoulderPulseWeapon.shootCone = 22;
+shoulderPulseWeapon.shadow = 12;
+shoulderPulseWeapon.shootSound = pickSound(["shootAfflict", "shootSalvo", "shootLancer", "lasershoot"]);
+shoulderPulseWeapon.shoot = new ShootAlternate(4.5);
+shoulderPulseWeapon.bullet = ancientPulseBullet;
+
+// 3. Twin Aft Ancient Point-Defense Cannons (intercepts incoming enemy bullets & missiles)
+var aftPointDefense = new PointDefenseWeapon("scaling-turret-ancient-pd");
+aftPointDefense.mirror = true;
+aftPointDefense.x = 34;
+aftPointDefense.y = -38;
+aftPointDefense.reload = 9;
+aftPointDefense.targetInterval = 8;
+aftPointDefense.targetSwitchInterval = 8;
+aftPointDefense.color = COL_ANCIENT_GOLD;
+var pdBullet = new BulletType();
+pdBullet.shootEffect = Fx.sparkShoot;
+pdBullet.hitEffect = Fx.pointHit;
+pdBullet.maxRange = 170;
+pdBullet.damage = 38;
+aftPointDefense.bullet = pdBullet;
+
+// --- Ancient Sovereign Capital Ship UnitType ---
+var ancientSovereign = extend(UnitType, "ancient-sovereign", {
+    draw: function(unit) {
+        this.super$draw(unit);
+
+        if (unit == null || unit.dead) return;
+        var st = getTurretState(unit);
+        var s = computeScalingStats(st, unit);
+        var rot = unit.rotation - 90;
+        var t = Time.time;
+        var scale = unit.elevation;
+
+        // 1. Pester-Style New Horizon Ancient Black-Hole Singularity Engine in the hollow rear aperture (y = -50.4)
+        if (scale > 0.01) {
+            var ex = unit.x + Angles.trnsx(rot, 0, -50.4);
+            var ey = unit.y + Angles.trnsy(rot, 0, -50.4);
+            var rad = (8.5 + Mathf.absin(t, 4.0, 2.0)) * scale;
+
+            Draw.z(Layer.flyingUnit + 0.05);
+            // Outer amber-gold / tier aura
+            Draw.color(COL_ANCIENT_GOLD, 0.22);
+            Fill.circle(ex, ey, rad * 1.38);
+
+            // 4 spinning Ancient Amber-Gold energy spires
+            Draw.color(COL_ANCIENT_GOLD, 0.92);
+            var ang1 = t * 1.5;
+            for (var i = 0; i < 4; i++) {
+                Drawf.tri(ex, ey, rad * 0.34, rad * 2.45, ang1 + i * 90);
+            }
+
+            // 4 counter-spinning Void-Violet spires (reflecting the mounted Apex Reaper reactor!)
+            Draw.color(s.frenzy ? COL_CRIMSON : s.glowColor, 0.85);
+            var ang2 = -t * 2.15 + 45;
+            for (var j = 0; j < 4; j++) {
+                Drawf.tri(ex, ey, rad * 0.26, rad * 1.85, ang2 + j * 90);
+            }
+
+            // Crisp white event-horizon rim & pitch-black singularity core
+            Draw.color(COL_ANCIENT_GOLD);
+            Fill.circle(ex, ey, rad);
+            Draw.color(Color.white);
+            Fill.circle(ex, ey, rad * 0.78);
+            Draw.color(Color.black);
+            Fill.circle(ex, ey, rad * 0.64);
+
+            // Twin subtle rear sub-thruster glows at (+/-23, -72)
+            for (var side = -1; side <= 1; side += 2) {
+                var tx = unit.x + Angles.trnsx(rot, side * 23, -72);
+                var ty = unit.y + Angles.trnsy(rot, side * 23, -72);
+                var tr = (3.4 + Mathf.absin(t, 3.0, 1.0)) * scale;
+                Draw.color(COL_ANCIENT_GOLD, 0.8);
+                Drawf.tri(tx, ty, tr * 1.1, tr * 3.8, unit.rotation + 180);
+                Draw.color(Color.white, 0.9);
+                Fill.circle(tx, ty, tr * 0.55);
+            }
+        }
+
+        // 2. Live Tier-Evolving Dorsal Aura around the mounted Apex Reaper turret (0, -1.5)
+        if (s.power > 0 || s.frenzy) {
+            var dx = unit.x + Angles.trnsx(rot, 0, -1.5);
+            var dy = unit.y + Angles.trnsy(rot, 0, -1.5);
+            var activeCol = s.frenzy ? COL_CRIMSON : s.glowColor;
+            var intensity = Mathf.clamp(s.power / 400 + 0.3, 0.35, 1.0);
+
+            Draw.z(Layer.effect);
+            var ringRad = 20.5 + Mathf.sin(t * 0.08) * 1.2;
+            Draw.color(activeCol, intensity * 0.7);
+            Lines.stroke(1.1 + intensity * 0.9);
+            Lines.poly(dx, dy, 6, ringRad, t * (0.9 + s.tier * 0.35));
+
+            if (s.tier >= 3) {
+                var orbCount = s.tier >= 5 ? 6 : (s.tier >= 4 ? 4 : 3);
+                var orbDist = (s.tier >= 5 ? 25.0 : 23.0) + Mathf.sin(t * 0.1) * 1.2;
+                for (var k = 0; k < orbCount; k++) {
+                    var oa = t * (1.8 + s.tier * 0.35) + k * (360 / orbCount);
+                    var ox = dx + Angles.trnsx(oa, orbDist);
+                    var oy = dy + Angles.trnsy(oa, orbDist);
+                    Draw.color(activeCol, 0.92);
+                    Drawf.tri(ox, oy, 2.5, s.tier >= 5 ? 7.0 : 5.5, oa + 90);
+                    Draw.color(Color.white, 0.85);
+                    Fill.circle(ox, oy, 1.2);
+                }
+            }
+
+            if (s.tier >= 5) {
+                Draw.color(COL_APEX_GOLD, COL_CRIMSON, 0.5 + 0.5 * Mathf.sin(t * 0.1));
+                Draw.alpha(0.7);
+                Lines.stroke(1.4);
+                Lines.poly(dx, dy, 8, ringRad + 6.5, -t * 0.9);
+            }
+        }
+
+        Draw.reset();
+    }
+});
+
+ancientSovereign.constructor = prov(function() {
+    return UnitEntity.create();
+});
+ancientSovereign.flying = true;
+ancientSovereign.lowAltitude = true;
+ancientSovereign.health = 38000;
+ancientSovereign.armor = 26;
+ancientSovereign.hitSize = 58;
+ancientSovereign.speed = 0.58;
+ancientSovereign.accel = 0.045;
+ancientSovereign.drag = 0.04;
+ancientSovereign.rotateSpeed = 1.15;
+ancientSovereign.engineSize = 0; // custom Pester-style black-hole singularity engine in draw()
+ancientSovereign.engineOffset = 50;
+ancientSovereign.fogRadius = 56;
+ancientSovereign.outlineColor = Color.valueOf("232530");
+ancientSovereign.outlineRadius = 4;
+ancientSovereign.alwaysUnlocked = true;
+ancientSovereign.envEnabled = Env.any;
+ancientSovereign.targetFlags = [BlockFlag.reactor, BlockFlag.turret, BlockFlag.core, null];
+if (Sounds.loopHover != null) ancientSovereign.loopSound = Sounds.loopHover;
+
+// Wide 240-deg New Horizon Ancient Amber-Gold Forward Shield Arc
+var ancientShield = new ShieldArcAbility();
+ancientShield.radius = 86;
+ancientShield.angle = 240;
+ancientShield.regen = 18;
+ancientShield.cooldown = 60 * 10;
+ancientShield.max = 14000;
+ancientShield.width = 8;
+ancientShield.whenShooting = false;
+ancientShield.color = COL_ANCIENT_GOLD;
+ancientSovereign.abilities.add(ancientShield);
+
+// Mount weapons: Apex Reaper main dorsal battery + Twin Ancient Pulse Cannons + Twin Point Defense
+ancientSovereign.weapons.add(dorsalReaperWeapon);
+ancientSovereign.weapons.add(shoulderPulseWeapon);
+ancientSovereign.weapons.add(aftPointDefense);
+
+if (ancientSovereign.shownPlanets != null) {
+    Vars.content.planets().each(cons(function(p) {
+        ancientSovereign.shownPlanets.add(p);
+    }));
+}
+
+// --- Ancient Ship Dock (4x4 UnitFactory so players can build Ancient Sovereign in-game!) ---
+var ancientDock = new UnitFactory("ancient-dock");
+ancientDock.size = 4;
+ancientDock.health = 2400;
+ancientDock.category = Category.units;
+ancientDock.buildVisibility = BuildVisibility.shown;
+ancientDock.alwaysUnlocked = true;
+ancientDock.envEnabled = Env.any;
+ancientDock.consumePower(5.5);
+ancientDock.requirements = ItemStack.with(
+    Items.copper, 260,
+    Items.lead, 220,
+    Items.silicon, 180,
+    Items.titanium, 140,
+    Items.thorium, 100
+);
+ancientDock.plans.add(new UnitFactory.UnitPlan(
+    ancientSovereign,
+    60 * 35,
+    ItemStack.with(
+        Items.silicon, 320,
+        Items.titanium, 280,
+        Items.thorium, 220,
+        Items.surgeAlloy, 120,
+        Items.phaseFabric, 80
+    )
+));
+
+if (ancientDock.shownPlanets != null) {
+    Vars.content.planets().each(cons(function(p) {
+        ancientDock.shownPlanets.add(p);
+    }));
+}
+

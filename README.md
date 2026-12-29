@@ -1,6 +1,14 @@
-# Apex Reaper — Scaling Turret Mod for Mindustry (`v2.0.0`)
+# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.1.0`)
 
-A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper**, a 4×4 New Horizon–styled early-game siege turret designed to be **balanced early and earned-OP late**.
+A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (a New Horizon–styled Ancient capital dreadnought mounting the full 5-tier scaling Apex Reaper turret).
+
+## Ancient Sovereign — Ancient Capital Ship (`v2.1.0`)
+
+Constructible from the 4×4 **Ancient Ship Dock** (Units tab, always unlocked):
+
+- **Hull & Defenses**: `38,000` HP, `26` armor, flying capital dreadnought with a **240° Amber-Gold Shield Arc** (`14,000` shield HP, `r = 86`) and a live **Pester-style Black-Hole Singularity Engine** with counter-rotating amber-gold and tier-reactive void spires.
+- **Dorsal Apex Reaper Battery**: Full animated multi-part turret with permanent **5-tier hit scaling** (`T1 Dormant` → `T5 Singularity`), Current-HP% hits, Max-HP% True Damage `Void Corrosion` DoT, **Void Arc**, **Central Plasma Lance**, **Execute Frenzy**, and **Chain-Execute Void Nova**.
+- **Secondary Armaments**: Twin **Ancient Pulse Laser Cannons** (piercing amber-gold bolts) + twin aft **Ancient Point-Defense** turrets intercepting enemy projectiles.
 
 ## Balanced → OP 5-Tier Hit Scaling
 
@@ -31,4 +39,5 @@ Costs **`90 Copper, 65 Lead`** (always unlocked) and scales permanently with eve
    ```
    moterpro403-cmd/mindustry-scaling-turret
    ```
-3. Restart Mindustry when prompted, then build **Apex Reaper** from the **Turret** tab (4×4).
+3. Restart Mindustry when prompted, then build **Apex Reaper** (Turret tab) or **Ancient Ship Dock** (Units tab).
+
