@@ -3541,6 +3541,750 @@ pdBullet.maxRange = 480;
 pdBullet.damage = 550;
 aegisPrismPD.bullet = pdBullet;
 
+// ============================================================================
+// NEW HORIZON ANCIENT-CLASS SIGNATURE ATTACK ANIMATIONS (v2.9.0)
+// Faithfully modeled after Nucleoid, Pester, and Laugra combat visuals!
+// ============================================================================
+
+// 1. NH Pester / Nucleoid Black-Core "Shuttle" Space-Rift Slash (FxBuilder.shuttleTrail(true))
+var nhShuttleSlashFx = new Effect(62, 600, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var len = (e.data && typeof e.data === "number") ? e.data : ((e.data && e.data.len) ? e.data.len : 85);
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    var swing = Interp.swingOut.apply(Mathf.curve(fin, 0, 0.7)) * e.fout(0.2);
+    var wobble = 1.0 + Mathf.absin(Time.time, 0.8, 0.08);
+    var bladeW = (len / 14.0) * fout * wobble;
+    var bladeL = len * 2.35 * swing * wobble;
+
+    // Radial energy spark streaks scattering out of the space rift
+    Draw.z(Layer.effect);
+    Draw.color(col, Color.white, fout * 0.35);
+    Lines.stroke(fout * 2.2);
+    var sparks = Math.max(8, Math.min(26, Math.round(len / 5)));
+    Angles.randLenVectors(e.id, sparks, e.finpow() * len * 1.1, e.rotation, 360, new Floatc2({
+        get: function(x, y) {
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), fout * len * 0.18 + 3.0);
+        }
+    }));
+
+    // Outer luminous pale-gold / void rift blade snapping outward in both directions
+    drawAdditiveGlow(e.x, e.y, len * 0.9 * fout, col, fout * 0.45);
+    Draw.color(col, Color.white, fout * 0.45);
+    Drawf.tri(e.x, e.y, bladeW, bladeL, e.rotation);
+    Drawf.tri(e.x, e.y, bladeW, bladeL, e.rotation + 180);
+
+    // Signature NH pitch-black inner void core slicing space open!
+    Draw.z(Layer.effect + 0.05);
+    Draw.color(Color.black);
+    Drawf.tri(e.x, e.y, bladeW * 0.62, bladeL * 0.68, e.rotation);
+    Drawf.tri(e.x, e.y, bladeW * 0.62, bladeL * 0.68, e.rotation + 180);
+
+    Drawf.light(e.x, e.y, len * 1.4 * fout, col, 0.75);
+    Draw.reset();
+}));
+
+// 2. NH Nucleoid Executor instShoot Double-Chevron Railgun Muzzle Flash
+var nhInstShootFx = new Effect(24, 240, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    drawAdditiveGlow(e.x, e.y, 44 * fout, col, fout * 0.65);
+
+    Draw.color(col);
+    for (var s = -1; s <= 1; s += 2) {
+        Drawf.tri(e.x, e.y, 11 * fout, 54 * fout, e.rotation + s * 42);
+        Drawf.tri(e.x, e.y, 7 * fout, 34 * fout, e.rotation + s * 88);
+    }
+    Drawf.tri(e.x, e.y, 14 * fout, 82 * fout, e.rotation);
+    Draw.color(Color.white);
+    Drawf.tri(e.x, e.y, 6.5 * fout, 52 * fout, e.rotation);
+    Lines.stroke(fout * 2.6);
+    Lines.circle(e.x, e.y, 8 + e.fin(Interp.pow3Out) * 34);
+    Drawf.light(e.x, e.y, 70 * fout, col, 0.8);
+    Draw.reset();
+}));
+
+// 3. NH Nucleoid Executor instHit + sharpBlast + square45 + lineCircleOut Impact!
+var nhInstHitFx = new Effect(42, 340, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.pow3Out);
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    var sz = (e.data && typeof e.data === "number") ? e.data : 72;
+
+    drawAdditiveGlow(e.x, e.y, sz * 1.15 * fout, col, fout * 0.58);
+
+    // Multi-spike instHit diamond blades
+    Mathf.rand.setSeed(e.id);
+    for (var j = 0; j < 4; j++) {
+        var r = e.rotation + Mathf.rand.range(75);
+        var len = sz * (0.75 + Mathf.rand.random(0.55));
+        Draw.color(col);
+        Drawf.tri(e.x, e.y, 13 * fout, len, r);
+        Drawf.tri(e.x, e.y, 13 * fout, sz * 0.32, r + 180);
+        Draw.color(Color.white);
+        Drawf.tri(e.x, e.y, 6 * fout, len * 0.58, r);
+        Drawf.tri(e.x, e.y, 6 * fout, sz * 0.18, r + 180);
+    }
+
+    // sharpBlast radial razor petals
+    Draw.color(col, Color.white, fout * 0.35);
+    Angles.randLenVectors(e.id + 7, 14, sz * 0.18 + finOut * sz * 1.15, new Floatc2({
+        get: function(x, y) {
+            var a = Mathf.angle(x, y);
+            Drawf.tri(e.x + x, e.y + y, 5.5 * fout, 22 * fout, a);
+            Drawf.tri(e.x + x, e.y + y, 5.5 * fout, 9 * fout, a + 180);
+        }
+    }));
+
+    // lineCircleOut + rotating square45 diamond frame
+    Draw.color(col, Color.white, fout * 0.5);
+    Lines.stroke(fout * 3.0);
+    Lines.circle(e.x, e.y, finOut * sz * 1.1);
+    Lines.stroke(fout * 2.2);
+    Lines.poly(e.x, e.y, 4, 12 + finOut * sz * 0.85, 45 + fin * 35);
+    Drawf.light(e.x, e.y, sz * 1.5 * fout, col, 0.85);
+    Draw.reset();
+}));
+
+// 4. NH Nucleoid Ancient Ball (Star-Mine) Tri-Beam Detonation Effect
+var nhStarMineDetonateFx = new Effect(66, 420, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.pow3Out);
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+
+    drawAdditiveGlow(e.x, e.y, 130 * fout, col, fout * 0.65);
+
+    // Collapsing bright star-core + dual shockwave rings
+    Draw.color(col, Color.white, fout * 0.65);
+    Fill.circle(e.x, e.y, fout * 22);
+    Lines.stroke(fout * 3.4);
+    Lines.circle(e.x, e.y, finOut * 95);
+    Lines.stroke(fout * 2.2);
+    Lines.circle(e.x, e.y, fin * 62);
+    Lines.stroke(fout * 2.0);
+    Lines.poly(e.x, e.y, 4, finOut * 78, 45 - fin * 45);
+
+    // 24 radiant golden needle sparks
+    Angles.randLenVectors(e.id, 24, 16 + finOut * 105, new Floatc2({
+        get: function(x, y) {
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), e.fslope() * 14 + 4);
+        }
+    }));
+
+    Draw.color(Color.white);
+    Fill.circle(e.x, e.y, fout * 13);
+    Drawf.light(e.x, e.y, 140 * fout, col, 0.85);
+    Draw.reset();
+}));
+
+// 5. NH Laugra Veil-Lance Geometric Cross-Blast + Square45 Impact
+var nhVeilCrossBlastFx = new Effect(32, 240, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.pow2Out);
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+
+    drawAdditiveGlow(e.x, e.y, 58 * fout, col, fout * 0.5);
+
+    // 4-arm sharp geometric crossBlast
+    Draw.color(col);
+    for (var i = 0; i < 4; i++) {
+        var ang = e.rotation + i * 90 + 45;
+        Drawf.tri(e.x, e.y, 8.5 * fout, 46 * fout, ang);
+    }
+    Draw.color(Color.white);
+    for (var j = 0; j < 4; j++) {
+        var ang2 = e.rotation + j * 90 + 45;
+        Drawf.tri(e.x, e.y, 4.0 * fout, 26 * fout, ang2);
+    }
+
+    // Crisp square45 diamond ring
+    Draw.color(COL_ION_CYAN, col, fin);
+    Lines.stroke(fout * 2.2);
+    Lines.poly(e.x, e.y, 4, 8 + finOut * 38, 45);
+    Drawf.light(e.x, e.y, 65 * fout, col, 0.72);
+    Draw.reset();
+}));
+
+// 6. NH Executor Charge Sightline Anticipation Effect
+var nhExecutorChargeFx = new Effect(22, 260, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    drawAdditiveGlow(e.x, e.y, 26 * fin, col, fin * 0.55);
+
+    // Converging diamond star & twin rail charge lines
+    Draw.color(col, Color.white, fin * 0.75);
+    Lines.stroke(fin * 2.4);
+    Lines.poly(e.x, e.y, 4, 34 * fout + 4, 45 + fin * 90);
+    for (var s = -1; s <= 1; s += 2) {
+        Drawf.tri(e.x, e.y, 4.5 * fin, 36 * fin, e.rotation + s * 90);
+    }
+    Draw.color(Color.white);
+    Fill.circle(e.x, e.y, 5.5 * fin);
+    Draw.reset();
+}));
+
+// ============================================================================
+// 4 NEW UNIQUE ANCIENT CAPITAL WEAPON SYSTEMS (Total: 9 Unique Systems, 15 Turrets!)
+// ============================================================================
+
+// --- 6. Left Bow Asymmetric: Singularity Rift Projector (-42.0, +128.0) ---
+// Fires a hovering Black-Hole Orb with NH BlackHoleTargetDrawer target-lock spikes
+// & violent Black-Core Shuttle Space-Rift Slashes across locked enemies!
+var singularityRiftOrb = extend(BasicBulletType, {
+    update: function(b) {
+        this.super$update(b);
+        if (b == null) return;
+        if (b.data == null || typeof b.data !== "object") {
+            b.data = { pulseTimer: 8, targets: [] };
+        }
+        b.data.pulseTimer += Time.delta;
+        if (b.data.pulseTimer >= 16) {
+            b.data.pulseTimer = 0;
+            var locked = [];
+            Units.nearbyEnemies(b.team, b.x, b.y, 185, cons(function(other) {
+                if (other != null && !other.dead && locked.length < 6) {
+                    locked.push(other);
+                }
+            }));
+            b.data.targets = locked;
+
+            var fromSov = isSovereignUnit(b.owner);
+            var st = fromSov ? getTurretState(b.owner) : null;
+            var snap = st ? computeScalingStats(st, b.owner) : null;
+            var stolen = fromSov ? getStolenStats(b.owner) : null;
+            var dmgScale = 1.0 + (stolen ? stolen.dmgBonus : 0);
+
+            for (var i = 0; i < locked.length; i++) {
+                var t = locked[i];
+                if (t == null || t.dead) continue;
+                if (fromSov) markSovereignVictim(t, b.owner);
+
+                // Gravity pull inward toward the black-hole orb
+                var pullAng = Angles.angle(t.x, t.y, b.x, b.y);
+                t.impulse(Angles.trnsx(pullAng, 145), Angles.trnsy(pullAng, 145));
+
+                // Deal rift slice damage (first 3 targets get dramatic Black-Core Shuttle Slashes!)
+                dealVoidTrueDamage(t, 360 * dmgScale, b.owner);
+                if (!t.dead) t.damage(420 * dmgScale);
+                if (fromSov) checkSovereignKillSteal(t, b.owner);
+
+                if (!t.dead && snap != null) {
+                    var dot = applyVoidStacks(t, snap, 0.85, 0.01, 220, 1);
+                    if (dot) tryExecuteUnit(t, dot.execPct, b.owner, 0);
+                }
+                if (!Vars.headless && i < 3) {
+                    var slashLen = Math.max(46, Math.min(115, (t.hitSize || 24) * 1.45));
+                    nhShuttleSlashFx.at(t.x, t.y, Mathf.random(360), i % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, slashLen);
+                }
+            }
+            if (locked.length > 0 && fromSov) {
+                addHitStacks(b.owner, 1);
+                siphonSovereign(b.owner, 380, 520, b.x, b.y, 0.45);
+            }
+        }
+    },
+
+    draw: function(b) {
+        var fin = b.fin();
+        var fout = b.fout();
+        var t = Time.time;
+        var rad = (13.5 + Mathf.absin(t, 3.5, 2.5)) * Mathf.clamp(fin * 6, 0.15, 1) * Mathf.clamp(fout * 5, 0.15, 1);
+
+        Draw.z(Layer.effect + 0.02);
+        drawAdditiveGlow(b.x, b.y, rad * 3.2, COL_VOID_BRIGHT, 0.45);
+
+        // Spinning Ancient Pale-Gold + Void Gravitational Accretion Spires
+        Draw.color(COL_ANCIENT_GOLD, 0.92);
+        for (var i = 0; i < 4; i++) {
+            Drawf.tri(b.x, b.y, rad * 0.34, rad * 2.5, t * 2.4 + i * 90);
+        }
+        Draw.color(COL_VOID_BRIGHT, 0.88);
+        Lines.stroke(2.0);
+        Lines.poly(b.x, b.y, 6, rad * 1.75, -t * 3.2);
+
+        // Pitch-Black Event Horizon with white gravitational lens rim
+        Draw.color(COL_ANCIENT_GOLD);
+        Fill.circle(b.x, b.y, rad * 1.08);
+        Draw.color(Color.white);
+        Fill.circle(b.x, b.y, rad * 0.86);
+        Draw.color(Color.black);
+        Fill.circle(b.x, b.y, rad * 0.70);
+
+        // Signature NH BlackHoleTargetDrawer: shrinking 4-spike target-lock crosshairs on every locked foe!
+        if (b.data != null && b.data.targets != null && b.data.targets.length > 0) {
+            Draw.color(COL_ANCIENT_GOLD, Color.white, fin * 0.65);
+            Draw.alpha(Mathf.clamp(Interp.pow3Out.apply(fin) * 1.1, 0.25, 1.0));
+            Lines.stroke(2.0 * fout + 0.6);
+            for (var k = 0; k < b.data.targets.length; k++) {
+                var tgt = b.data.targets[k];
+                if (tgt == null || tgt.dead) continue;
+                var hs = tgt.hitSize || 24;
+                var spikeR = hs * (0.55 + fout * 1.15);
+                var spikeL = hs * 0.35 * b.fslope() + 10.0 * fin + 4.0;
+                Lines.spikes(tgt.x, tgt.y, spikeR, spikeL, 4, 45 + t * 1.2);
+            }
+        }
+
+        Drawf.light(b.x, b.y, 180, COL_VOID_BRIGHT, 0.85);
+        Draw.reset();
+    },
+
+    despawned: function(b) {
+        this.super$despawned(b);
+        if (!Vars.headless && b != null) {
+            nhInstHitFx.at(b.x, b.y, b.rotation(), COL_VOID_BRIGHT, 95);
+            nhShuttleSlashFx.at(b.x, b.y, b.rotation() + 45, COL_ANCIENT_GOLD, 110);
+            nhShuttleSlashFx.at(b.x, b.y, b.rotation() - 45, COL_VOID_BRIGHT, 95);
+        }
+    }
+});
+singularityRiftOrb.speed = 8.2;
+singularityRiftOrb.drag = 0.028;
+singularityRiftOrb.lifetime = 112;
+singularityRiftOrb.damage = 280;
+singularityRiftOrb.splashDamage = 360;
+singularityRiftOrb.splashDamageRadius = 110;
+singularityRiftOrb.collides = false;
+singularityRiftOrb.hittable = false;
+singularityRiftOrb.absorbable = false;
+singularityRiftOrb.despawnHit = true;
+singularityRiftOrb.shootEffect = nhInstShootFx;
+singularityRiftOrb.hitEffect = Fx.none;
+singularityRiftOrb.despawnEffect = Fx.none;
+singularityRiftOrb.despawnSound = voidPulseSfx;
+singularityRiftOrb.hitShake = 9.0;
+singularityRiftOrb.despawnShake = 11.0;
+
+var riftProjectorWeapon = new Weapon("scaling-turret-ancient-rift-projector");
+riftProjectorWeapon.mirror = false;
+riftProjectorWeapon.rotate = true;
+riftProjectorWeapon.rotateSpeed = 1.8;
+riftProjectorWeapon.top = true;
+riftProjectorWeapon.x = -42.0;
+riftProjectorWeapon.y = 128.0;
+riftProjectorWeapon.shootY = 30.0;
+riftProjectorWeapon.reload = 195;
+riftProjectorWeapon.recoil = 4.0;
+riftProjectorWeapon.cooldownTime = 75;
+riftProjectorWeapon.shootWarmupSpeed = 0.06;
+riftProjectorWeapon.minWarmup = 0.55;
+riftProjectorWeapon.shootCone = 24;
+riftProjectorWeapon.shake = 7.5;
+riftProjectorWeapon.shadow = 34;
+riftProjectorWeapon.heatColor = COL_VOID_BRIGHT;
+riftProjectorWeapon.chargeSound = lanceChargeSfx;
+riftProjectorWeapon.shootSound = voidPulseSfx;
+var riftPattern = new ShootPattern();
+riftPattern.shots = 1;
+riftPattern.firstShotDelay = 20;
+riftProjectorWeapon.shoot = riftPattern;
+riftProjectorWeapon.bullet = singularityRiftOrb;
+
+var riftJawL = new RegionPart("-jaw-l");
+riftJawL.under = true;
+riftJawL.outline = false;
+riftJawL.progress = DrawPart.PartProgress.warmup;
+riftJawL.moveX = -4.5;
+riftJawL.moveY = 2.0;
+riftJawL.moveRot = 8;
+riftJawL.heatColor = COL_ANCIENT_GOLD;
+riftProjectorWeapon.parts.add(riftJawL);
+
+var riftJawR = new RegionPart("-jaw-r");
+riftJawR.under = true;
+riftJawR.outline = false;
+riftJawR.progress = DrawPart.PartProgress.warmup;
+riftJawR.moveX = 4.5;
+riftJawR.moveY = 2.0;
+riftJawR.moveRot = -8;
+riftJawR.heatColor = COL_ANCIENT_GOLD;
+riftProjectorWeapon.parts.add(riftJawR);
+
+var riftCorePart = new ShapePart();
+riftCorePart.y = 26.0;
+riftCorePart.sides = 6;
+riftCorePart.hollow = true;
+riftCorePart.radius = 0;
+riftCorePart.radiusTo = 9.0;
+riftCorePart.stroke = 0;
+riftCorePart.strokeTo = 2.2;
+riftCorePart.rotateSpeed = -4.2;
+riftCorePart.progress = DrawPart.PartProgress.warmup;
+riftCorePart.color = COL_VOID_BRIGHT;
+riftCorePart.colorTo = COL_ANCIENT_GOLD;
+riftCorePart.layer = Layer.effect;
+riftProjectorWeapon.parts.add(riftCorePart);
+
+// --- 7. Right Bow Asymmetric: Ancient Executor Twin Railgun (+38.0, +102.0) ---
+// Modeled after Nucleoid's ancient-executor: speed 26 hyper-velocity rail slugs,
+// instShoot double-chevron muzzle, instHit + sharpBlast + Micro-Rift Shuttle Slash on hit!
+var executorRailSlug = extend(BasicBulletType, {
+    draw: function(b) {
+        this.drawTrail(b);
+        var rot = b.rotation();
+        Draw.z(Layer.bullet + 0.08);
+        drawAdditiveGlow(b.x, b.y, 26, COL_ANCIENT_GOLD, 0.55);
+
+        Draw.color(COL_ANCIENT_GOLD);
+        Drawf.tri(b.x, b.y, 11.0, 48.0, rot);
+        Drawf.tri(b.x, b.y, 11.0, 20.0, rot + 180);
+        Draw.color(Color.white);
+        Drawf.tri(b.x, b.y, 5.2, 34.0, rot);
+        Drawf.tri(b.x, b.y, 5.2, 12.0, rot + 180);
+
+        Lines.stroke(1.6);
+        Draw.color(COL_ANCIENT_GOLD, 0.85);
+        Lines.poly(b.x, b.y, 4, 10.5, Time.time * 8.0);
+        Drawf.light(b.x, b.y, 55, COL_ANCIENT_GOLD, 0.8);
+        Draw.reset();
+    },
+
+    hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
+        this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
+
+        if (entity instanceof Unit && !entity.dead) {
+            if (entity.shield > 0) {
+                entity.shield = Math.max(0, entity.shield - 600);
+                entity.shieldAlpha = 1.0;
+            }
+            if (!Vars.headless) {
+                var hRad = Math.max(58, Math.min(120, (entity.hitSize || 28) * 1.15));
+                nhInstHitFx.at(entity.x, entity.y, b != null ? b.rotation() : 0, COL_ANCIENT_GOLD, hRad);
+                nhShuttleSlashFx.at(entity.x, entity.y, (b != null ? b.rotation() : 0) + Mathf.range(35), COL_ANCIENT_GOLD, hRad * 0.95);
+            }
+            if (b != null && isSovereignUnit(b.owner)) {
+                addHitStacks(b.owner, 1);
+                siphonSovereign(b.owner, 340, 480, entity.x, entity.y, 0.5);
+                var st = getTurretState(b.owner);
+                var snap = computeScalingStats(st, b.owner);
+                var dot = applyVoidStacks(entity, snap, 1.0, 0.015, 260, 1);
+                if (dot) tryExecuteUnit(entity, dot.execPct, b.owner, 0);
+            }
+        }
+    }
+});
+executorRailSlug.speed = 26.0;
+executorRailSlug.lifetime = 30; // 780 wu hyper-velocity reach!
+executorRailSlug.damage = 340;
+executorRailSlug.pierce = true;
+executorRailSlug.pierceArmor = true;
+executorRailSlug.pierceCap = 4;
+executorRailSlug.pierceDamageFactor = 0.25;
+executorRailSlug.lightning = 3;
+executorRailSlug.lightningLength = 12;
+executorRailSlug.lightningDamage = 120;
+executorRailSlug.lightningColor = COL_ANCIENT_GOLD;
+executorRailSlug.trailColor = COL_ANCIENT_GOLD;
+executorRailSlug.trailLength = 42;
+executorRailSlug.trailWidth = 3.6;
+executorRailSlug.hitColor = COL_ANCIENT_GOLD;
+executorRailSlug.chargeEffect = nhExecutorChargeFx;
+executorRailSlug.shootEffect = nhInstShootFx;
+executorRailSlug.hitEffect = Fx.none;
+executorRailSlug.despawnEffect = nhInstHitFx;
+executorRailSlug.hitSound = solarHitSfx;
+executorRailSlug.hitSoundVolume = 0.72;
+executorRailSlug.hitShake = 8.0;
+
+var executorRailWeapon = new Weapon("scaling-turret-ancient-executor-rail");
+executorRailWeapon.mirror = false;
+executorRailWeapon.rotate = true;
+executorRailWeapon.rotateSpeed = 1.5;
+executorRailWeapon.top = true;
+executorRailWeapon.x = 38.0;
+executorRailWeapon.y = 102.0;
+executorRailWeapon.shootY = 44.0;
+executorRailWeapon.reload = 135;
+executorRailWeapon.recoil = 5.5;
+executorRailWeapon.cooldownTime = 55;
+executorRailWeapon.shootWarmupSpeed = 0.07;
+executorRailWeapon.minWarmup = 0.5;
+executorRailWeapon.shootCone = 14;
+executorRailWeapon.shake = 7.0;
+executorRailWeapon.shadow = 34;
+executorRailWeapon.heatColor = COL_ANCIENT_GOLD;
+executorRailWeapon.parentizeEffects = true;
+executorRailWeapon.chargeSound = lanceChargeSfx;
+executorRailWeapon.shootSound = lanceSfx;
+var execShoot = new ShootAlternate(11.0);
+execShoot.shots = 2;
+execShoot.shotDelay = 4;
+execShoot.firstShotDelay = 20;
+executorRailWeapon.shoot = execShoot;
+executorRailWeapon.bullet = executorRailSlug;
+
+var execBarrelPart = new RegionPart("-barrel");
+execBarrelPart.under = true;
+execBarrelPart.outline = false;
+execBarrelPart.progress = DrawPart.PartProgress.recoil;
+execBarrelPart.moveY = -9.5;
+execBarrelPart.heatColor = COL_ANCIENT_GOLD;
+executorRailWeapon.parts.add(execBarrelPart);
+
+// --- 8. Mid-Aft Twin: Astral Star-Casters (+/-42.0, -96.0) ---
+// Modeled after Nucleoid's nucleoid_ancientBall: spinning decelerating Ancient Star-Mine
+// that detonates into 3 sweeping 340-wu Golden Piercing Lasers!
+var astralTriLaserBullet = extend(LaserBulletType, {
+    hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
+        this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
+        if (b != null && isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 1);
+        }
+    }
+});
+astralTriLaserBullet.length = 340;
+astralTriLaserBullet.width = 24;
+astralTriLaserBullet.damage = 190;
+astralTriLaserBullet.lifetime = 36;
+astralTriLaserBullet.sideAngle = 18;
+astralTriLaserBullet.sideWidth = 1.2;
+astralTriLaserBullet.sideLength = 34;
+astralTriLaserBullet.lightningSpacing = 45;
+astralTriLaserBullet.lightningLength = 7;
+astralTriLaserBullet.lightningDelay = 1.1;
+astralTriLaserBullet.lightningDamage = 75;
+astralTriLaserBullet.lightningColor = COL_ANCIENT_GOLD;
+astralTriLaserBullet.hitColor = COL_ANCIENT_GOLD;
+astralTriLaserBullet.colors = [Color.valueOf("f2e87844"), COL_ANCIENT_GOLD, Color.white];
+astralTriLaserBullet.hitEffect = nhVeilCrossBlastFx;
+astralTriLaserBullet.despawnEffect = Fx.none;
+
+var astralStarMineBullet = extend(BasicBulletType, {
+    draw: function(b) {
+        this.drawTrail(b);
+        var t = Time.time;
+        var spin = t * 5.2 + b.id * 37;
+        var rad = 11.5 + Mathf.absin(t, 2.5, 2.0);
+
+        Draw.z(Layer.bullet + 0.06);
+        drawAdditiveGlow(b.x, b.y, rad * 2.4, COL_ANCIENT_GOLD, 0.52);
+
+        // Spinning 4-point Ancient Gold star-mine + diamond halo
+        Draw.color(COL_ANCIENT_ORANGE);
+        for (var i = 0; i < 4; i++) {
+            Drawf.tri(b.x, b.y, 7.5, rad * 2.1, spin + i * 90);
+        }
+        Draw.color(COL_ANCIENT_GOLD);
+        for (var j = 0; j < 4; j++) {
+            Drawf.tri(b.x, b.y, 4.5, rad * 1.45, spin + 45 + j * 90);
+        }
+        Lines.stroke(1.5);
+        Lines.poly(b.x, b.y, 4, rad * 1.35, -spin * 0.7);
+        Draw.color(Color.white);
+        Fill.circle(b.x, b.y, 5.2);
+        Drawf.light(b.x, b.y, 65, COL_ANCIENT_GOLD, 0.8);
+        Draw.reset();
+    },
+
+    despawned: function(b) {
+        if (b != null && isSovereignUnit(b.owner)) {
+            Units.nearbyEnemies(b.team, b.x, b.y, 110, cons(function(other) {
+                if (other != null && !other.dead) markSovereignVictim(other, b.owner);
+            }));
+        }
+        this.super$despawned(b);
+    }
+});
+astralStarMineBullet.speed = 11.2;
+astralStarMineBullet.drag = 0.032;
+astralStarMineBullet.lifetime = 64;
+astralStarMineBullet.damage = 220;
+astralStarMineBullet.splashDamage = 180;
+astralStarMineBullet.splashDamageRadius = 85;
+astralStarMineBullet.collides = false;
+astralStarMineBullet.despawnHit = true;
+astralStarMineBullet.trailColor = COL_ANCIENT_GOLD;
+astralStarMineBullet.trailLength = 18;
+astralStarMineBullet.trailWidth = 3.8;
+astralStarMineBullet.shootEffect = nhInstShootFx;
+astralStarMineBullet.hitEffect = nhStarMineDetonateFx;
+astralStarMineBullet.despawnEffect = nhStarMineDetonateFx;
+astralStarMineBullet.hitSound = solarHitSfx;
+astralStarMineBullet.despawnSound = solarHitSfx;
+astralStarMineBullet.hitShake = 7.0;
+astralStarMineBullet.despawnShake = 7.0;
+astralStarMineBullet.fragBullets = 3;
+astralStarMineBullet.fragSpread = 34;
+astralStarMineBullet.fragRandomSpread = 14;
+astralStarMineBullet.fragBullet = astralTriLaserBullet;
+
+var starCasterWeapon = new Weapon("scaling-turret-ancient-star-caster");
+starCasterWeapon.mirror = true;
+starCasterWeapon.alternate = true;
+starCasterWeapon.rotate = true;
+starCasterWeapon.rotateSpeed = 2.0;
+starCasterWeapon.top = true;
+starCasterWeapon.x = 42.0;
+starCasterWeapon.y = -96.0;
+starCasterWeapon.shootY = 24.0;
+starCasterWeapon.reload = 145;
+starCasterWeapon.recoil = 3.5;
+starCasterWeapon.cooldownTime = 50;
+starCasterWeapon.shootWarmupSpeed = 0.07;
+starCasterWeapon.minWarmup = 0.45;
+starCasterWeapon.shootCone = 24;
+starCasterWeapon.shake = 5.0;
+starCasterWeapon.shadow = 26;
+starCasterWeapon.heatColor = COL_ANCIENT_GOLD;
+starCasterWeapon.shootSound = solarShootSfx;
+starCasterWeapon.bullet = astralStarMineBullet;
+
+var starFinL = new RegionPart("-fin-l");
+starFinL.under = true;
+starFinL.outline = false;
+starFinL.progress = DrawPart.PartProgress.warmup;
+starFinL.moveX = -4.2;
+starFinL.moveY = 1.6;
+starFinL.moveRot = 10;
+starFinL.heatColor = COL_ANCIENT_GOLD;
+starCasterWeapon.parts.add(starFinL);
+
+var starFinR = new RegionPart("-fin-r");
+starFinR.under = true;
+starFinR.outline = false;
+starFinR.progress = DrawPart.PartProgress.warmup;
+starFinR.moveX = 4.2;
+starFinR.moveY = 1.6;
+starFinR.moveRot = -10;
+starFinR.heatColor = COL_ANCIENT_GOLD;
+starCasterWeapon.parts.add(starFinR);
+
+var starChamberPart = new ShapePart();
+starChamberPart.y = 0.0;
+starChamberPart.sides = 4;
+starChamberPart.hollow = true;
+starChamberPart.radius = 4.0;
+starChamberPart.radiusTo = 9.5;
+starChamberPart.stroke = 0;
+starChamberPart.strokeTo = 1.8;
+starChamberPart.rotateSpeed = 4.0;
+starChamberPart.progress = DrawPart.PartProgress.warmup;
+starChamberPart.color = COL_ANCIENT_GOLD;
+starChamberPart.colorTo = Color.white;
+starChamberPart.layer = Layer.effect;
+starCasterWeapon.parts.add(starChamberPart);
+
+// --- 9. Forward Wing Blades Twin: Veil Phase-Lancers (+/-100.0, -8.0) ---
+// Modeled after Laugra's veil_laugra: razor-fast Phase-Strike Bolts + square45/crossBlast!
+var veilPhaseBolt = extend(BasicBulletType, {
+    draw: function(b) {
+        this.drawTrail(b);
+        var rot = b.rotation();
+        Draw.z(Layer.bullet + 0.05);
+        drawAdditiveGlow(b.x, b.y, 16, COL_ION_CYAN, 0.42);
+
+        Draw.color(COL_ANCIENT_GOLD);
+        Drawf.tri(b.x, b.y, 7.5, 32.0, rot);
+        Drawf.tri(b.x, b.y, 7.5, 13.0, rot + 180);
+        Draw.color(COL_ION_CYAN);
+        Drawf.tri(b.x, b.y, 4.2, 22.0, rot);
+        Draw.color(Color.white);
+        Drawf.tri(b.x, b.y, 2.2, 14.0, rot);
+        Drawf.light(b.x, b.y, 34, COL_ION_CYAN, 0.65);
+        Draw.reset();
+    },
+
+    hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
+        this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
+        if (entity instanceof Unit && !entity.dead) {
+            if (entity.shield > 0) {
+                entity.shield = Math.max(0, entity.shield - 260);
+                entity.shieldAlpha = 1.0;
+            }
+            if (b != null && isSovereignUnit(b.owner)) {
+                addHitStacks(b.owner, 1);
+                siphonSovereign(b.owner, 140, 200, entity.x, entity.y, 0.25);
+            }
+        }
+    }
+});
+veilPhaseBolt.speed = 18.5;
+veilPhaseBolt.lifetime = 38; // 703 wu fast phase-strike range!
+veilPhaseBolt.damage = 175;
+veilPhaseBolt.pierce = true;
+veilPhaseBolt.pierceArmor = true;
+veilPhaseBolt.pierceCap = 3;
+veilPhaseBolt.pierceDamageFactor = 0.2;
+veilPhaseBolt.trailColor = COL_ION_CYAN;
+veilPhaseBolt.trailLength = 20;
+veilPhaseBolt.trailWidth = 2.4;
+veilPhaseBolt.hitColor = COL_ANCIENT_GOLD;
+veilPhaseBolt.shootEffect = ionShootFx;
+veilPhaseBolt.hitEffect = nhVeilCrossBlastFx;
+veilPhaseBolt.despawnEffect = nhVeilCrossBlastFx;
+veilPhaseBolt.hitSound = swarmHitSfx;
+veilPhaseBolt.hitSoundVolume = 0.45;
+veilPhaseBolt.hitShake = 2.2;
+
+var veilLancerWeapon = new Weapon("scaling-turret-ancient-veil-lancer");
+veilLancerWeapon.mirror = true;
+veilLancerWeapon.alternate = true;
+veilLancerWeapon.rotate = true;
+veilLancerWeapon.rotateSpeed = 3.4;
+veilLancerWeapon.top = true;
+veilLancerWeapon.x = 100.0;
+veilLancerWeapon.y = -8.0;
+veilLancerWeapon.shootY = 30.0;
+veilLancerWeapon.reload = 42;
+veilLancerWeapon.recoil = 2.6;
+veilLancerWeapon.cooldownTime = 26;
+veilLancerWeapon.shootWarmupSpeed = 0.09;
+veilLancerWeapon.minWarmup = 0.35;
+veilLancerWeapon.shootCone = 18;
+veilLancerWeapon.shake = 2.2;
+veilLancerWeapon.shadow = 22;
+veilLancerWeapon.heatColor = COL_ION_CYAN;
+veilLancerWeapon.shootSound = ionShootSfx;
+veilLancerWeapon.bullet = veilPhaseBolt;
+
+var veilProngL = new RegionPart("-prong-l");
+veilProngL.under = true;
+veilProngL.outline = false;
+veilProngL.progress = DrawPart.PartProgress.warmup;
+veilProngL.moveX = -2.2;
+veilProngL.moveY = 2.6;
+veilProngL.heatColor = COL_ANCIENT_GOLD;
+veilLancerWeapon.parts.add(veilProngL);
+
+var veilProngR = new RegionPart("-prong-r");
+veilProngR.under = true;
+veilProngR.outline = false;
+veilProngR.progress = DrawPart.PartProgress.warmup;
+veilProngR.moveX = 2.2;
+veilProngR.moveY = 2.6;
+veilProngR.heatColor = COL_ANCIENT_GOLD;
+veilLancerWeapon.parts.add(veilProngR);
+
+var veilCrystalPart = new ShapePart();
+veilCrystalPart.y = 2.0;
+veilCrystalPart.sides = 4;
+veilCrystalPart.hollow = false;
+veilCrystalPart.radius = 0;
+veilCrystalPart.radiusTo = 4.2;
+veilCrystalPart.rotateSpeed = 4.5;
+veilCrystalPart.progress = DrawPart.PartProgress.warmup;
+veilCrystalPart.color = COL_ION_CYAN;
+veilCrystalPart.colorTo = Color.white;
+veilCrystalPart.layer = Layer.effect;
+veilLancerWeapon.parts.add(veilCrystalPart);
+
 // --- Ancient Sovereign Endgame Boss Dreadnought UnitType ---
 var ancientSovereign = extend(UnitType, "ancient-sovereign", {
     draw: function(unit) {
@@ -3860,9 +4604,13 @@ ancientShield.whenShooting = false;
 ancientShield.color = COL_ANCIENT_GOLD;
 ancientSovereign.abilities.add(ancientShield);
 
-// Mount all 5 UNIQUE weapon systems (9 total turrets!)
+// Mount all 9 UNIQUE weapon systems (15 total animated turrets!)
 ancientSovereign.weapons.add(dorsalReaperWeapon);
+ancientSovereign.weapons.add(riftProjectorWeapon);
+ancientSovereign.weapons.add(executorRailWeapon);
 ancientSovereign.weapons.add(solarObliteratorWeapon);
+ancientSovereign.weapons.add(starCasterWeapon);
+ancientSovereign.weapons.add(veilLancerWeapon);
 ancientSovereign.weapons.add(chronoSwarmWeapon);
 ancientSovereign.weapons.add(ionProjectorWeapon);
 ancientSovereign.weapons.add(aegisPrismPD);
