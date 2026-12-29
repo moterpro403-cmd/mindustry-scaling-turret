@@ -3390,14 +3390,14 @@ shipReaperBulletVisual.knockback = 0.65;
 // 5 UNIQUE ANIMATED WEAPON DEFINITIONS (All 9 Mounts!)
 // ============================================================================
 
-// --- 1. Dorsal Ancient-Forged Apex Reaper Super-Turret (0, -40.25) ---
+// --- 1. Dorsal Ancient-Forged Apex Reaper Super-Turret (0, -40.25, 0.84x zero-overlap citadel scale) ---
 function addReaperWeaponParts(weapon) {
     var wL = new RegionPart("-wing-l");
     wL.under = true;
     wL.outline = false;
     wL.progress = DrawPart.PartProgress.warmup;
-    wL.moveX = -6.65;
-    wL.moveY = 1.4;
+    wL.moveX = -5.6;
+    wL.moveY = 1.2;
     wL.moveRot = 10;
     wL.heatColor = Color.valueOf("c084fc");
     weapon.parts.add(wL);
@@ -3406,8 +3406,8 @@ function addReaperWeaponParts(weapon) {
     wR.under = true;
     wR.outline = false;
     wR.progress = DrawPart.PartProgress.warmup;
-    wR.moveX = 6.65;
-    wR.moveY = 1.4;
+    wR.moveX = 5.6;
+    wR.moveY = 1.2;
     wR.moveRot = -10;
     wR.heatColor = Color.valueOf("c084fc");
     weapon.parts.add(wR);
@@ -3417,10 +3417,10 @@ function addReaperWeaponParts(weapon) {
     bR.outline = false;
     bR.recoilIndex = 0;
     bR.progress = DrawPart.PartProgress.warmup;
-    bR.moveX = 0.88;
-    bR.moveY = 4.2;
+    bR.moveX = 0.74;
+    bR.moveY = 3.5;
     bR.heatColor = Color.valueOf("ff3b8d");
-    bR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -9.6, 0));
+    bR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -8.1, 0));
     weapon.parts.add(bR);
 
     var bL = new RegionPart("-barrel-l");
@@ -3428,26 +3428,26 @@ function addReaperWeaponParts(weapon) {
     bL.outline = false;
     bL.recoilIndex = 1;
     bL.progress = DrawPart.PartProgress.warmup;
-    bL.moveX = -0.88;
-    bL.moveY = 4.2;
+    bL.moveX = -0.74;
+    bL.moveY = 3.5;
     bL.heatColor = Color.valueOf("ff3b8d");
-    bL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -9.6, 0));
+    bL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -8.1, 0));
     weapon.parts.add(bL);
 
     var lP = new RegionPart("-lance");
     lP.under = true;
     lP.outline = false;
     lP.progress = DrawPart.PartProgress.warmup;
-    lP.moveY = 6.65;
+    lP.moveY = 5.6;
     lP.heatColor = COL_VOID_BRIGHT;
     weapon.parts.add(lP);
 
     var lSpark = new ShapePart();
-    lSpark.y = 77.0;
+    lSpark.y = 64.7;
     lSpark.sides = 4;
     lSpark.hollow = false;
     lSpark.radius = 0;
-    lSpark.radiusTo = 6.3;
+    lSpark.radiusTo = 5.3;
     lSpark.rotateSpeed = 4.5;
     lSpark.progress = DrawPart.PartProgress.warmup;
     lSpark.color = COL_VOID_BRIGHT;
@@ -3460,10 +3460,10 @@ function addReaperWeaponParts(weapon) {
     cRing.hollow = true;
     cRing.circle = false;
     cRing.sides = 6;
-    cRing.radius = 5.6;
-    cRing.radiusTo = 16.1;
+    cRing.radius = 4.7;
+    cRing.radiusTo = 13.5;
     cRing.stroke = 0;
-    cRing.strokeTo = 2.8;
+    cRing.strokeTo = 2.4;
     cRing.rotateSpeed = -2.6;
     cRing.progress = DrawPart.PartProgress.warmup;
     cRing.color = Color.valueOf("f43f5e");
@@ -3475,12 +3475,12 @@ function addReaperWeaponParts(weapon) {
     cBlades.y = 0.0;
     cBlades.shapes = 4;
     cBlades.tri = true;
-    cBlades.radius = 4.55;
-    cBlades.radiusTo = 7.35;
+    cBlades.radius = 3.8;
+    cBlades.radiusTo = 6.2;
     cBlades.triLength = 0;
-    cBlades.triLengthTo = 14.7;
-    cBlades.haloRadius = 9.8;
-    cBlades.haloRadiusTo = 19.6;
+    cBlades.triLengthTo = 12.3;
+    cBlades.haloRadius = 8.2;
+    cBlades.haloRadiusTo = 16.5;
     cBlades.haloRotateSpeed = 2.1;
     cBlades.progress = DrawPart.PartProgress.warmup;
     cBlades.color = Color.valueOf("c084fc");
@@ -3524,8 +3524,8 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
                 var wRot = unit.rotation - 90 + mount.rotation;
                 var mx = unit.x + Angles.trnsx(unit.rotation - 90, this.x, this.y);
                 var my = unit.y + Angles.trnsy(unit.rotation - 90, this.x, this.y);
-                var lx = mx + Angles.trnsx(wRot, 0, 77.0);
-                var ly = my + Angles.trnsy(wRot, 0, 77.0);
+                var lx = mx + Angles.trnsx(wRot, 0, 64.7);
+                var ly = my + Angles.trnsy(wRot, 0, 64.7);
                 var aimAngle = unit.rotation + mount.rotation;
                 plasmaLanceBullet.length = bossRange + 60;
                 plasmaLanceBullet.create(unit, unit.team, lx, ly, aimAngle, -1, 1, 1, s);
@@ -3545,9 +3545,9 @@ dorsalReaperWeapon.rotateSpeed = 0.72; // Massive central citadel main battery �
 dorsalReaperWeapon.top = true;
 dorsalReaperWeapon.x = 0;
 dorsalReaperWeapon.y = -40.25;
-dorsalReaperWeapon.shootY = 108.5;
+dorsalReaperWeapon.shootY = 91.1;
 dorsalReaperWeapon.reload = 28;
-dorsalReaperWeapon.recoil = 4.2;
+dorsalReaperWeapon.recoil = 3.5;
 dorsalReaperWeapon.recoils = 2;
 dorsalReaperWeapon.recoilTime = 20;
 dorsalReaperWeapon.cooldownTime = 30;
@@ -3555,31 +3555,33 @@ dorsalReaperWeapon.shootWarmupSpeed = 0.08;
 dorsalReaperWeapon.minWarmup = 0.5;
 dorsalReaperWeapon.shootCone = 24;
 dorsalReaperWeapon.shake = 3.6;
-dorsalReaperWeapon.shadow = 56;
+dorsalReaperWeapon.shadow = 42;
 dorsalReaperWeapon.heatColor = Color.valueOf("ff3b8d");
 dorsalReaperWeapon.shootSound = shootSfx;
-dorsalReaperWeapon.shoot = new ShootAlternate(31.5);
+dorsalReaperWeapon.shoot = new ShootAlternate(26.5);
 dorsalReaperWeapon.bullet = shipReaperBulletVisual;
 addReaperWeaponParts(dorsalReaperWeapon);
 
-// --- 2. Mid-Hull Twin Solar-Obliterator Lance Cannons (+/-73.5, -52.5) ---
+// --- 2. Outer Wing-Bridge Twin Solar-Obliterator Lance Cannons (+/-98.0, -62.0, 0.76x) ---
 var solarObliteratorWeapon = new Weapon("scaling-turret-ancient-solar-cannon");
 solarObliteratorWeapon.mirror = true;
 solarObliteratorWeapon.alternate = true;
 solarObliteratorWeapon.rotate = true;
-solarObliteratorWeapon.rotateSpeed = 1.15; // Heavy armored mid-wing siege cannons — deliberate wing-casemate slew
+solarObliteratorWeapon.baseRotation = -18;   // Angled slightly outward; sweeps forward, broadside, and aft flank
+solarObliteratorWeapon.rotationLimit = 210;  // Never swings inward across the central Reaper citadel
+solarObliteratorWeapon.rotateSpeed = 1.15;   // Heavy armored wing-bridge siege cannons — deliberate casemate slew
 solarObliteratorWeapon.top = true;
-solarObliteratorWeapon.x = 73.5;
-solarObliteratorWeapon.y = -52.5;
-solarObliteratorWeapon.shootY = 52.5;
+solarObliteratorWeapon.x = 98.0;
+solarObliteratorWeapon.y = -62.0;
+solarObliteratorWeapon.shootY = 39.9;
 solarObliteratorWeapon.reload = 96;
-solarObliteratorWeapon.recoil = 6.2;
+solarObliteratorWeapon.recoil = 4.7;
 solarObliteratorWeapon.cooldownTime = 48;
 solarObliteratorWeapon.shootWarmupSpeed = 0.08;
 solarObliteratorWeapon.minWarmup = 0.45;
 solarObliteratorWeapon.shootCone = 18;
 solarObliteratorWeapon.shake = 5.5;
-solarObliteratorWeapon.shadow = 32;
+solarObliteratorWeapon.shadow = 16;
 solarObliteratorWeapon.heatColor = COL_ANCIENT_ORANGE;
 solarObliteratorWeapon.parentizeEffects = true;
 solarObliteratorWeapon.chargeSound = lanceChargeSfx;
@@ -3594,8 +3596,8 @@ var solarClawL = new RegionPart("-claw-l");
 solarClawL.under = true;
 solarClawL.outline = false;
 solarClawL.progress = DrawPart.PartProgress.warmup;
-solarClawL.moveX = -3.85;
-solarClawL.moveY = 1.75;
+solarClawL.moveX = -2.9;
+solarClawL.moveY = 1.3;
 solarClawL.moveRot = 7;
 solarClawL.heatColor = COL_ANCIENT_GOLD;
 solarObliteratorWeapon.parts.add(solarClawL);
@@ -3604,8 +3606,8 @@ var solarClawR = new RegionPart("-claw-r");
 solarClawR.under = true;
 solarClawR.outline = false;
 solarClawR.progress = DrawPart.PartProgress.warmup;
-solarClawR.moveX = 3.85;
-solarClawR.moveY = 1.75;
+solarClawR.moveX = 2.9;
+solarClawR.moveY = 1.3;
 solarClawR.moveRot = -7;
 solarClawR.heatColor = COL_ANCIENT_GOLD;
 solarObliteratorWeapon.parts.add(solarClawR);
@@ -3614,16 +3616,16 @@ var solarBarrel = new RegionPart("-barrel");
 solarBarrel.under = true;
 solarBarrel.outline = false;
 solarBarrel.progress = DrawPart.PartProgress.recoil;
-solarBarrel.moveY = -8.05;
+solarBarrel.moveY = -6.1;
 solarBarrel.heatColor = COL_ANCIENT_ORANGE;
 solarObliteratorWeapon.parts.add(solarBarrel);
 
 var solarChargeStar = new ShapePart();
-solarChargeStar.y = 38.5;
+solarChargeStar.y = 29.3;
 solarChargeStar.sides = 4;
 solarChargeStar.hollow = false;
 solarChargeStar.radius = 0;
-solarChargeStar.radiusTo = 5.6;
+solarChargeStar.radiusTo = 4.3;
 solarChargeStar.rotateSpeed = 5.0;
 solarChargeStar.progress = DrawPart.PartProgress.warmup;
 solarChargeStar.color = COL_ANCIENT_GOLD;
@@ -3673,7 +3675,7 @@ swarmWingR.moveRot = -6;
 swarmWingR.heatColor = COL_ANCIENT_ORANGE;
 chronoSwarmWeapon.parts.add(swarmWingR);
 
-// --- 4. Port Bow Blade: Twin Resized Ion-Disruptor Rail Projectors (-45.5, +96.0 & -34.0, +164.0) ---
+// --- 4. Port Bow Blade Barbettes: Twin Resized Ion-Disruptor Rail Projectors (-42.5, +92.0 & -31.5, +152.0) ---
 function makePortIonProjector(xPos, yPos, rotSpeed) {
     var w = new Weapon("scaling-turret-ancient-ion-projector");
     w.mirror = false;
@@ -3682,16 +3684,16 @@ function makePortIonProjector(xPos, yPos, rotSpeed) {
     w.top = true;
     w.x = xPos;
     w.y = yPos;
-    w.shootY = 19.9;
+    w.shootY = 18.4;
     w.reload = 20;
-    w.recoil = 2.05;
+    w.recoil = 1.9;
     w.recoils = 2;
     w.recoilTime = 16;
     w.shootCone = 20;
-    w.shadow = 14;
+    w.shadow = 6; // Tight shadow so turret sits bolted inside its recessed hull barbette
     w.heatColor = COL_ION_CYAN;
     w.shootSound = ionShootSfx;
-    w.shoot = new ShootAlternate(6.2);
+    w.shoot = new ShootAlternate(5.8);
     w.bullet = ionDisruptorBeam;
 
     var br = new RegionPart("-barrel-r");
@@ -3699,7 +3701,7 @@ function makePortIonProjector(xPos, yPos, rotSpeed) {
     br.outline = false;
     br.recoilIndex = 0;
     br.progress = DrawPart.PartProgress.recoil;
-    br.moveY = -3.9;
+    br.moveY = -3.6;
     br.heatColor = COL_ION_CYAN;
     w.parts.add(br);
 
@@ -3708,7 +3710,7 @@ function makePortIonProjector(xPos, yPos, rotSpeed) {
     bl.outline = false;
     bl.recoilIndex = 1;
     bl.progress = DrawPart.PartProgress.recoil;
-    bl.moveY = -3.9;
+    bl.moveY = -3.6;
     bl.heatColor = COL_ION_CYAN;
     w.parts.add(bl);
 
@@ -3716,10 +3718,10 @@ function makePortIonProjector(xPos, yPos, rotSpeed) {
     ring.y = 0.0;
     ring.hollow = true;
     ring.sides = 4;
-    ring.radius = 2.9;
-    ring.radiusTo = 6.4;
+    ring.radius = 2.6;
+    ring.radiusTo = 5.9;
     ring.stroke = 0;
-    ring.strokeTo = 1.4;
+    ring.strokeTo = 1.3;
     ring.rotateSpeed = 3.8;
     ring.progress = DrawPart.PartProgress.warmup;
     ring.color = COL_ION_CYAN;
@@ -3729,20 +3731,20 @@ function makePortIonProjector(xPos, yPos, rotSpeed) {
 
     return w;
 }
-var ionProjectorAft = makePortIonProjector(-45.5, 96.0, 2.65);   // Mid-port bow blade mount — clears Reaper barrels
-var ionProjectorFore = makePortIonProjector(-34.0, 164.0, 2.85); // Upper-port bow blade mount — nimble forward tracking
+var ionProjectorAft = makePortIonProjector(-42.5, 92.0, 2.65);   // Lower port bow barbette — hugs inner blade spine
+var ionProjectorFore = makePortIonProjector(-31.5, 152.0, 2.85); // Upper port bow barbette — nimble forward tracking
 
-// --- 5. Outer Wing-Blades: Twin Aegis Prism Point-Defense Arrays (+/-105.0, -70.0) ---
+// --- 5. Forward Outer Wing-Blades: Twin Aegis Prism Point-Defense Arrays (+/-99.0, +12.0, 0.75x) ---
 var aegisPrismPD = new PointDefenseWeapon("scaling-turret-ancient-aegis-pd");
 aegisPrismPD.mirror = true;
 aegisPrismPD.rotate = true;
-aegisPrismPD.rotateSpeed = 7.5; // Light outer wingtip point-defense pods — rapid missile & shell intercept
-aegisPrismPD.x = 105.0;
-aegisPrismPD.y = -70.0;
+aegisPrismPD.rotateSpeed = 7.5; // Light forward outer wing-blade PD pods — rapid missile & shell intercept
+aegisPrismPD.x = 99.0;
+aegisPrismPD.y = 12.0;
 aegisPrismPD.reload = 2.5;
 aegisPrismPD.targetInterval = 3;
 aegisPrismPD.targetSwitchInterval = 3;
-aegisPrismPD.shadow = 18;
+aegisPrismPD.shadow = 8;
 aegisPrismPD.color = COL_ANCIENT_GOLD;
 aegisPrismPD.shootSound = prismShootSfx;
 aegisPrismPD.shootSoundVolume = 0.55;
@@ -3751,12 +3753,12 @@ var prismHalo = new HaloPart();
 prismHalo.y = 0;
 prismHalo.shapes = 4;
 prismHalo.tri = true;
-prismHalo.radius = 2.45;
-prismHalo.radiusTo = 3.85;
+prismHalo.radius = 1.85;
+prismHalo.radiusTo = 2.9;
 prismHalo.triLength = 0;
-prismHalo.triLengthTo = 7.35;
-prismHalo.haloRadius = 7.0;
-prismHalo.haloRadiusTo = 12.6;
+prismHalo.triLengthTo = 5.5;
+prismHalo.haloRadius = 5.25;
+prismHalo.haloRadiusTo = 9.45;
 prismHalo.haloRotateSpeed = 3.2;
 prismHalo.progress = DrawPart.PartProgress.warmup;
 prismHalo.color = COL_ANCIENT_GOLD;
