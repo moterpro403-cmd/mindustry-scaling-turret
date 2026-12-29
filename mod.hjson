@@ -5,9 +5,8 @@ repo: "moterpro403-cmd/mindustry-scaling-turret"
 description: '''
 Adds the [accent]Apex Reaper[] turret and the [gold]Ancient Sovereign[] flagship.
 
-The Apex Reaper starts out small, but every shot it lands wakes it up a little more. Keep it fed with targets and it grows into a siege weapon that tears through armor and finishes off anything left standing.
-
-Built from the [gold]Ancient Ship Dock[], the [gold]Ancient Sovereign[] is a slow, heavy relic warship that carries the same weapon on its spine. Whatever it brings down, it takes a piece of—minor scrap from smaller craft, and a real share of strength from anything massive enough to challenge it.
+The Apex Reaper starts weak, then ramps up permanently the more targets it hits.
+The Ancient Sovereign is a heavy relic capital ship built from the Ancient Ship Dock. Every enemy it sinks makes the ship stronger.
 '''
-version: "2.12.0"
+version: "2.13.0"
 minGameVersion: "136"

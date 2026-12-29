@@ -1,14 +1,13 @@
 # Apex Reaper
 
-A Mindustry v7/v8 mod adding the **Apex Reaper** turret and the **Ancient Sovereign** relic flagship.
+A Mindustry mod adding the **Apex Reaper** turret and the **Ancient Sovereign** flagship.
 
-## What's Inside
+## Content
 
-- **Apex Reaper** — A siege turret that starts off quiet and wakes up the longer it stays in a fight. Shots wear down healthy targets, leave behind a corrosive rot that ignores armor, and finish off anything near breaking.
-- **Ancient Sovereign** — A slow, colossal relic warship built from the **Ancient Ship Dock**. It carries a spine-mounted Apex Reaper along with twin heavy cannons, missile pods, rail projectors, and point-defense arrays. Anything it brings down makes it stronger—small gains from lesser craft, and a real share of hull, armor, shield, and firepower from heavyweight enemies.
-- **Ancient Ship Dock** — A heavy assembly berth for waking and launching the Ancient Sovereign.
+- **Apex Reaper**: Siege turret that starts weak and ramps up permanently as it hits enemies. Leaves a lingering armor-ignoring corrosion effect and finishes off low-health targets.
+- **Ancient Sovereign**: Heavy relic flagship built at the Ancient Ship Dock. Carries a spine-mounted Apex Reaper alongside twin heavy cannons, missile pods, rail turrets, and point defense. Gains stats from every enemy it destroys.
+- **Ancient Ship Dock**: Shipyard pad used to build the Ancient Sovereign.
 
-## Installing
+## Install
 
-1. Download the latest `.zip` from [Releases](https://github.com/moterpro403-cmd/mindustry-scaling-turret/releases) and import it in **Mindustry → Mods → Import Mod → Import File**.
-2. Or import `moterpro403-cmd/mindustry-scaling-turret` directly via **Import from GitHub**.
+Download the latest `.zip` from [Releases](https://github.com/moterpro403-cmd/mindustry-scaling-turret/releases) and import it in **Mods → Import Mod → Import File**, or import `moterpro403-cmd/mindustry-scaling-turret` from GitHub.
