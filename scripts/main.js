@@ -3395,7 +3395,7 @@ shipReaperBulletVisual.knockback = 0.65;
 function addReaperWeaponParts(weapon) {
     var wL = new RegionPart("-wing-l");
     wL.under = true;
-    wL.outline = false;
+    wL.outline = true;
     wL.progress = DrawPart.PartProgress.warmup;
     wL.moveX = -5.6;
     wL.moveY = 1.2;
@@ -3405,7 +3405,7 @@ function addReaperWeaponParts(weapon) {
 
     var wR = new RegionPart("-wing-r");
     wR.under = true;
-    wR.outline = false;
+    wR.outline = true;
     wR.progress = DrawPart.PartProgress.warmup;
     wR.moveX = 5.6;
     wR.moveY = 1.2;
@@ -3415,7 +3415,7 @@ function addReaperWeaponParts(weapon) {
 
     var bR = new RegionPart("-barrel-r");
     bR.under = true;
-    bR.outline = false;
+    bR.outline = true;
     bR.recoilIndex = 0;
     bR.progress = DrawPart.PartProgress.warmup;
     bR.moveX = 0.74;
@@ -3426,7 +3426,7 @@ function addReaperWeaponParts(weapon) {
 
     var bL = new RegionPart("-barrel-l");
     bL.under = true;
-    bL.outline = false;
+    bL.outline = true;
     bL.recoilIndex = 1;
     bL.progress = DrawPart.PartProgress.warmup;
     bL.moveX = -0.74;
@@ -3437,7 +3437,7 @@ function addReaperWeaponParts(weapon) {
 
     var lP = new RegionPart("-lance");
     lP.under = true;
-    lP.outline = false;
+    lP.outline = true;
     lP.progress = DrawPart.PartProgress.warmup;
     lP.moveY = 5.6;
     lP.heatColor = COL_VOID_BRIGHT;
@@ -3595,7 +3595,7 @@ solarObliteratorWeapon.bullet = solarLanceBullet;
 
 var solarClawL = new RegionPart("-claw-l");
 solarClawL.under = true;
-solarClawL.outline = false;
+solarClawL.outline = true;
 solarClawL.progress = DrawPart.PartProgress.warmup;
 solarClawL.moveX = -2.9;
 solarClawL.moveY = 1.3;
@@ -3605,7 +3605,7 @@ solarObliteratorWeapon.parts.add(solarClawL);
 
 var solarClawR = new RegionPart("-claw-r");
 solarClawR.under = true;
-solarClawR.outline = false;
+solarClawR.outline = true;
 solarClawR.progress = DrawPart.PartProgress.warmup;
 solarClawR.moveX = 2.9;
 solarClawR.moveY = 1.3;
@@ -3615,7 +3615,7 @@ solarObliteratorWeapon.parts.add(solarClawR);
 
 var solarBarrel = new RegionPart("-barrel");
 solarBarrel.under = true;
-solarBarrel.outline = false;
+solarBarrel.outline = true;
 solarBarrel.progress = DrawPart.PartProgress.recoil;
 solarBarrel.moveY = -6.1;
 solarBarrel.heatColor = COL_ANCIENT_ORANGE;
@@ -3660,7 +3660,7 @@ chronoSwarmWeapon.bullet = chronoSwarmMissile;
 
 var swarmWingL = new RegionPart("-wing-l");
 swarmWingL.under = true;
-swarmWingL.outline = false;
+swarmWingL.outline = true;
 swarmWingL.progress = DrawPart.PartProgress.recoil;
 swarmWingL.moveX = -4.2;
 swarmWingL.moveRot = 6;
@@ -3669,7 +3669,7 @@ chronoSwarmWeapon.parts.add(swarmWingL);
 
 var swarmWingR = new RegionPart("-wing-r");
 swarmWingR.under = true;
-swarmWingR.outline = false;
+swarmWingR.outline = true;
 swarmWingR.progress = DrawPart.PartProgress.recoil;
 swarmWingR.moveX = 4.2;
 swarmWingR.moveRot = -6;
@@ -3699,7 +3699,7 @@ function makePortIonProjector(xPos, yPos, rotSpeed) {
 
     var br = new RegionPart("-barrel-r");
     br.under = true;
-    br.outline = false;
+    br.outline = true;
     br.recoilIndex = 0;
     br.progress = DrawPart.PartProgress.recoil;
     br.moveY = -3.6;
@@ -3708,7 +3708,7 @@ function makePortIonProjector(xPos, yPos, rotSpeed) {
 
     var bl = new RegionPart("-barrel-l");
     bl.under = true;
-    bl.outline = false;
+    bl.outline = true;
     bl.recoilIndex = 1;
     bl.progress = DrawPart.PartProgress.recoil;
     bl.moveY = -3.6;
