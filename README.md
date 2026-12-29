@@ -1,16 +1,19 @@
-# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.2.0`)
+# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.3.0`)
 
-A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (a hand-crafted New Horizon–style Ancient capital dreadnought mounting the full 5-tier scaling Apex Reaper super-turret).
+A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (an endgame New Horizon–style Ancient boss dreadnought engineered to duel and beat **Nucleoid**).
 
-## Ancient Sovereign — Ancient Capital Ship (`v2.2.0`)
+## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.3.0`)
 
 Constructible from the 4×4 **Ancient Ship Dock** (Units tab, always unlocked):
 
-- **Hand-Crafted Ancient Pixel Art**: Built strictly in New Horizon's 9-color Ancient palette (`#989aa4`, `#6e7080`, `#4a4b53`, `#3c3d42`, `#2d2f39`, `#f2e878`, `#d89f6b`, `#ffa664`, `#dc804e`) with crisp 2.5D extruded armor slabs, exact 45° open-air wing trusses, tapered side outrigger blades, protruding antennae, and an octagonal aft singularity bay.
-- **Hull & Defenses**: `42,000` HP, `28` armor, flying capital dreadnought with a **240° Pale-Gold Shield Arc** (`16,000` shield HP, `r = 128`) and a live **Pester-style Black-Hole Singularity Engine**.
-- **7-Turret Loadout**:
-  - **1× Ancient-Forged Dorsal Apex Reaper**: Animated multi-part super-turret with permanent **5-tier hit scaling** (`T1 Dormant` → `T5 Singularity`), Current-HP% hits, Max-HP% True Damage `Void Corrosion` DoT, **Void Arc**, **Central Plasma Lance**, **Execute Frenzy**, and **Chain-Execute Void Nova**.
-  - **2× Heavy Ancient Twin-Jaw Pulse Cannons** (piercing pale-gold bolts), **2× Forward Auxiliary Ancient Lasers** (rapid orange-gold needles), and **2× Aft Ancient Point-Defense** turrets intercepting enemy projectiles.
+- **Sleek New Horizon Ancient Pixel Art**: Elongated asymmetric dreadnought hull (`768×1152`) locked to New Horizon's crisp 9-color Ancient palette, mounting a matching 7-part animated **Ancient-Forged Apex Reaper** super-turret + live **Pester-style Black-Hole Singularity Engine**.
+- **Built to Beat Nucleoid**:
+  - **480,000 HP** + `200` armor + **Adaptive Void Aegis** (`2,600`/hit & `24,000`/s burst cap) + **220,000 Pale-Gold Shield Arc** (`240°`, `r = 144`, `9,600/s` regen) + **Cross-Mod Harmful Status Immunity** (blocks New Horizon's `entangled`/EMP) + **Void Siphon Lifesteal** on Apex Reaper hits & Executes.
+  - **True Void Corrosion Bypass**: Void Corrosion's Max-HP% True Damage DoT & Execute now bypass **status-effect immunities (`NHUnitTypes.immunise`) AND boss `rawDamage` DPS caps (`NucleoidEntity`)** while rendering orbiting void shards + crimson execute lock-on reticles directly on immune bosses!
+- **9-Turret Boss Loadout**:
+  - **1× Dorsal Ancient-Forged Apex Reaper** (launches battle-forged at **T2 Awakened**, `560–680` range, `+3` stacks/hit, Void True Pierce + Plasma Lance + Chain-Execute Void Nova).
+  - **4× Heavy Ancient Twin-Jaw Pulse Cannons** + **2× Forward Auxiliary Rapid Lasers** (all armor-piercing & feeding Hit Stacks into the Apex Reaper core).
+  - **2× Floating Wing-Blade Super Point-Defense** (`550` dmg, `2.5`-tick reload, `340` range — shreds Nucleoid's 45-missile salvos!).
 
 ## Balanced → OP 5-Tier Hit Scaling
 

@@ -37,6 +37,8 @@ var COL_APEX_GOLD = Color.valueOf("fde047");
 // --- Per-entity JS state stores (avoids Rhino JavaAdapter custom-field errors) ---
 var turretStates = {};
 var unitDots = {};
+var sovereignAegis = {};
+var modRefs = { sovereign: null };
 
 function clearMap(obj) {
     for (var k in obj) {
@@ -46,17 +48,22 @@ function clearMap(obj) {
     }
 }
 
+function isSovereignUnit(owner) {
+    return owner != null && (owner instanceof Unit) && modRefs.sovereign != null && owner.type === modRefs.sovereign;
+}
+
 function getTurretState(owner) {
     if (owner == null) return null;
     var key = (owner instanceof Unit ? "u_" : "b_") + String(owner.id);
     var st = turretStates[key];
     if (!st) {
+        var startStacks = isSovereignUnit(owner) ? 60 : 0; // Capital Ship launches battle-forged at T2 Awakened!
         st = {
-            hitStacks: 0,
+            hitStacks: startStacks,
             executes: 0,
             shotCounter: 0,
             frenzyTimer: 0,
-            lastTier: 1
+            lastTier: startStacks >= 50 ? 2 : 1
         };
         turretStates[key] = st;
     }
@@ -66,6 +73,7 @@ function getTurretState(owner) {
 Events.on(ResetEvent, cons(function() {
     clearMap(turretStates);
     clearMap(unitDots);
+    clearMap(sovereignAegis);
 }));
 
 Events.on(UnitDestroyEvent, cons(function(ev) {
@@ -73,6 +81,7 @@ Events.on(UnitDestroyEvent, cons(function(ev) {
         var uid = String(ev.unit.id);
         delete unitDots[uid];
         delete turretStates["u_" + uid];
+        delete sovereignAegis[uid];
     }
 }));
 
@@ -345,12 +354,44 @@ function isEntityAlive(ent) {
     return !!ent.added;
 }
 
+// Genuine Void True Damage: strips shield first, then directly erodes health
+// (bypasses armor, status immunities like NHUnitTypes.immunise, and boss rawDamage DPS caps!)
+function dealVoidTrueDamage(unit, amount) {
+    if (unit == null || unit.dead || !unit.type.killable || amount <= 0) return;
+    unit.hitTime = 1.0;
+    var rem = amount;
+    if (unit.shield > 0) {
+        var sh = Math.min(unit.shield, rem);
+        unit.shield -= sh;
+        unit.shieldAlpha = 1.0;
+        rem -= sh;
+    }
+    if (rem > 0) {
+        unit.health -= rem;
+        if (unit.health <= 0 && !unit.dead) {
+            unit.kill();
+        }
+    }
+}
+
+// Void Siphon: heals Ancient Sovereign hull & shield on landed Apex Reaper hits / Executes
+function siphonSovereign(sourceBuild, hullHeal, shieldHeal) {
+    if (!isSovereignUnit(sourceBuild) || !isEntityAlive(sourceBuild)) return;
+    if (hullHeal > 0 && sourceBuild.health < sourceBuild.maxHealth) {
+        sourceBuild.health = Math.min(sourceBuild.maxHealth, sourceBuild.health + hullHeal);
+    }
+    if (shieldHeal > 0) {
+        sourceBuild.shield = Math.min(220000, sourceBuild.shield + shieldHeal);
+    }
+}
+
 // --- Stack & Tier Progression Helper ---
 function addHitStacks(build, count) {
     if (!isEntityAlive(build)) return;
     var st = getTurretState(build);
     if (!st) return;
-    st.hitStacks += count;
+    var mult = isSovereignUnit(build) ? 3 : 1;
+    st.hitStacks += count * mult;
     var s = computeScalingStats(st, build);
     if (s.tier > st.lastTier) {
         st.lastTier = s.tier;
@@ -362,15 +403,17 @@ function addHitStacks(build, count) {
     }
 }
 
-// --- Apply / Stack Void Corrosion Helper ---
+// --- Apply / Stack Void Corrosion Helper (tracks even status-immune bosses!) ---
 function applyVoidStacks(unit, snap, dotMult, execBonus, dotDuration, stacksToAdd) {
     if (unit == null || unit.dead) return null;
     var key = String(unit.id);
     var dotPct = snap.dotPctPerStack * dotMult;
-    var execPct = Math.min(0.40, snap.executePct + execBonus);
+    var execPct = Math.min(0.42, snap.executePct + execBonus);
     var dot = unitDots[key];
     if (!dot) {
         dot = {
+            unit: unit,
+            remaining: dotDuration,
             dotPctPerStack: dotPct,
             stacks: Math.min(snap.maxDotStacks, stacksToAdd),
             execPct: execPct,
@@ -379,6 +422,8 @@ function applyVoidStacks(unit, snap, dotMult, execBonus, dotDuration, stacksToAd
         };
         unitDots[key] = dot;
     } else {
+        dot.unit = unit;
+        dot.remaining = Math.max(dot.remaining || 0, dotDuration);
         dot.stacks = Math.min(snap.maxDotStacks, dot.stacks + stacksToAdd);
         dot.dotPctPerStack = Math.max(dot.dotPctPerStack, dotPct);
         dot.execPct = Math.max(dot.execPct, execPct);
@@ -413,6 +458,7 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
             if (st) {
                 st.executes += 1;
                 addHitStacks(sourceBuild, 3);
+                siphonSovereign(sourceBuild, 45000, 45000);
                 snap = computeScalingStats(st, sourceBuild);
                 // Tier 3+: Trigger 3-second Execute Frenzy (+45% fire rate!)
                 if (snap.tier >= 3) {
@@ -425,11 +471,12 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
 
         // Tier 4 & 5: Chain-Execute Void Nova shockwave!
         if (snap != null && snap.novaRadius > 0 && ownerTeam != null && depth < snap.maxChains) {
+            var novaR = isSovereignUnit(sourceBuild) ? snap.novaRadius * 1.65 : snap.novaRadius;
             if (!Vars.headless) {
-                voidNovaEffect.at(ux, uy, snap.novaRadius);
+                voidNovaEffect.at(ux, uy, novaR);
             }
             var victims = [];
-            Units.nearbyEnemies(ownerTeam, ux, uy, snap.novaRadius, cons(function(other) {
+            Units.nearbyEnemies(ownerTeam, ux, uy, novaR, cons(function(other) {
                 if (other != null && !other.dead && other.id !== unit.id) {
                     victims.push(other);
                 }
@@ -438,7 +485,14 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
                 var v = victims[i];
                 if (v.dead) continue;
                 var novaDmg = v.health * snap.currentHpPct * (snap.tier >= 5 ? 0.75 : 0.55);
-                if (novaDmg > 0) v.damage(novaDmg);
+                if (novaDmg > 0) {
+                    if (isSovereignUnit(sourceBuild)) {
+                        dealVoidTrueDamage(v, novaDmg * 0.5);
+                        if (!v.dead) v.damage(novaDmg * 0.5);
+                    } else {
+                        v.damage(novaDmg);
+                    }
+                }
                 if (!v.dead) {
                     var vdot = applyVoidStacks(v, snap, 1.0, 0, 260, 2);
                     if (vdot) {
@@ -455,8 +509,9 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
 // --- Tier 2+ Void Arc Helper (jumps DoT to nearby enemies) ---
 function triggerVoidArc(originUnit, ownerTeam, snap, dotMult, execBonus) {
     if (snap == null || snap.arcTargets <= 0 || originUnit == null || ownerTeam == null) return;
+    var arcR = isSovereignUnit(snap.sourceBuild) ? 130 : 58;
     var nearby = [];
-    Units.nearbyEnemies(ownerTeam, originUnit.x, originUnit.y, 58, cons(function(other) {
+    Units.nearbyEnemies(ownerTeam, originUnit.x, originUnit.y, arcR, cons(function(other) {
         if (other != null && !other.dead && other.id !== originUnit.id) {
             nearby.push(other);
         }
@@ -480,40 +535,107 @@ function triggerVoidArc(originUnit, ownerTeam, snap, dotMult, execBonus) {
     }
 }
 
-// --- Custom StatusEffect: Max-Health % True Damage DoT + Execute + Rich Live VFX ---
-var voidCorrosion = extend(StatusEffect, "void-corrosion", {
-    update: function(unit, entryOrTime) {
-        if (unit == null || unit.dead) return;
+// Shared Void Corrosion VFX renderer (works on both normal units AND status-immune bosses!)
+function drawVoidCorrosionVfx(unit, dot) {
+    if (unit == null || unit.dead) return;
+    var stacks = dot ? dot.stacks : 1;
+    var execPct = dot ? dot.execPct : 0.08;
+    var t = Time.time;
+    var hitRad = Math.max(6, unit.hitSize * 0.62);
+    var intensity = Mathf.clamp(0.45 + stacks * 0.075, 0.45, 1.0);
+    var hpFrac = unit.maxHealth > 0 ? (unit.health / unit.maxHealth) : 1;
+    var nearExec = hpFrac <= Math.min(0.95, execPct * 1.9);
 
-        var key = String(unit.id);
-        var dot = unitDots[key];
-        if (!dot) {
-            dot = {
-                dotPctPerStack: 0.012,
-                stacks: 1,
-                execPct: 0.08,
-                pulseTimer: 0,
-                sourceBuild: null
-            };
-            unitDots[key] = dot;
+    Draw.z(Layer.effect);
+
+    var ringRad = hitRad + 3.2 + Mathf.sin(t * 0.12) * 0.9;
+    Draw.color(COL_VOID_MID, COL_CRIMSON, nearExec ? 0.75 : Mathf.clamp(stacks / 10, 0, 0.65));
+    Draw.alpha(intensity * 0.78);
+    Lines.stroke(0.95 + Math.min(2.2, stacks * 0.18));
+    Lines.poly(unit.x, unit.y, 6, ringRad, t * (1.2 + stacks * 0.35));
+
+    var shardCount = Math.min(8, Math.max(1, stacks));
+    var shardDist = ringRad + 2.6;
+    for (var i = 0; i < shardCount; i++) {
+        var ang = -t * (1.8 + stacks * 0.25) + i * (360 / shardCount);
+        var sx = unit.x + Angles.trnsx(ang, shardDist);
+        var sy = unit.y + Angles.trnsy(ang, shardDist);
+        Draw.color(nearExec ? COL_CRIMSON : COL_VOID_BRIGHT, 0.92);
+        Drawf.tri(sx, sy, Math.min(4.5, 1.9 + hitRad * 0.03), Math.min(12, 4.8 + hitRad * 0.08), ang + 90);
+        Draw.color(Color.white, 0.8);
+        Fill.circle(sx, sy, Math.min(2.2, 0.9 + hitRad * 0.015));
+    }
+
+    if (stacks >= 3) {
+        Draw.color(COL_VOID_DARK, 0.20 + Math.min(0.22, stacks * 0.025));
+        Fill.circle(unit.x, unit.y, hitRad * 0.65);
+        Draw.color(COL_VOID_BRIGHT, 0.65);
+        Lines.stroke(1.0);
+        Lines.poly(unit.x, unit.y, 4, hitRad * 0.85, -t * 2.1 + 45);
+    }
+
+    if (nearExec) {
+        var pulse = 0.55 + 0.45 * Mathf.sin(t * 0.35);
+        var lockRad = hitRad + 6.0 - pulse * 2.4;
+        Draw.color(COL_LOCKON, 0.78 + pulse * 0.22);
+        Lines.stroke(1.5 + pulse * 1.0);
+        Lines.circle(unit.x, unit.y, lockRad);
+
+        for (var j = 0; j < 4; j++) {
+            var a2 = t * 2.4 + j * 90 + 45;
+            var bx = unit.x + Angles.trnsx(a2, lockRad + 3.5);
+            var by = unit.y + Angles.trnsy(a2, lockRad + 3.5);
+            Drawf.tri(bx, by, Math.min(6.0, 2.8 + hitRad * 0.04), Math.min(14.0, 6.2 + hitRad * 0.09), a2 + 180);
         }
 
-        // Max-Health % True Damage per second (ignores armor & scales past healthMultiplier/rules)
+        var xLen = hitRad * 0.55;
+        Draw.color(Color.white, COL_LOCKON, 0.55);
+        Draw.alpha(0.45 + pulse * 0.4);
+        Lines.stroke(1.4);
+        Lines.line(unit.x - xLen, unit.y - xLen, unit.x + xLen, unit.y + xLen);
+        Lines.line(unit.x + xLen, unit.y - xLen, unit.x - xLen, unit.y + xLen);
+    }
+
+    Draw.reset();
+}
+
+// --- Global Void Corrosion True-Damage DoT Ticker (bypasses status immunity & boss DPS caps!) ---
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying()) return;
+    var dt = Time.delta;
+    if (dt <= 0) return;
+
+    var toDelete = [];
+    for (var key in unitDots) {
+        if (!Object.prototype.hasOwnProperty.call(unitDots, key)) continue;
+        var dot = unitDots[key];
+        if (!dot || !dot.unit || dot.unit.dead || !isEntityAlive(dot.unit)) {
+            toDelete.push(key);
+            continue;
+        }
+        dot.remaining = (dot.remaining || 0) - dt;
+        if (dot.remaining <= 0) {
+            toDelete.push(key);
+            continue;
+        }
+
+        var unit = dot.unit;
         var pctPerSec = dot.dotPctPerStack * dot.stacks;
-        var trueDmgPerTick = unit.maxHealth * pctPerSec * (Time.delta / 60);
+        var trueDmgPerTick = unit.maxHealth * pctPerSec * (dt / 60);
         if (trueDmgPerTick > 0) {
-            var hm = unit.healthMultiplier > 0 ? unit.healthMultiplier : 1;
-            var ruleMult = Vars.state.rules.unitHealth(unit.team);
-            var safeRuleMult = ruleMult > 0 ? ruleMult : 1;
-            unit.damagePierce(trueDmgPerTick * hm * safeRuleMult, false);
+            dealVoidTrueDamage(unit, trueDmgPerTick);
+        }
+        if (unit.dead) {
+            toDelete.push(key);
+            continue;
         }
 
         if (!Vars.headless) {
-            if (Mathf.chanceDelta(0.26 + dot.stacks * 0.05)) {
+            if (Mathf.chanceDelta(0.24 + dot.stacks * 0.04)) {
                 Tmp.v1.rnd(Mathf.range(unit.type.hitSize * 0.55));
                 voidTickEffect.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y);
             }
-            dot.pulseTimer = (dot.pulseTimer || 0) + Time.delta;
+            dot.pulseTimer = (dot.pulseTimer || 0) + dt;
             var pulseInterval = Math.max(16, 36 - dot.stacks * 2);
             if (dot.pulseTimer >= pulseInterval) {
                 dot.pulseTimer = 0;
@@ -521,78 +643,41 @@ var voidCorrosion = extend(StatusEffect, "void-corrosion", {
             }
         }
 
-        tryExecuteUnit(unit, dot.execPct, dot.sourceBuild, 0);
+        if (tryExecuteUnit(unit, dot.execPct, dot.sourceBuild, 0)) {
+            toDelete.push(key);
+        }
+    }
+    for (var d = 0; d < toDelete.length; d++) {
+        delete unitDots[toDelete[d]];
+    }
+});
+
+// Render Void Corrosion VFX on status-immune bosses (where StatusEffect.draw is skipped!)
+Events.run(Trigger.draw, function() {
+    if (Vars.headless || !Vars.state.isGame()) return;
+    for (var key in unitDots) {
+        if (!Object.prototype.hasOwnProperty.call(unitDots, key)) continue;
+        var dot = unitDots[key];
+        if (!dot || !dot.unit || dot.unit.dead) continue;
+        if (!dot.unit.hasEffect(voidCorrosion)) {
+            drawVoidCorrosionVfx(dot.unit, dot);
+        }
+    }
+});
+
+// --- Custom StatusEffect: Max-Health % True Damage DoT Badge & VFX ---
+var voidCorrosion = extend(StatusEffect, "void-corrosion", {
+    update: function(unit, entryOrTime) {
+        // Damage & execute are ticked universally by Trigger.update above so status-immune bosses cannot dodge it!
     },
 
     draw: function(unit) {
         if (unit == null || unit.dead) return;
-
-        var dot = unitDots[String(unit.id)];
-        var stacks = dot ? dot.stacks : 1;
-        var execPct = dot ? dot.execPct : 0.08;
-        var t = Time.time;
-        var hitRad = Math.max(6, unit.hitSize * 0.62);
-        var intensity = Mathf.clamp(0.45 + stacks * 0.075, 0.45, 1.0);
-        var hpFrac = unit.maxHealth > 0 ? (unit.health / unit.maxHealth) : 1;
-        var nearExec = hpFrac <= Math.min(0.95, execPct * 1.9);
-
-        Draw.z(Layer.effect);
-
-        var ringRad = hitRad + 3.2 + Mathf.sin(t * 0.12) * 0.9;
-        Draw.color(COL_VOID_MID, COL_CRIMSON, nearExec ? 0.75 : Mathf.clamp(stacks / 10, 0, 0.65));
-        Draw.alpha(intensity * 0.78);
-        Lines.stroke(0.95 + Math.min(1.4, stacks * 0.15));
-        Lines.poly(unit.x, unit.y, 6, ringRad, t * (1.2 + stacks * 0.35));
-
-        var shardCount = Math.min(8, Math.max(1, stacks));
-        var shardDist = ringRad + 2.2;
-        for (var i = 0; i < shardCount; i++) {
-            var ang = -t * (1.8 + stacks * 0.25) + i * (360 / shardCount);
-            var sx = unit.x + Angles.trnsx(ang, shardDist);
-            var sy = unit.y + Angles.trnsy(ang, shardDist);
-            Draw.color(nearExec ? COL_CRIMSON : COL_VOID_BRIGHT, 0.92);
-            Drawf.tri(sx, sy, 1.9, 4.8, ang + 90);
-            Draw.color(Color.white, 0.8);
-            Fill.circle(sx, sy, 0.9);
-        }
-
-        if (stacks >= 3) {
-            Draw.color(COL_VOID_DARK, 0.22 + Math.min(0.25, stacks * 0.03));
-            Fill.circle(unit.x, unit.y, hitRad * 0.65);
-            Draw.color(COL_VOID_BRIGHT, 0.65);
-            Lines.stroke(0.9);
-            Lines.poly(unit.x, unit.y, 4, hitRad * 0.85, -t * 2.1 + 45);
-        }
-
-        if (nearExec) {
-            var pulse = 0.55 + 0.45 * Mathf.sin(t * 0.35);
-            var lockRad = hitRad + 5.5 - pulse * 2.2;
-            Draw.color(COL_LOCKON, 0.75 + pulse * 0.25);
-            Lines.stroke(1.4 + pulse * 0.8);
-            Lines.circle(unit.x, unit.y, lockRad);
-
-            for (var j = 0; j < 4; j++) {
-                var a2 = t * 2.4 + j * 90 + 45;
-                var bx = unit.x + Angles.trnsx(a2, lockRad + 3.0);
-                var by = unit.y + Angles.trnsy(a2, lockRad + 3.0);
-                Drawf.tri(bx, by, 2.8, 6.2, a2 + 180);
-            }
-
-            var xLen = hitRad * 0.55;
-            Draw.color(Color.white, COL_LOCKON, 0.55);
-            Draw.alpha(0.45 + pulse * 0.4);
-            Lines.stroke(1.2);
-            Lines.line(unit.x - xLen, unit.y - xLen, unit.x + xLen, unit.y + xLen);
-            Lines.line(unit.x + xLen, unit.y - xLen, unit.x - xLen, unit.y + xLen);
-        }
-
-        Draw.reset();
+        drawVoidCorrosionVfx(unit, unitDots[String(unit.id)]);
     },
 
     onRemoved: function(unit) {
-        if (unit != null) {
-            delete unitDots[String(unit.id)];
-        }
+        // Handled cleanly by Trigger.update so status-immune cleanups don't wipe tracked boss DoT
     }
 });
 
@@ -620,22 +705,32 @@ var plasmaLanceBullet = extend(RailBulletType, {
             var unit = entity;
             if (unit.dead) return;
 
-            // 1.5x Current-HP% hit damage!
+            var fromSov = isSovereignUnit(snap.sourceBuild);
+            if (fromSov) siphonSovereign(snap.sourceBuild, 3200, 4200);
+
+            // 1.5x Current-HP% hit damage (with Void True Pierce on boss-tier Ancient Sovereign!)
             var curDmg = unit.health * snap.currentHpPct * 1.5;
-            if (curDmg > 0) unit.damage(curDmg);
+            if (curDmg > 0) {
+                if (fromSov) {
+                    dealVoidTrueDamage(unit, curDmg * 0.45);
+                    if (!unit.dead) unit.damage(curDmg * 0.55);
+                } else {
+                    unit.damage(curDmg);
+                }
+            }
             if (unit.dead) return;
 
             // Applies +2 Void Corrosion stacks immediately!
-            var dot = applyVoidStacks(unit, snap, 1.3, 0.02, 300, 2);
+            var dot = applyVoidStacks(unit, snap, fromSov ? 1.55 : 1.3, fromSov ? 0.04 : 0.02, 320, 2);
             if (dot) {
                 tryExecuteUnit(unit, dot.execPct, snap.sourceBuild, 0);
             }
         }
     }
 });
-plasmaLanceBullet.length = 380;
-plasmaLanceBullet.damage = 65;
-plasmaLanceBullet.pierceCap = 6;
+plasmaLanceBullet.length = 580;
+plasmaLanceBullet.damage = 160;
+plasmaLanceBullet.pierceCap = 8;
 plasmaLanceBullet.pierceDamageFactor = 0.05;
 plasmaLanceBullet.pointEffectSpace = 18;
 plasmaLanceBullet.pointEffect = lancePointEffect;
@@ -682,17 +777,25 @@ function makeScalingBullet(opts) {
                 var unit = entity;
                 if (unit.dead) return;
 
-                // 1) Current Health Damage (mitigated by armor)
+                var fromSov = isSovereignUnit(snap.sourceBuild);
+                if (fromSov) siphonSovereign(snap.sourceBuild, 1600, 2200);
+
+                // 1) Current Health Damage (boss-tier Sovereign converts 35% into armor/cap-piercing Void True Damage!)
                 var curPct = snap.currentHpPct * opts.curHpMult;
                 var currentHpDamage = unit.health * curPct;
                 if (currentHpDamage > 0) {
-                    unit.damage(currentHpDamage);
+                    if (fromSov) {
+                        dealVoidTrueDamage(unit, currentHpDamage * 0.35);
+                        if (!unit.dead) unit.damage(currentHpDamage * 0.65);
+                    } else {
+                        unit.damage(currentHpDamage);
+                    }
                 }
 
                 if (unit.dead) return;
 
                 // 2) Apply / Stack Max-HP% True Damage DoT
-                var dot = applyVoidStacks(unit, snap, opts.dotMult, opts.execBonus, opts.dotDuration, 1);
+                var dot = applyVoidStacks(unit, snap, opts.dotMult, opts.execBonus, opts.dotDuration, fromSov ? 2 : 1);
 
                 // Optional ammo bonus status (e.g. Coal/Pyratite burning)
                 if (opts.extraStatus != null) {
@@ -1352,115 +1455,144 @@ var ancientPulseHitFx = new Effect(16, 60, cons(function(e) {
     }
 }));
 
-// Secondary Heavy Ancient Pulse Bolt (piercing pale-gold New Horizon fire)
-var ancientPulseBullet = new BasicBulletType(9.5, 48);
-ancientPulseBullet.lifetime = 34;
-ancientPulseBullet.width = 9;
-ancientPulseBullet.height = 18;
+// Secondary Heavy Ancient Pulse Bolt (armor-piercing pale-gold bolts + feeds +1 stack into Sovereign's Void Core!)
+var ancientPulseBullet = extend(BasicBulletType, {
+    hitEntity: function(b, entity, health) {
+        this.super$hitEntity(b, entity, health);
+        if (b != null && isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 1);
+            siphonSovereign(b.owner, 350, 500);
+        }
+    }
+});
+ancientPulseBullet.speed = 11.5;
+ancientPulseBullet.damage = 320;
+ancientPulseBullet.lifetime = 46; // 529 wu range
+ancientPulseBullet.width = 10;
+ancientPulseBullet.height = 20;
 ancientPulseBullet.frontColor = Color.white;
 ancientPulseBullet.backColor = COL_ANCIENT_GOLD;
 ancientPulseBullet.trailColor = COL_ANCIENT_MID;
-ancientPulseBullet.trailLength = 8;
-ancientPulseBullet.trailWidth = 2.0;
+ancientPulseBullet.trailLength = 9;
+ancientPulseBullet.trailWidth = 2.2;
 ancientPulseBullet.hitColor = COL_ANCIENT_GOLD;
 ancientPulseBullet.shootEffect = ancientPulseShootFx;
 ancientPulseBullet.hitEffect = ancientPulseHitFx;
 ancientPulseBullet.despawnEffect = ancientPulseHitFx;
 ancientPulseBullet.pierce = true;
-ancientPulseBullet.pierceCap = 2;
-ancientPulseBullet.pierceDamageFactor = 0.25;
+ancientPulseBullet.pierceArmor = true;
+ancientPulseBullet.pierceCap = 3;
+ancientPulseBullet.pierceDamageFactor = 0.2;
+ancientPulseBullet.lightning = 2;
+ancientPulseBullet.lightningLength = 7;
+ancientPulseBullet.lightningDamage = 120;
+ancientPulseBullet.lightningColor = COL_ANCIENT_GOLD;
 
-// Forward Prow Auxiliary Ancient Rapid Bolt (high-velocity amber-orange needles)
-var ancientAuxBullet = new BasicBulletType(11.0, 26);
-ancientAuxBullet.lifetime = 26;
-ancientAuxBullet.width = 6;
-ancientAuxBullet.height = 14;
+// Forward Prow Auxiliary Ancient Rapid Bolt (armor-piercing orange-gold needles + feeds +1 stack!)
+var ancientAuxBullet = extend(BasicBulletType, {
+    hitEntity: function(b, entity, health) {
+        this.super$hitEntity(b, entity, health);
+        if (b != null && isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 1);
+            siphonSovereign(b.owner, 220, 320);
+        }
+    }
+});
+ancientAuxBullet.speed = 13.0;
+ancientAuxBullet.damage = 190;
+ancientAuxBullet.lifetime = 38; // 494 wu range
+ancientAuxBullet.width = 7;
+ancientAuxBullet.height = 16;
 ancientAuxBullet.frontColor = Color.white;
 ancientAuxBullet.backColor = COL_ANCIENT_ORANGE;
 ancientAuxBullet.trailColor = COL_ANCIENT_GOLD;
-ancientAuxBullet.trailLength = 6;
-ancientAuxBullet.trailWidth = 1.4;
+ancientAuxBullet.trailLength = 7;
+ancientAuxBullet.trailWidth = 1.6;
 ancientAuxBullet.hitColor = COL_ANCIENT_ORANGE;
 ancientAuxBullet.shootEffect = ancientPulseShootFx;
 ancientAuxBullet.hitEffect = ancientPulseHitFx;
 ancientAuxBullet.despawnEffect = ancientPulseHitFx;
+ancientAuxBullet.pierceArmor = true;
 
-// Main Dorsal Apex Reaper Bullet for the Capital Ship (full 5-tier scaling!)
+// Main Dorsal Apex Reaper Bullet for Ancient Sovereign (Boss-Scale 5-tier scaling + Void True Pierce!)
 var shipReaperBullet = makeScalingBullet({
-    speed: 10.2,
-    flatDamage: 40,
-    lifetime: 36,
-    width: 13,
-    height: 22,
+    speed: 13.5,
+    flatDamage: 280,
+    lifetime: 46, // dynamically stretched to 560-680 wu boss range!
+    width: 15,
+    height: 26,
     ammoMultiplier: 1,
     reloadMultiplier: 1.0,
-    lightning: 2,
-    curHpMult: 1.15,
-    dotMult: 1.25,
-    execBonus: 0.02,
-    dotDuration: 280,
+    pierceCap: 3,
+    lightning: 3,
+    curHpMult: 1.25,
+    dotMult: 1.50,
+    execBonus: 0.04,
+    dotDuration: 340,
     frontColor: Color.valueOf("fef08a"),
     backColor: COL_VOID_MID
 });
+shipReaperBullet.pierceArmor = true;
+shipReaperBullet.lightningDamage = 180;
 
-// Multi-part animated DrawParts for the Ancient-Forged Dorsal Apex Reaper (232x264 px)
+// Multi-part animated DrawParts for the Ancient-Forged Dorsal Apex Reaper (288x528 px, Void Core pivoted at (0, 0)!)
 function addReaperWeaponParts(weapon) {
     var wL = new RegionPart("-wing-l");
     wL.under = true;
-    wL.outline = true;
+    wL.outline = false;
     wL.progress = DrawPart.PartProgress.warmup;
-    wL.moveX = -3.4;
-    wL.moveY = 0.6;
-    wL.moveRot = 9;
+    wL.moveX = -3.8;
+    wL.moveY = 0.8;
+    wL.moveRot = 10;
     wL.heatColor = Color.valueOf("c084fc");
     weapon.parts.add(wL);
 
     var wR = new RegionPart("-wing-r");
     wR.under = true;
-    wR.outline = true;
+    wR.outline = false;
     wR.progress = DrawPart.PartProgress.warmup;
-    wR.moveX = 3.4;
-    wR.moveY = 0.6;
-    wR.moveRot = -9;
+    wR.moveX = 3.8;
+    wR.moveY = 0.8;
+    wR.moveRot = -10;
     wR.heatColor = Color.valueOf("c084fc");
     weapon.parts.add(wR);
 
     var bR = new RegionPart("-barrel-r");
     bR.under = true;
-    bR.outline = true;
+    bR.outline = false;
     bR.recoilIndex = 0;
     bR.progress = DrawPart.PartProgress.warmup;
-    bR.moveX = 0.6;
-    bR.moveY = 2.0;
+    bR.moveX = 0.5;
+    bR.moveY = 2.4;
     bR.heatColor = Color.valueOf("ff3b8d");
-    bR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -4.6, 0));
+    bR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -5.5, 0));
     weapon.parts.add(bR);
 
     var bL = new RegionPart("-barrel-l");
     bL.under = true;
-    bL.outline = true;
+    bL.outline = false;
     bL.recoilIndex = 1;
     bL.progress = DrawPart.PartProgress.warmup;
-    bL.moveX = -0.6;
-    bL.moveY = 2.0;
+    bL.moveX = -0.5;
+    bL.moveY = 2.4;
     bL.heatColor = Color.valueOf("ff3b8d");
-    bL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -4.6, 0));
+    bL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -5.5, 0));
     weapon.parts.add(bL);
 
     var lP = new RegionPart("-lance");
     lP.under = true;
-    lP.outline = true;
+    lP.outline = false;
     lP.progress = DrawPart.PartProgress.warmup;
-    lP.moveY = 3.2;
+    lP.moveY = 3.8;
     lP.heatColor = COL_VOID_BRIGHT;
     weapon.parts.add(lP);
 
     var lSpark = new ShapePart();
-    lSpark.y = 23.0;
+    lSpark.y = 44.0;
     lSpark.sides = 4;
     lSpark.hollow = false;
     lSpark.radius = 0;
-    lSpark.radiusTo = 3.0;
+    lSpark.radiusTo = 3.6;
     lSpark.rotateSpeed = 4.5;
     lSpark.progress = DrawPart.PartProgress.warmup;
     lSpark.color = COL_VOID_BRIGHT;
@@ -1469,14 +1601,14 @@ function addReaperWeaponParts(weapon) {
     weapon.parts.add(lSpark);
 
     var cRing = new ShapePart();
-    cRing.y = -6.5;
+    cRing.y = 0.0;
     cRing.hollow = true;
     cRing.circle = false;
     cRing.sides = 6;
-    cRing.radius = 2.6;
-    cRing.radiusTo = 7.4;
+    cRing.radius = 3.2;
+    cRing.radiusTo = 9.2;
     cRing.stroke = 0;
-    cRing.strokeTo = 1.4;
+    cRing.strokeTo = 1.6;
     cRing.rotateSpeed = -2.6;
     cRing.progress = DrawPart.PartProgress.warmup;
     cRing.color = Color.valueOf("f43f5e");
@@ -1485,15 +1617,15 @@ function addReaperWeaponParts(weapon) {
     weapon.parts.add(cRing);
 
     var cBlades = new HaloPart();
-    cBlades.y = -6.5;
+    cBlades.y = 0.0;
     cBlades.shapes = 4;
     cBlades.tri = true;
-    cBlades.radius = 2.2;
-    cBlades.radiusTo = 3.6;
+    cBlades.radius = 2.6;
+    cBlades.radiusTo = 4.2;
     cBlades.triLength = 0;
-    cBlades.triLengthTo = 7.2;
-    cBlades.haloRadius = 4.8;
-    cBlades.haloRadiusTo = 9.2;
+    cBlades.triLengthTo = 8.4;
+    cBlades.haloRadius = 5.6;
+    cBlades.haloRadiusTo = 11.2;
     cBlades.haloRotateSpeed = 2.1;
     cBlades.progress = DrawPart.PartProgress.warmup;
     cBlades.color = Color.valueOf("c084fc");
@@ -1502,7 +1634,7 @@ function addReaperWeaponParts(weapon) {
     weapon.parts.add(cBlades);
 }
 
-// 1. Dorsal Mounted Ancient-Forged Apex Reaper Super-Turret
+// 1. Dorsal Mounted Ancient-Forged Apex Reaper Super-Turret (dead-center on octagonal citadel at (0, -23.0))
 var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
     update: function(unit, mount) {
         var st = getTurretState(unit);
@@ -1522,10 +1654,11 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
         this.super$handleBullet(unit, mount, bullet);
         var st = getTurretState(unit);
         var s = computeScalingStats(st, unit);
+        var bossRange = s.range + 300; // 550-670 wu boss engagement range (matches Nucleoid!)
         if (bullet != null) {
             bullet.data = s;
             if (bullet.type.speed > 0.1) {
-                bullet.lifetime = (s.range + 24) / bullet.type.speed;
+                bullet.lifetime = (bossRange + 30) / bullet.type.speed;
             }
         }
 
@@ -1537,14 +1670,14 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
                 var wRot = unit.rotation - 90 + mount.rotation;
                 var mx = unit.x + Angles.trnsx(unit.rotation - 90, this.x, this.y);
                 var my = unit.y + Angles.trnsy(unit.rotation - 90, this.x, this.y);
-                var lx = mx + Angles.trnsx(wRot, 0, 22);
-                var ly = my + Angles.trnsy(wRot, 0, 22);
+                var lx = mx + Angles.trnsx(wRot, 0, 44);
+                var ly = my + Angles.trnsy(wRot, 0, 44);
                 var aimAngle = unit.rotation + mount.rotation;
-                plasmaLanceBullet.length = s.range + 36;
+                plasmaLanceBullet.length = bossRange + 50;
                 plasmaLanceBullet.create(unit, unit.team, lx, ly, aimAngle, -1, 1, 1, s);
                 if (!Vars.headless) {
                     reaperShootEffect.at(lx, ly, aimAngle, s.glowColor);
-                    lanceSfx.at(lx, ly, Mathf.random(0.95, 1.15), 0.7);
+                    lanceSfx.at(lx, ly, Mathf.random(0.95, 1.15), 0.75);
                 }
             }
         }
@@ -1553,56 +1686,74 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
 
 dorsalReaperWeapon.mirror = false;
 dorsalReaperWeapon.rotate = true;
-dorsalReaperWeapon.rotateSpeed = 3.0;
+dorsalReaperWeapon.rotateSpeed = 3.2;
 dorsalReaperWeapon.top = true;
 dorsalReaperWeapon.x = 0;
-dorsalReaperWeapon.y = 10.0; // dead-center inside the octagonal central citadel well
-dorsalReaperWeapon.shootY = 28.5;
-dorsalReaperWeapon.reload = 48;
-dorsalReaperWeapon.recoil = 2.2;
+dorsalReaperWeapon.y = -23.0; // dead-center on the octagonal central citadel!
+dorsalReaperWeapon.shootY = 62.0;
+dorsalReaperWeapon.reload = 28;
+dorsalReaperWeapon.recoil = 2.4;
 dorsalReaperWeapon.recoils = 2;
-dorsalReaperWeapon.recoilTime = 24;
-dorsalReaperWeapon.cooldownTime = 35;
-dorsalReaperWeapon.shootWarmupSpeed = 0.065;
-dorsalReaperWeapon.minWarmup = 0.6;
-dorsalReaperWeapon.shootCone = 20;
-dorsalReaperWeapon.shake = 2.2;
-dorsalReaperWeapon.shadow = 28;
+dorsalReaperWeapon.recoilTime = 20;
+dorsalReaperWeapon.cooldownTime = 30;
+dorsalReaperWeapon.shootWarmupSpeed = 0.08;
+dorsalReaperWeapon.minWarmup = 0.5;
+dorsalReaperWeapon.shootCone = 24;
+dorsalReaperWeapon.shake = 2.6;
+dorsalReaperWeapon.shadow = 32;
 dorsalReaperWeapon.heatColor = Color.valueOf("ff3b8d");
 dorsalReaperWeapon.shootSound = shootSfx;
-dorsalReaperWeapon.shoot = new ShootAlternate(15.0);
+dorsalReaperWeapon.shoot = new ShootAlternate(18.0);
 dorsalReaperWeapon.bullet = shipReaperBullet;
 addReaperWeaponParts(dorsalReaperWeapon);
 
-// 2. Twin Mid-Wing Heavy Ancient Twin-Jaw Pulse Cannons
-var shoulderPulseWeapon = new Weapon("scaling-turret-ancient-pulse-cannon");
-shoulderPulseWeapon.mirror = true;
-shoulderPulseWeapon.alternate = true;
-shoulderPulseWeapon.rotate = true;
-shoulderPulseWeapon.rotateSpeed = 3.8;
-shoulderPulseWeapon.top = true;
-shoulderPulseWeapon.x = 47.0;
-shoulderPulseWeapon.y = 0.0;
-shoulderPulseWeapon.shootY = 13.0;
-shoulderPulseWeapon.reload = 22;
-shoulderPulseWeapon.recoil = 2.4;
-shoulderPulseWeapon.shootCone = 22;
-shoulderPulseWeapon.shadow = 14;
-shoulderPulseWeapon.shootSound = pickSound(["shootAfflict", "shootSalvo", "shootLancer", "lasershoot"]);
-shoulderPulseWeapon.shoot = new ShootAlternate(7.0);
-shoulderPulseWeapon.bullet = ancientPulseBullet;
+// 2. Twin Mid-Hull Heavy Ancient Twin-Jaw Pulse Cannons (+/-43, -27)
+var midPulseWeapon = new Weapon("scaling-turret-ancient-pulse-cannon");
+midPulseWeapon.mirror = true;
+midPulseWeapon.alternate = true;
+midPulseWeapon.rotate = true;
+midPulseWeapon.rotateSpeed = 4.0;
+midPulseWeapon.top = true;
+midPulseWeapon.x = 43.0;
+midPulseWeapon.y = -27.0;
+midPulseWeapon.shootY = 13.0;
+midPulseWeapon.reload = 18;
+midPulseWeapon.recoil = 2.4;
+midPulseWeapon.shootCone = 22;
+midPulseWeapon.shadow = 14;
+midPulseWeapon.shootSound = pickSound(["shootAfflict", "shootSalvo", "shootLancer", "lasershoot"]);
+midPulseWeapon.shoot = new ShootAlternate(7.0);
+midPulseWeapon.bullet = ancientPulseBullet;
 
-// 3. Twin Forward Prow Auxiliary Ancient Rapid Lasers
+// 3. Twin Aft Bastion Heavy Ancient Twin-Jaw Pulse Cannons (+/-36, -86)
+var aftPulseWeapon = new Weapon("scaling-turret-ancient-pulse-cannon");
+aftPulseWeapon.mirror = true;
+aftPulseWeapon.alternate = true;
+aftPulseWeapon.rotate = true;
+aftPulseWeapon.rotateSpeed = 4.0;
+aftPulseWeapon.top = true;
+aftPulseWeapon.x = 36.0;
+aftPulseWeapon.y = -86.0;
+aftPulseWeapon.shootY = 13.0;
+aftPulseWeapon.reload = 18;
+aftPulseWeapon.recoil = 2.4;
+aftPulseWeapon.shootCone = 22;
+aftPulseWeapon.shadow = 14;
+aftPulseWeapon.shootSound = pickSound(["shootAfflict", "shootSalvo", "shootLancer", "lasershoot"]);
+aftPulseWeapon.shoot = new ShootAlternate(7.0);
+aftPulseWeapon.bullet = ancientPulseBullet;
+
+// 4. Twin Forward Prow Auxiliary Ancient Rapid Lasers (+/-27, +24)
 var prowAuxWeapon = new Weapon("scaling-turret-ancient-aux-laser");
 prowAuxWeapon.mirror = true;
 prowAuxWeapon.alternate = true;
 prowAuxWeapon.rotate = true;
-prowAuxWeapon.rotateSpeed = 5.0;
+prowAuxWeapon.rotateSpeed = 5.5;
 prowAuxWeapon.top = true;
-prowAuxWeapon.x = 33.0;
-prowAuxWeapon.y = 55.0;
+prowAuxWeapon.x = 27.0;
+prowAuxWeapon.y = 24.0;
 prowAuxWeapon.shootY = 9.0;
-prowAuxWeapon.reload = 14;
+prowAuxWeapon.reload = 10;
 prowAuxWeapon.recoil = 1.6;
 prowAuxWeapon.shootCone = 24;
 prowAuxWeapon.shadow = 10;
@@ -1610,23 +1761,23 @@ prowAuxWeapon.shootSound = pickSound(["shootSap", "lasershoot", "shootDuo", "sho
 prowAuxWeapon.shoot = new ShootAlternate(4.0);
 prowAuxWeapon.bullet = ancientAuxBullet;
 
-// 4. Twin Aft Bastion Ancient Point-Defense Cannons (intercepts incoming projectiles)
-var aftPointDefense = new PointDefenseWeapon("scaling-turret-ancient-pd");
-aftPointDefense.mirror = true;
-aftPointDefense.x = 42.0;
-aftPointDefense.y = -61.0;
-aftPointDefense.reload = 8;
-aftPointDefense.targetInterval = 8;
-aftPointDefense.targetSwitchInterval = 8;
-aftPointDefense.color = COL_ANCIENT_GOLD;
+// 5. Twin Floating Wing-Blade Super Point-Defense (shreds Nucleoid's 45-missile swarms!)
+var wingPointDefense = new PointDefenseWeapon("scaling-turret-ancient-pd");
+wingPointDefense.mirror = true;
+wingPointDefense.x = 59.0;
+wingPointDefense.y = -30.0;
+wingPointDefense.reload = 2.5;
+wingPointDefense.targetInterval = 3;
+wingPointDefense.targetSwitchInterval = 3;
+wingPointDefense.color = COL_ANCIENT_GOLD;
 var pdBullet = new BulletType();
 pdBullet.shootEffect = Fx.sparkShoot;
 pdBullet.hitEffect = Fx.pointHit;
-pdBullet.maxRange = 185;
-pdBullet.damage = 42;
-aftPointDefense.bullet = pdBullet;
+pdBullet.maxRange = 340;
+pdBullet.damage = 550;
+wingPointDefense.bullet = pdBullet;
 
-// --- Ancient Sovereign Capital Ship UnitType ---
+// --- Ancient Sovereign Endgame Boss Dreadnought UnitType ---
 var ancientSovereign = extend(UnitType, "ancient-sovereign", {
     draw: function(unit) {
         this.super$draw(unit);
@@ -1638,15 +1789,15 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         var t = Time.time;
         var scale = unit.elevation;
 
-        // 1. Pester-Style New Horizon Ancient Black-Hole Singularity Engine in the octagonal aft bay (0, -65.0)
+        // 1. Pester-Style Black-Hole Singularity Engine in the open octagonal aft bay (0, -86.8)
         if (scale > 0.01) {
-            var ex = unit.x + Angles.trnsx(rot, 0, -65.0);
-            var ey = unit.y + Angles.trnsy(rot, 0, -65.0);
-            var rad = (11.2 + Mathf.absin(t, 4.0, 2.2)) * scale;
+            var ex = unit.x + Angles.trnsx(rot, 0, -86.8);
+            var ey = unit.y + Angles.trnsy(rot, 0, -86.8);
+            var rad = (12.4 + Mathf.absin(t, 4.0, 2.4)) * scale;
 
             Draw.z(Layer.flyingUnit + 0.05);
             Draw.color(COL_ANCIENT_GOLD, 0.20);
-            Fill.circle(ex, ey, rad * 1.42);
+            Fill.circle(ex, ey, rad * 1.45);
 
             // 4 spinning Ancient Pale-Gold energy spires
             Draw.color(COL_ANCIENT_GOLD, 0.94);
@@ -1656,7 +1807,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             }
 
             // 4 counter-spinning Void-Tier spires (reacting live to the mounted Apex Reaper tier!)
-            Draw.color(s.frenzy ? COL_CRIMSON : s.glowColor, 0.86);
+            Draw.color(s.frenzy ? COL_CRIMSON : s.glowColor, 0.88);
             var ang2 = -t * 2.15 + 45;
             for (var j = 0; j < 4; j++) {
                 Drawf.tri(ex, ey, rad * 0.25, rad * 1.85, ang2 + j * 90);
@@ -1670,50 +1821,50 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             Draw.color(Color.black);
             Fill.circle(ex, ey, rad * 0.64);
 
-            // Twin rear Ancient sub-thrusters between rear rail stabilizers (+/-34.5, -104.0)
+            // Twin rear Ancient sub-thrusters at (+/-22.0, -135.0)
             for (var side = -1; side <= 1; side += 2) {
-                var tx = unit.x + Angles.trnsx(rot, side * 34.5, -104.0);
-                var ty = unit.y + Angles.trnsy(rot, side * 34.5, -104.0);
-                var tr = (4.2 + Mathf.absin(t, 3.0, 1.1)) * scale;
-                Draw.color(COL_ANCIENT_GOLD, 0.82);
+                var tx = unit.x + Angles.trnsx(rot, side * 22.0, -135.0);
+                var ty = unit.y + Angles.trnsy(rot, side * 22.0, -135.0);
+                var tr = (4.4 + Mathf.absin(t, 3.0, 1.1)) * scale;
+                Draw.color(COL_ANCIENT_GOLD, 0.84);
                 Drawf.tri(tx, ty, tr * 1.15, tr * 3.8, unit.rotation + 180);
                 Draw.color(Color.white, 0.92);
                 Fill.circle(tx, ty, tr * 0.58);
             }
         }
 
-        // 2. Live Tier-Evolving Dorsal Aura around the mounted Apex Reaper super-turret (0, +10.0)
+        // 2. Live Tier-Evolving Dorsal Aura around the mounted Apex Reaper super-turret (0, -23.0)
         if (s.power > 0 || s.frenzy) {
-            var dx = unit.x + Angles.trnsx(rot, 0, 10.0);
-            var dy = unit.y + Angles.trnsy(rot, 0, 10.0);
+            var dx = unit.x + Angles.trnsx(rot, 0, -23.0);
+            var dy = unit.y + Angles.trnsy(rot, 0, -23.0);
             var activeCol = s.frenzy ? COL_CRIMSON : s.glowColor;
-            var intensity = Mathf.clamp(s.power / 400 + 0.3, 0.35, 1.0);
+            var intensity = Mathf.clamp(s.power / 400 + 0.35, 0.35, 1.0);
 
             Draw.z(Layer.effect);
-            var ringRad = 28.0 + Mathf.sin(t * 0.08) * 1.4;
-            Draw.color(activeCol, intensity * 0.72);
-            Lines.stroke(1.2 + intensity * 0.9);
+            var ringRad = 34.0 + Mathf.sin(t * 0.08) * 1.5;
+            Draw.color(activeCol, intensity * 0.74);
+            Lines.stroke(1.4 + intensity * 1.0);
             Lines.poly(dx, dy, 6, ringRad, t * (0.9 + s.tier * 0.35));
 
             if (s.tier >= 3) {
                 var orbCount = s.tier >= 5 ? 6 : (s.tier >= 4 ? 4 : 3);
-                var orbDist = (s.tier >= 5 ? 33.0 : 30.5) + Mathf.sin(t * 0.1) * 1.4;
+                var orbDist = (s.tier >= 5 ? 40.0 : 37.0) + Mathf.sin(t * 0.1) * 1.5;
                 for (var k = 0; k < orbCount; k++) {
                     var oa = t * (1.8 + s.tier * 0.35) + k * (360 / orbCount);
                     var ox = dx + Angles.trnsx(oa, orbDist);
                     var oy = dy + Angles.trnsy(oa, orbDist);
                     Draw.color(activeCol, 0.92);
-                    Drawf.tri(ox, oy, 2.8, s.tier >= 5 ? 7.6 : 6.0, oa + 90);
+                    Drawf.tri(ox, oy, 3.2, s.tier >= 5 ? 8.8 : 7.0, oa + 90);
                     Draw.color(Color.white, 0.85);
-                    Fill.circle(ox, oy, 1.3);
+                    Fill.circle(ox, oy, 1.5);
                 }
             }
 
             if (s.tier >= 5) {
                 Draw.color(COL_APEX_GOLD, COL_CRIMSON, 0.5 + 0.5 * Mathf.sin(t * 0.1));
-                Draw.alpha(0.72);
-                Lines.stroke(1.5);
-                Lines.poly(dx, dy, 8, ringRad + 7.5, -t * 0.9);
+                Draw.alpha(0.75);
+                Lines.stroke(1.7);
+                Lines.poly(dx, dy, 8, ringRad + 8.5, -t * 0.9);
             }
         }
 
@@ -1721,45 +1872,87 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
     }
 });
 
+// Custom Adaptive Void Aegis UnitEntity: caps incoming burst damage like NucleoidEntity!
+modRefs.sovereign = ancientSovereign;
 ancientSovereign.constructor = prov(function() {
-    return UnitEntity.create();
+    return extend(UnitEntity, {
+        update: function() {
+            this.super$update();
+            var k = String(this.id);
+            var a = sovereignAegis[k];
+            if (a == null) a = 24000;
+            a = Math.min(24000, a + (24000 / 60) * Time.delta);
+            sovereignAegis[k] = a;
+        },
+        rawDamage: function(amount) {
+            var k = String(this.id);
+            var a = sovereignAegis[k];
+            if (a == null) a = 24000;
+            var capped = Math.min(amount, 2600);
+            var allowed = Math.min(a, capped);
+            sovereignAegis[k] = Math.max(0, a - allowed);
+            if (allowed > 0) {
+                this.super$rawDamage(allowed);
+            }
+        }
+    });
 });
+
 ancientSovereign.flying = true;
 ancientSovereign.lowAltitude = true;
-ancientSovereign.health = 42000;
-ancientSovereign.armor = 28;
-ancientSovereign.hitSize = 72;
-ancientSovereign.speed = 0.55;
-ancientSovereign.accel = 0.042;
+ancientSovereign.health = 480000;
+ancientSovereign.armor = 200;
+ancientSovereign.hitSize = 92;
+ancientSovereign.speed = 0.62;
+ancientSovereign.accel = 0.045;
 ancientSovereign.drag = 0.04;
-ancientSovereign.rotateSpeed = 1.05;
+ancientSovereign.rotateSpeed = 1.15;
+ancientSovereign.range = 560;
 ancientSovereign.engineSize = 0; // custom Pester-style black-hole singularity engine + sub-thrusters
-ancientSovereign.engineOffset = 65;
-ancientSovereign.fogRadius = 64;
-ancientSovereign.outlineColor = Color.valueOf("2d2f39"); // exact New Horizon Pal.darkOutline
-ancientSovereign.outlineRadius = 5;
+ancientSovereign.engineOffset = 87;
+ancientSovereign.fogRadius = 80;
+ancientSovereign.outlineColor = Color.valueOf("2d2f39");
+ancientSovereign.outlineRadius = 3; // sprite already has crisp outline on inner struts
 ancientSovereign.alwaysUnlocked = true;
 ancientSovereign.envEnabled = Env.any;
 ancientSovereign.targetFlags = [BlockFlag.reactor, BlockFlag.turret, BlockFlag.core, null];
 if (Sounds.loopHover != null) ancientSovereign.loopSound = Sounds.loopHover;
 
-// Wide 240-deg New Horizon Ancient Pale-Gold Forward Shield Arc
+// Wide 240-deg New Horizon Ancient Pale-Gold Forward Aegis Shield Arc
 var ancientShield = new ShieldArcAbility();
-ancientShield.radius = 128;
+ancientShield.radius = 144;
 ancientShield.angle = 240;
-ancientShield.regen = 20;
-ancientShield.cooldown = 60 * 10;
-ancientShield.max = 16000;
-ancientShield.width = 9;
+ancientShield.regen = 160;
+ancientShield.cooldown = 60 * 8;
+ancientShield.max = 220000;
+ancientShield.width = 10;
 ancientShield.whenShooting = false;
 ancientShield.color = COL_ANCIENT_GOLD;
 ancientSovereign.abilities.add(ancientShield);
 
-// Mount all 7 weapons (1 dorsal super-turret + 3 mirrored pairs)
+// Mount all 9 weapons (1 dorsal super-turret + 4 mirrored pairs)
 ancientSovereign.weapons.add(dorsalReaperWeapon);
-ancientSovereign.weapons.add(shoulderPulseWeapon);
+ancientSovereign.weapons.add(midPulseWeapon);
+ancientSovereign.weapons.add(aftPulseWeapon);
 ancientSovereign.weapons.add(prowAuxWeapon);
-ancientSovereign.weapons.add(aftPointDefense);
+ancientSovereign.weapons.add(wingPointDefense);
+
+// Grant cross-mod harmful status immunity (blocks New Horizon's entangled / EMP / disarm / slow!)
+function applySovereignImmunities() {
+    if (ancientSovereign == null || ancientSovereign.immunities == null) return;
+    Vars.content.statusEffects().each(cons(function(st) {
+        if (st == null || st === StatusEffects.overclock || st === StatusEffects.overdrive) return;
+        var harmful = st.disarm || st.damage > 0 ||
+            (st.healthMultiplier * st.reloadMultiplier * st.buildSpeedMultiplier * st.speedMultiplier < 1.0);
+        if (harmful) {
+            ancientSovereign.immunities.add(st);
+        }
+    }));
+}
+applySovereignImmunities();
+Events.on(ContentInitEvent, cons(function() {
+    applySovereignImmunities();
+}));
 
 if (ancientSovereign.shownPlanets != null) {
     Vars.content.planets().each(cons(function(p) {
