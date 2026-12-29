@@ -1,4 +1,4 @@
-// Apex Reaper v2.5.2 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
+// Apex Reaper v2.5.3 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -496,59 +496,371 @@ var tierUpEffect = new Effect(60, 280, cons(function(e) {
     Draw.reset();
 }));
 
-// Signature New Horizon-Style Dark-Core Reality-Shatter Execute Blast!
-var executeEffect = new Effect(68, 280, cons(function(e) {
+// Signature 2-Stage Execute Guillotine Finisher (scales dynamically with target hitSize via e.rotation!)
+var executeEffect = new Effect(84, 520, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var targetScale = Math.max(36, Math.min(180, e.rotation > 10 ? e.rotation * 0.85 : 58));
+
+    if (fin < 0.26) {
+        // STAGE 1: 4 Colossal Crimson-Gold Guillotine Blades slam INWARD + Singularity Collapse!
+        var p1 = fin / 0.26;
+        var p1In = Interp.pow3In.apply(p1);
+        var p1Out = 1.0 - p1In;
+        var sealR = targetScale * (1.55 - 0.65 * p1In);
+
+        drawAdditiveGlow(e.x, e.y, sealR * 1.15, COL_CRIMSON, 0.35 + p1 * 0.45);
+
+        // Ancient Crimson-Gold Lock-On Seal tightening onto target
+        Draw.color(COL_CRIMSON, COL_APEX_GOLD, p1 * 0.6);
+        Lines.stroke(2.2 + p1 * 4.0);
+        Lines.circle(e.x, e.y, sealR);
+        Lines.stroke(1.6 + p1 * 2.4);
+        Lines.poly(e.x, e.y, 4, sealR * 0.92, 45 + p1 * 45);
+        Lines.poly(e.x, e.y, 6, sealR * 1.08, -p1 * 60);
+
+        // 4 Massive Guillotine Energy Blades slamming inward through the center!
+        var bladeDist = targetScale * (1.85 * p1Out + 0.08);
+        var bladeLen = targetScale * (0.7 + 0.9 * p1);
+        for (var b = 0; b < 4; b++) {
+            var ba = b * 90 + 45;
+            var bx = e.x + Angles.trnsx(ba, bladeDist);
+            var by = e.y + Angles.trnsy(ba, bladeDist);
+            Draw.color(COL_CRIMSON, Color.white, p1 * 0.5);
+            Drawf.tri(bx, by, 7.5 + p1 * 5.0, bladeLen, ba + 180);
+            Draw.color(Color.white);
+            Drawf.tri(bx, by, 3.2 + p1 * 2.5, bladeLen * 0.72, ba + 180);
+        }
+
+        // Collapsing pitch-black singularity orb
+        Draw.color(Color.white);
+        Fill.circle(e.x, e.y, targetScale * 0.26 * p1);
+        Draw.color(Color.black);
+        Fill.circle(e.x, e.y, targetScale * 0.20 * p1);
+        Drawf.light(e.x, e.y, sealR * 1.6, COL_CRIMSON, 0.85);
+    } else {
+        // STAGE 2: REALITY SHATTERS — Colossal Supernova Shockwave + 8-Point crossSpin + 28 Crystal Shards!
+        var p2 = (fin - 0.26) / 0.74;
+        var p2Out = 1.0 - p2;
+        var finOut = Interp.circleOut.apply(p2);
+        var rotSpin = Interp.pow3In.apply(p2Out);
+        var extend = Mathf.curve(p2, 0, 0.06);
+        var rad = targetScale * 0.25 + finOut * (targetScale * 2.15);
+
+        drawAdditiveGlow(e.x, e.y, rad * 1.35, COL_CRIMSON, p2Out * 0.78);
+
+        // Expanding triple shockwave rings + counter-rotating Ancient glyphs
+        Draw.color(Color.white, COL_CRIMSON, p2 * 0.85);
+        Lines.stroke(p2Out * 8.5);
+        Lines.circle(e.x, e.y, rad);
+        Draw.color(COL_APEX_GOLD, COL_CRIMSON, p2);
+        Lines.stroke(p2Out * 4.2);
+        Lines.circle(e.x, e.y, rad * 0.74);
+        Lines.stroke(p2Out * 3.6);
+        Lines.poly(e.x, e.y, 4, rad * 0.90, 45 + finOut * 75);
+        Lines.stroke(p2Out * 2.4);
+        Lines.poly(e.x, e.y, 6, rad * 0.65, -finOut * 95);
+
+        // Giant counter-spinning 8-point crossSpin reality-shatter blades!
+        for (var i = 0; i < 4; i++) {
+            var ang1 = 45 + i * 90 + 145 * rotSpin;
+            Draw.color(COL_CRIMSON, Color.white, p2Out * 0.5);
+            Drawf.tri(e.x, e.y, 9.5 * p2Out, (targetScale * 0.5 + targetScale * 1.75 * extend) * p2Out, ang1);
+            Draw.color(Color.white, p2Out);
+            Drawf.tri(e.x, e.y, 4.2 * p2Out, (targetScale * 0.3 + targetScale * 1.05 * extend) * p2Out, ang1);
+
+            var ang2 = i * 90 - 180 * rotSpin;
+            Draw.color(COL_VOID_BRIGHT, COL_APEX_GOLD, p2);
+            Drawf.tri(e.x, e.y, 6.0 * p2Out, (targetScale * 0.3 + targetScale * 1.05 * extend) * p2Out, ang2);
+        }
+
+        // Blazing white-crimson rim -> pitch-black singularity implosion core!
+        Draw.color(COL_CRIMSON, Color.white, p2Out * 0.55);
+        Fill.circle(e.x, e.y, p2Out * targetScale * 0.44);
+        Draw.color(Color.white);
+        Fill.circle(e.x, e.y, p2Out * targetScale * 0.32);
+        Draw.color(Color.black);
+        Fill.circle(e.x, e.y, p2Out * targetScale * 0.24);
+
+        // 28 double-ended crystal energy shards blasting outward
+        Angles.randLenVectors(e.id, 28, targetScale * 0.25 + finOut * (targetScale * 2.2), new Floatc2({
+            get: function(x, y) {
+                var a = Mathf.angle(x, y);
+                Draw.color(COL_VOID_BRIGHT, COL_CRIMSON, p2);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 5.2, p2Out * 20.0, a);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 5.2, p2Out * 7.5, a + 180);
+                Draw.color(Color.black);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 2.2, p2Out * 10.0, a);
+            }
+        }));
+        Drawf.light(e.x, e.y, rad * 1.7 * p2Out, COL_CRIMSON, 0.92);
+    }
+    Draw.reset();
+}));
+
+// --- 6 UNMISTAKABLE SPECIAL ON-HIT ANIMATIONS (Centered on Struck Enemy, Scaled to Boss Size!) ---
+
+// 1. Void Dimension-Slash: Razor-sharp spatial tear slashing right across the struck enemy!
+var voidSlashHitFx = new Effect(28, 280, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.pow3Out);
+    var extend = Mathf.curve(fin, 0, 0.10);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 28;
+    var slashAng = e.rotation + ((e.id % 2 === 0) ? 38 : -38);
+    var slashLen = sz * (1.25 + 1.15 * extend);
+
+    drawAdditiveGlow(e.x, e.y, sz * 1.15, e.color, fout * 0.55);
+
+    // Outer crimson-violet spatial rift slash
+    Draw.color(e.color, COL_CRIMSON, fin * 0.7);
+    Drawf.tri(e.x, e.y, 7.5 * fout, slashLen, slashAng);
+    Drawf.tri(e.x, e.y, 7.5 * fout, slashLen, slashAng + 180);
+
+    // Secondary cross-cut micro-slash
+    Draw.color(COL_APEX_GOLD, e.color, fin);
+    Drawf.tri(e.x, e.y, 3.6 * fout, slashLen * 0.52, slashAng + 90);
+    Drawf.tri(e.x, e.y, 3.6 * fout, slashLen * 0.52, slashAng - 90);
+
+    // Blazing white blade edge + pitch-black void tear seam down the center!
+    Draw.color(Color.white, fout);
+    Drawf.tri(e.x, e.y, 3.4 * fout, slashLen * 0.86, slashAng);
+    Drawf.tri(e.x, e.y, 3.4 * fout, slashLen * 0.86, slashAng + 180);
+    Draw.color(Color.black);
+    Drawf.tri(e.x, e.y, 1.8 * fout, slashLen * 0.62, slashAng);
+    Drawf.tri(e.x, e.y, 1.8 * fout, slashLen * 0.62, slashAng + 180);
+
+    // Expanding rift diamond ring
+    Draw.color(Color.white, e.color, fin);
+    Lines.stroke(fout * 2.4);
+    Lines.poly(e.x, e.y, 4, sz * 0.35 + finOut * sz * 0.95, slashAng + 45);
+    Drawf.light(e.x, e.y, slashLen * 1.2 * fout, e.color, 0.75);
+    Draw.reset();
+}));
+
+// 2. Void Siphon Tether: Energy stream + plasma orb visibly draining from struck enemy into Sovereign!
+var voidSiphonBeamFx = new Effect(24, 900, cons(function(e) {
+    if (e.data == null) return;
+    var fin = e.fin();
+    var fout = e.fout();
+    var tx = e.data.x;
+    var ty = e.data.y;
+    var dx = tx - e.x;
+    var dy = ty - e.y;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 4) return;
+    var nx = -dy / len;
+    var ny = dx / len;
+    var curveAmp = ((e.id % 2 === 0) ? 1 : -1) * Math.min(54, len * 0.16);
+    var segs = 7;
+    var px = e.x;
+    var py = e.y;
+
+    for (var i = 1; i <= segs; i++) {
+        var u = i / segs;
+        var arc = Math.sin(u * Math.PI) * curveAmp;
+        var cx = e.x + dx * u + nx * arc;
+        var cy = e.y + dy * u + ny * arc;
+        Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_GOLD, u);
+        Draw.alpha(fout * 0.78);
+        Lines.stroke(fout * 3.0);
+        Lines.line(px, py, cx, cy);
+        Draw.color(Color.white, fout * 0.85);
+        Lines.stroke(fout * 1.1);
+        Lines.line(px, py, cx, cy);
+        px = cx;
+        py = cy;
+    }
+
+    // Bright traveling energy orb racing from enemy -> Sovereign Void Core!
+    var orbU = Interp.pow2Out.apply(fin);
+    var orbArc = Math.sin(orbU * Math.PI) * curveAmp;
+    var ox = e.x + dx * orbU + nx * orbArc;
+    var oy = e.y + dy * orbU + ny * orbArc;
+    Draw.color(COL_ANCIENT_GOLD, fout);
+    Fill.poly(ox, oy, 4, 4.8 * fout, fin * 180 + 45);
+    Draw.color(Color.white, fout);
+    Fill.circle(ox, oy, 2.4 * fout);
+    Draw.reset();
+}));
+
+// 3. Central Plasma Lance — Ancient Rune Gate Piercing Rupture right through the struck target!
+var lanceGateImpactFx = new Effect(46, 360, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
     var rotSpin = e.fout(Interp.pow3In);
-    var extend = Mathf.curve(fin, 0, 0.05);
-    var rad = 12 + finOut * 78;
+    var extend = Mathf.curve(fin, 0, 0.06);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 42;
+    var rad = sz * 0.45 + finOut * (sz * 1.65);
 
-    drawAdditiveGlow(e.x, e.y, rad * 1.45, COL_CRIMSON, fout * 0.72);
+    drawAdditiveGlow(e.x, e.y, rad * 1.3, COL_CRIMSON, fout * 0.68);
 
-    // Expanding double shockwave rings + rotating square45 glyph
+    // Double counter-rotating Ancient Rune Gate hexagons + shockwave circle
     Draw.color(Color.white, COL_CRIMSON, fin * 0.8);
-    Lines.stroke(fout * 6.5);
+    Lines.stroke(fout * 5.2);
     Lines.circle(e.x, e.y, rad);
     Lines.stroke(fout * 3.0);
-    Lines.circle(e.x, e.y, rad * 0.68);
-    Lines.stroke(fout * 3.2);
-    Lines.poly(e.x, e.y, 4, rad * 0.88, 45 + finOut * 60);
+    Lines.poly(e.x, e.y, 6, rad * 0.90, e.rotation + finOut * 85);
+    Draw.color(COL_APEX_GOLD, COL_VOID_BRIGHT, fin);
+    Lines.stroke(fout * 2.2);
+    Lines.poly(e.x, e.y, 4, rad * 0.72, e.rotation - finOut * 110 + 45);
 
-    // Giant counter-spinning 8-point crossSpin reality-shatter blades!
+    // Giant 8-point counter-spinning crossSpin spears blasting through the target!
     for (var i = 0; i < 4; i++) {
-        var ang1 = 45 + i * 90 + 135 * rotSpin;
+        var a1 = e.rotation + i * 90 + 45 + 125 * rotSpin;
         Draw.color(COL_CRIMSON, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 7.8 * fout, (24 + 82 * extend) * fout, ang1);
+        Drawf.tri(e.x, e.y, 6.8 * fout, (sz * 0.6 + sz * 1.65 * extend) * fout, a1);
         Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 3.4 * fout, (14 + 48 * extend) * fout, ang1);
-
-        var ang2 = i * 90 - 170 * rotSpin;
-        Draw.color(COL_VOID_BRIGHT, COL_APEX_GOLD, fin);
-        Drawf.tri(e.x, e.y, 4.8 * fout, (14 + 46 * extend) * fout, ang2);
+        Drawf.tri(e.x, e.y, 3.0 * fout, (sz * 0.3 + sz * 0.95 * extend) * fout, a1);
     }
 
-    // Blazing white-crimson rim -> pitch-black singularity implosion core!
-    Draw.color(COL_CRIMSON, Color.white, fout * 0.5);
-    Fill.circle(e.x, e.y, fout * 22);
-    Draw.color(Color.white);
-    Fill.circle(e.x, e.y, fout * 16);
+    // Directional exit-side rupture spike + dark event-horizon center
+    Draw.color(Color.white, COL_APEX_GOLD, fin * 0.6);
+    Drawf.tri(e.x, e.y, 9.5 * fout, sz * 2.2 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 6.5 * fout, sz * 1.1 * fout, e.rotation + 180);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, fout * 12.5);
+    Fill.circle(e.x, e.y, sz * 0.24 * fout);
 
-    // 22 double-ended crystal energy shards blasting outward
-    Angles.randLenVectors(e.id, 22, 14 + finOut * 84, new Floatc2({
-        get: function(x, y) {
-            var a = Mathf.angle(x, y);
-            Draw.color(COL_VOID_BRIGHT, COL_CRIMSON, fin);
-            Drawf.tri(e.x + x, e.y + y, fout * 4.4, fout * 16.0, a);
-            Drawf.tri(e.x + x, e.y + y, fout * 4.4, fout * 6.0, a + 180);
-            Draw.color(Color.black);
-            Drawf.tri(e.x + x, e.y + y, fout * 1.9, fout * 8.0, a);
+    Drawf.light(e.x, e.y, rad * 1.6 * fout, COL_CRIMSON, 0.85);
+    Draw.reset();
+}));
+
+// 4. Solar-Obliterator Shield-Shatter Hexagon & Golden Corona Collapse!
+var solarShieldBreakFx = new Effect(36, 300, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.circleOut);
+    var extend = Mathf.curve(fin, 0, 0.08);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 36;
+    var shielded = !!(e.data && e.data.shielded);
+    var rad = sz * 0.5 + finOut * (sz * 1.25);
+
+    drawAdditiveGlow(e.x, e.y, rad * 1.25, COL_ANCIENT_GOLD, fout * 0.62);
+
+    if (shielded) {
+        // Shattering Hexagonal Shield Dome + 6 outward-flying fractured hex-plates!
+        Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.75);
+        Lines.stroke(fout * 4.5);
+        Lines.poly(e.x, e.y, 6, rad, finOut * 25);
+        Draw.color(COL_ION_CYAN, COL_ANCIENT_GOLD, fin);
+        Lines.stroke(fout * 2.6);
+        Lines.poly(e.x, e.y, 6, rad * 0.78, -finOut * 35);
+
+        for (var i = 0; i < 6; i++) {
+            var a = i * 60 + 30 + finOut * 18;
+            var dist = rad * (0.72 + 0.45 * finOut);
+            var px = e.x + Angles.trnsx(a, dist);
+            var py = e.y + Angles.trnsy(a, dist);
+            Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+            Drawf.tri(px, py, 5.2 * fout, 18 * fout, a);
+            Drawf.tri(px, py, 4.2 * fout, 9 * fout, a + 180);
         }
-    }));
-    Drawf.light(e.x, e.y, 150 * fout, COL_CRIMSON, 0.9);
+    } else {
+        // Blazing Golden Solar Corona Collapse on hull!
+        Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+        Lines.stroke(fout * 4.0);
+        Lines.circle(e.x, e.y, rad);
+        Lines.stroke(fout * 2.2);
+        Lines.poly(e.x, e.y, 4, rad * 0.85, 45 + finOut * 65);
+        for (var j = 0; j < 4; j++) {
+            var ang = e.rotation + j * 90 + 45 + finOut * 55;
+            Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.45);
+            Drawf.tri(e.x, e.y, 5.8 * fout, (sz * 0.45 + sz * 1.35 * extend) * fout, ang);
+            Draw.color(Color.white, fout);
+            Drawf.tri(e.x, e.y, 2.5 * fout, (sz * 0.25 + sz * 0.75 * extend) * fout, ang);
+        }
+    }
+    Drawf.light(e.x, e.y, rad * 1.5 * fout, COL_ANCIENT_GOLD, 0.8);
+    Draw.reset();
+}));
+
+// 5. Chrono-Swarm Stasis Diamond Lock & Fracture Animation!
+var chronoLockHitFx = new Effect(30, 220, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.pow2Out);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 24;
+
+    drawAdditiveGlow(e.x, e.y, sz * 1.1, COL_ANCIENT_ORANGE, fout * 0.5);
+
+    // Clamping outer chrono-amber diamond + expanding inner void-violet diamond
+    var clampR = sz * (1.25 - 0.55 * finOut);
+    Draw.color(COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, fin);
+    Lines.stroke(fout * 3.0);
+    Lines.poly(e.x, e.y, 4, clampR, 45 + finOut * 55);
+
+    Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_ORANGE, fin);
+    Lines.stroke(fout * 2.2);
+    Lines.poly(e.x, e.y, 4, sz * 0.35 + finOut * sz * 0.95, -finOut * 65);
+
+    for (var i = 0; i < 4; i++) {
+        var a = i * 90 + 45;
+        var d = clampR + 3;
+        Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
+        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), 3.4 * fout, 11 * fout, a + 180);
+    }
+    Draw.reset();
+}));
+
+// 6. Ion-Disruptor Electric Diamond Cage & Forked Chain-Lightning Arc!
+var ionCageHitFx = new Effect(24, 220, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.pow3Out);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 26;
+
+    drawAdditiveGlow(e.x, e.y, sz * 1.15, COL_ION_CYAN, fout * 0.55);
+
+    Draw.color(Color.white, COL_ION_CYAN, fin);
+    Lines.stroke(fout * 3.2);
+    Lines.poly(e.x, e.y, 4, sz * 0.55 + finOut * sz * 0.75, 45 + finOut * 75);
+    Draw.color(COL_ANCIENT_GOLD, COL_ION_CYAN, fin);
+    Lines.stroke(fout * 1.8);
+    Lines.poly(e.x, e.y, 6, sz * 0.45 + finOut * sz * 0.65, -finOut * 60);
+
+    for (var i = 0; i < 4; i++) {
+        var a = i * 90 + finOut * 40;
+        Draw.color(Color.white, COL_ION_CYAN, fin);
+        Drawf.tri(e.x, e.y, 3.6 * fout, sz * 1.25 * fout, a);
+    }
+    Drawf.light(e.x, e.y, sz * 1.6 * fout, COL_ION_CYAN, 0.75);
+    Draw.reset();
+}));
+
+var ionChainArcFx = new Effect(18, 260, cons(function(e) {
+    if (e.data == null) return;
+    var fin = e.fin();
+    var fout = e.fout();
+    var tx = e.data.x;
+    var ty = e.data.y;
+    var dx = tx - e.x;
+    var dy = ty - e.y;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) return;
+    var nx = -dy / len;
+    var ny = dx / len;
+    var segs = 6;
+    var px = e.x;
+    var py = e.y;
+    var seed = e.id * 23;
+
+    for (var i = 1; i <= segs; i++) {
+        var frac = i / segs;
+        var jitter = (i === segs) ? 0 : (Mathf.sin(seed + i * 5.3) * 11.0);
+        var cx = e.x + dx * frac + nx * jitter;
+        var cy = e.y + dy * frac + ny * jitter;
+        Draw.color(COL_ION_CYAN, COL_ANCIENT_GOLD, fin);
+        Lines.stroke(fout * 3.8);
+        Lines.line(px, py, cx, cy);
+        Draw.color(Color.white, fout);
+        Lines.stroke(fout * 1.5);
+        Lines.line(px, py, cx, cy);
+        px = cx;
+        py = cy;
+    }
+    Draw.color(Color.white, COL_ION_CYAN, fin);
+    Fill.poly(tx, ty, 4, 5.0 * fout, 45);
     Draw.reset();
 }));
 
@@ -623,14 +935,20 @@ function dealVoidTrueDamage(unit, amount) {
     }
 }
 
-// Void Siphon: heals Ancient Sovereign hull & shield on landed Apex Reaper hits / Executes
-function siphonSovereign(sourceBuild, hullHeal, shieldHeal) {
+// Void Siphon: heals Ancient Sovereign hull & shield + fires visible Void Siphon Tether from enemy -> Sovereign!
+function siphonSovereign(sourceBuild, hullHeal, shieldHeal, fromX, fromY, chance) {
     if (!isSovereignUnit(sourceBuild) || !isEntityAlive(sourceBuild)) return;
     if (hullHeal > 0 && sourceBuild.health < sourceBuild.maxHealth) {
         sourceBuild.health = Math.min(sourceBuild.maxHealth, sourceBuild.health + hullHeal);
     }
     if (shieldHeal > 0) {
         sourceBuild.shield = Math.min(220000, sourceBuild.shield + shieldHeal);
+    }
+    if (!Vars.headless && fromX != null && fromY != null && Mathf.chance(chance != null ? chance : 0.65)) {
+        var rot = sourceBuild.rotation - 90;
+        var coreX = sourceBuild.x + Angles.trnsx(rot, 0, -23.0);
+        var coreY = sourceBuild.y + Angles.trnsy(rot, 0, -23.0);
+        voidSiphonBeamFx.at(fromX, fromY, 0, COL_VOID_BRIGHT, { x: coreX, y: coreY });
     }
 }
 
@@ -690,11 +1008,12 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
     if (unit.health <= unit.maxHealth * execPct) {
         var ux = unit.x;
         var uy = unit.y;
+        var uSize = unit.hitSize || 24;
         var depth = chainDepth || 0;
 
         if (!Vars.headless) {
-            executeEffect.at(ux, uy);
-            Effect.shake(9, 26, ux, uy);
+            executeEffect.at(ux, uy, uSize);
+            Effect.shake(Math.min(18, 9 + uSize * 0.06), 30, ux, uy);
             executeSfx.at(ux, uy, Mathf.random(0.94, 1.08), depth > 0 ? 0.75 : 1.0);
         }
         delete unitDots[String(unit.id)];
@@ -707,7 +1026,7 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
             if (st) {
                 st.executes += 1;
                 addHitStacks(sourceBuild, 3);
-                siphonSovereign(sourceBuild, 45000, 45000);
+                siphonSovereign(sourceBuild, 45000, 45000, ux, uy, 1.0);
                 snap = computeScalingStats(st, sourceBuild);
                 // Tier 3+: Trigger 3-second Execute Frenzy (+45% fire rate!)
                 if (snap.tier >= 3) {
@@ -955,7 +1274,12 @@ var plasmaLanceBullet = extend(RailBulletType, {
             if (unit.dead) return;
 
             var fromSov = isSovereignUnit(snap.sourceBuild);
-            if (fromSov) siphonSovereign(snap.sourceBuild, 3200, 4200);
+            if (fromSov) siphonSovereign(snap.sourceBuild, 3200, 4200, unit.x, unit.y, 1.0);
+
+            if (!Vars.headless) {
+                var gateRad = Math.max(28, Math.min(130, (unit.hitSize || 24) * 0.72));
+                lanceGateImpactFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, snap.glowColor, { rad: gateRad });
+            }
 
             // 1.5x Current-HP% hit damage (with Void True Pierce on boss-tier Ancient Sovereign!)
             var curDmg = unit.health * snap.currentHpPct * 1.5;
@@ -1027,7 +1351,13 @@ function makeScalingBullet(opts) {
                 if (unit.dead) return;
 
                 var fromSov = isSovereignUnit(snap.sourceBuild);
-                if (fromSov) siphonSovereign(snap.sourceBuild, 1600, 2200);
+                if (fromSov) siphonSovereign(snap.sourceBuild, 1600, 2200, unit.x, unit.y, 0.72);
+
+                // Special On-Hit Animation: Void Dimension-Slash tearing right across the struck enemy!
+                if (!Vars.headless) {
+                    var slashRad = Math.max(22, Math.min(125, (unit.hitSize || 20) * 0.68));
+                    voidSlashHitFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, fromSov ? COL_VOID_BRIGHT : snap.glowColor, { rad: slashRad });
+                }
 
                 // 1) Current Health Damage (boss-tier Sovereign converts 35% into armor/cap-piercing Void True Damage!)
                 var curPct = snap.currentHpPct * opts.curHpMult;
@@ -2173,17 +2503,23 @@ var solarLanceBullet = extend(BasicBulletType, {
 
     hitEntity: function(b, entity, health) {
         this.super$hitEntity(b, entity, health);
+        var hadShield = false;
         if (entity instanceof Unit && !entity.dead) {
             // 2.2x bonus shield disruption against boss shields (like Nucleoid & Pester!)
             if (entity.shield > 0) {
+                hadShield = true;
                 var shDmg = Math.min(entity.shield, 920);
                 entity.shield -= shDmg;
                 entity.shieldAlpha = 1.0;
             }
+            if (!Vars.headless) {
+                var solRad = Math.max(26, Math.min(130, (entity.hitSize || 24) * 0.72));
+                solarShieldBreakFx.at(entity.x, entity.y, b != null ? b.rotation() : 0, COL_ANCIENT_GOLD, { rad: solRad, shielded: hadShield });
+            }
         }
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
-            siphonSovereign(b.owner, 520, 750);
+            siphonSovereign(b.owner, 520, 750, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.45);
         }
     }
 });
@@ -2246,8 +2582,12 @@ var chronoSwarmMissile = extend(BasicBulletType, {
         this.super$hitEntity(b, entity, health);
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
-            siphonSovereign(b.owner, 300, 420);
+            siphonSovereign(b.owner, 300, 420, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
             if (entity instanceof Unit && !entity.dead) {
+                if (!Vars.headless) {
+                    var cRad = Math.max(20, Math.min(105, (entity.hitSize || 20) * 0.65));
+                    chronoLockHitFx.at(entity.x, entity.y, 0, COL_ANCIENT_ORANGE, { rad: cRad });
+                }
                 var st = getTurretState(b.owner);
                 var snap = computeScalingStats(st, b.owner);
                 var dot = applyVoidStacks(entity, snap, 0.9, 0.01, 240, 1);
@@ -2284,7 +2624,7 @@ chronoSwarmMissile.hitSound = swarmHitSfx;
 chronoSwarmMissile.hitSoundVolume = 0.55;
 chronoSwarmMissile.hitShake = 2.4;
 
-// Weapon 4 Bullet: Instant Piercing Ion-Disruptor Rail Beam (Electric Arcs + Shield Disrupt!)
+// Weapon 4 Bullet: Instant Piercing Ion-Disruptor Rail Beam (Electric Cage + Forked Chain-Lightning Arcs!)
 var ionDisruptorBeam = extend(RailBulletType, {
     hitEntity: function(b, entity, health) {
         this.super$hitEntity(b, entity, health);
@@ -2295,13 +2635,36 @@ var ionDisruptorBeam = extend(RailBulletType, {
                 entity.shield -= sh;
                 entity.shieldAlpha = 1.0;
             }
+            if (!Vars.headless) {
+                var iRad = Math.max(22, Math.min(110, (entity.hitSize || 22) * 0.68));
+                ionCageHitFx.at(entity.x, entity.y, 0, COL_ION_CYAN, { rad: iRad });
+            }
+            // Forked Ion Chain-Lightning to up to 2 nearby enemies!
+            if (b != null && b.team != null) {
+                var chained = [];
+                Units.nearbyEnemies(b.team, entity.x, entity.y, 145, cons(function(other) {
+                    if (other != null && !other.dead && other.id !== entity.id && chained.length < 2) {
+                        chained.push(other);
+                    }
+                }));
+                for (var ci = 0; ci < chained.length; ci++) {
+                    var target = chained[ci];
+                    if (target.dead) continue;
+                    if (!Vars.headless) {
+                        ionChainArcFx.at(entity.x, entity.y, 0, COL_ION_CYAN, { x: target.x, y: target.y });
+                    }
+                    if (target.shield > 0) {
+                        target.shield = Math.max(0, target.shield - 240);
+                        target.shieldAlpha = 1.0;
+                    }
+                    target.damage(120);
+                    target.apply(StatusEffects.shocked, 45);
+                }
+            }
         }
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
-            siphonSovereign(b.owner, 260, 380);
-            if (Mathf.chance(0.45)) {
-                playLayeredSfx(b.x, b.y, ionHitSfx, 1.35, 0.35, null, 1, 0);
-            }
+            siphonSovereign(b.owner, 260, 380, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
         }
     }
 });
