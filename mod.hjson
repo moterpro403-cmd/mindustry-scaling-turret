@@ -9,5 +9,5 @@ Adds the [accent]Apex Reaper[] 4x4 early-game scaling turret and the New Horizon
 - Direct hits deal [gold]% Current Health[] damage; stacking [violet]Void Corrosion[] DoT deals [white]% Max Health True Damage[] (ignores armor) with live status VFX & crimson execute reticle.
 - [gold]Ancient Sovereign[] colossal super-dreadnought (bigger than Nucleoid, buildable via [gold]Ancient Ship Dock[]) balanced for a [scarlet]High-Diff 1v1 vs Nucleoid[], compensated by [gold]Apex Stat-Steal Assimilation[] (T1-T3 flat, T4-Nucleoid %). Armed with [gold]5 unique animated weapon systems (9 turrets)[] with authentic New Horizon Ancient-class attack animations (Black-Core Shuttle Space-Rift Slashes, InstHit/SharpBlast diamond bursts, Void Dimension-Slash, Shield-Shatter, Chrono-Lock, Ion-Cage Chain Lightning, Guillotine Execute), Void Singularity Shockwave Pulse, and 11 Public Domain sci-fi .ogg SFX.
 '''
-version: "2.10.0"
+version: "2.11.0"
 minGameVersion: "136"

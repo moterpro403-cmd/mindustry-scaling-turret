@@ -563,145 +563,264 @@ var tierUpEffect = new Effect(60, 280, cons(function(e) {
     Draw.reset();
 }));
 
-// Signature 2-Stage Execute Guillotine Finisher (scales dynamically with target hitSize via e.rotation!)
-var executeEffect = new Effect(84, 520, cons(function(e) {
+// ============================================================================
+// HIGH-EFFORT NEW HORIZON CINEMATIC BOSS ATTACK PRIMITIVES (v2.11.0 — GPU-Light!)
+// ============================================================================
+
+// 1. Screen-Spanning Crimson/Violet/Gold BLACK-CORE World-Cleaver Space-Tear Slash!
+function drawWorldCleaverSlash(x, y, ang, halfLen, halfW, outerCol, fin, fout) {
+    var snap = Interp.pow3Out.apply(Mathf.clamp(fin * 7.5, 0, 1));
+    var curLen = halfLen * (0.28 + 0.72 * snap);
+    var wFade = Interp.pow2Out.apply(fout);
+    var w = halfW * wFade;
+    if (w < 0.3) return;
+
+    // Layer 1: Wide additive outer energy corridor glow
+    Draw.z(Layer.effect + 0.04);
+    Draw.blend(Blending.additive);
+    Tmp.c1.set(outerCol != null ? outerCol : COL_CRIMSON);
+    Tmp.c1.a = Mathf.clamp(fout * 0.58, 0, 1);
+    Draw.color(Tmp.c1);
+    Drawf.tri(x, y, w * 3.0, curLen * 1.06, ang);
+    Drawf.tri(x, y, w * 3.0, curLen * 1.06, ang + 180);
+    Draw.blend();
+
+    // Layer 2: Crisp blazing outer rim sheath
+    Draw.z(Layer.effect + 0.06);
+    Draw.color(outerCol != null ? outerCol : COL_CRIMSON, Color.white, fout * 0.42);
+    Drawf.tri(x, y, w * 1.55, curLen, ang);
+    Drawf.tri(x, y, w * 1.55, curLen, ang + 180);
+
+    // Layer 3: Blinding white-hot inner edge
+    Draw.color(Color.white, Mathf.clamp(fout * 1.1, 0, 1));
+    Drawf.tri(x, y, w * 0.96, curLen * 0.97, ang);
+    Drawf.tri(x, y, w * 0.96, curLen * 0.97, ang + 180);
+
+    // Layer 4: Signature PITCH-BLACK Void Rift Canyon slicing straight through the center!
+    Draw.z(Layer.effect + 0.09);
+    Draw.color(Color.black, Mathf.clamp(fout * 1.5, 0, 1));
+    Drawf.tri(x, y, w * 0.62, curLen * 0.94, ang);
+    Drawf.tri(x, y, w * 0.62, curLen * 0.94, ang + 180);
+}
+
+// 2. Twin Parallel Golden/Cyan Pylon Beams with Glowing End-Orbs & Crackling Lightning Arcs!
+function drawTwinPylonGate(x, y, ang, halfLen, gap, col, seed, fin, fout) {
+    var snap = Interp.pow3Out.apply(Mathf.clamp(fin * 6.0, 0, 1));
+    var curHalf = halfLen * (0.35 + 0.65 * snap);
+    var curGap = gap * (0.75 + 0.25 * fin);
+    var ux = Angles.trnsx(ang, 1);
+    var uy = Angles.trnsy(ang, 1);
+    var nx = -uy;
+    var ny = ux;
+    var beamCol = col != null ? col : COL_ANCIENT_GOLD;
+
+    Draw.z(Layer.effect + 0.03);
+    // Draw both parallel pylon rails + 4 blazing starburst end-orbs!
+    for (var s = -1; s <= 1; s += 2) {
+        var bx = x + nx * (curGap * s);
+        var by = y + ny * (curGap * s);
+        var x1 = bx - ux * curHalf;
+        var y1 = by - uy * curHalf;
+        var x2 = bx + ux * curHalf;
+        var y2 = by + uy * curHalf;
+
+        // Soft outer additive beam aura
+        Draw.blend(Blending.additive);
+        Tmp.c1.set(beamCol);
+        Tmp.c1.a = Mathf.clamp(fout * 0.50, 0, 1);
+        Draw.color(Tmp.c1);
+        Lines.stroke(fout * 11.0);
+        Lines.line(x1, y1, x2, y2);
+        Draw.blend();
+
+        // Crisp golden/cyan beam + white-hot core line
+        Draw.color(beamCol, Color.white, fout * 0.45);
+        Lines.stroke(fout * 4.8);
+        Lines.line(x1, y1, x2, y2);
+        Draw.color(Color.white, Mathf.clamp(fout * 1.15, 0, 1));
+        Lines.stroke(fout * 2.2);
+        Lines.line(x1, y1, x2, y2);
+
+        // Glowing pylon orb anchors at BOTH ends of each rail!
+        var orbR = (5.5 + 3.5 * fout) * snap;
+        drawAdditiveGlow(x1, y1, orbR * 3.4, beamCol, fout * 0.62);
+        drawAdditiveGlow(x2, y2, orbR * 3.4, beamCol, fout * 0.62);
+        Draw.color(beamCol, fout);
+        Fill.circle(x1, y1, orbR * 1.25);
+        Fill.circle(x2, y2, orbR * 1.25);
+        Draw.color(Color.white, fout);
+        Fill.circle(x1, y1, orbR * 0.72);
+        Fill.circle(x2, y2, orbR * 0.72);
+    }
+
+    // Crackling jagged electric arcs jumping across the gap between the twin pylon rails!
+    var arcCount = 6;
+    var flick = Math.floor(Time.time * 0.35);
+    for (var a = 0; a < arcCount; a++) {
+        var frac = -0.78 + (1.56 * a / (arcCount - 1));
+        var along = curHalf * frac;
+        var ax1 = x + ux * along - nx * curGap;
+        var ay1 = y + uy * along - ny * curGap;
+        var ax2 = x + ux * along + nx * curGap;
+        var ay2 = y + uy * along + ny * curGap;
+
+        var px = ax1;
+        var py = ay1;
+        var segs = 4;
+        for (var j = 1; j <= segs; j++) {
+            var u = j / segs;
+            var jit = (j === segs) ? 0 : Mathf.sin(seed * 13.7 + a * 29.3 + j * 11.1 + flick * 5.7) * (curGap * 0.55);
+            var cx = Mathf.lerp(ax1, ax2, u) + ux * jit;
+            var cy = Mathf.lerp(ay1, ay2, u) + uy * jit;
+            Draw.color(beamCol, Color.white, 0.55);
+            Draw.alpha(fout * 0.85);
+            Lines.stroke(fout * 1.8);
+            Lines.line(px, py, cx, cy);
+            px = cx;
+            py = cy;
+        }
+    }
+}
+
+// 3. Overexposed White-Hot Supernova Core + Concentric Targeting Reticle!
+function drawSupernovaCore(x, y, rad, outerCol, fin, fout) {
+    var finOut = Interp.pow3Out.apply(fin);
+    var col = outerCol != null ? outerCol : COL_CRIMSON;
+    var coreR = rad * (0.35 + 0.65 * Interp.pow2Out.apply(Mathf.clamp(fin * 5, 0, 1))) * fout;
+
+    Draw.z(Layer.effect + 0.05);
+    drawAdditiveGlow(x, y, rad * 1.85 * fout, col, fout * 0.72);
+    drawAdditiveGlow(x, y, rad * 1.15 * fout, Color.white, fout * 0.65);
+
+    // Blinding white-hot sun core
+    Draw.color(col, Color.white, 0.55);
+    Fill.circle(x, y, coreR * 1.18);
+    Draw.color(Color.white, Mathf.clamp(fout * 1.25, 0, 1));
+    Fill.circle(x, y, coreR * 0.86);
+
+    // Crisp concentric crimson/violet targeting reticle rings + 4 ticks
+    var ring1 = rad * (0.95 + 0.75 * finOut);
+    var ring2 = rad * (1.35 + 0.95 * finOut);
+    Draw.color(col, Color.white, fout * 0.45);
+    Lines.stroke(fout * 2.4);
+    Lines.circle(x, y, ring1);
+    Lines.stroke(fout * 1.4);
+    Lines.circle(x, y, ring2);
+    for (var i = 0; i < 4; i++) {
+        var ta = i * 90 + 45 + finOut * 28;
+        var tx = x + Angles.trnsx(ta, ring1);
+        var ty = y + Angles.trnsy(ta, ring1);
+        Drawf.tri(tx, ty, 4.0 * fout, 16.0 * fout, ta + 180);
+    }
+}
+
+// Signature 2-Stage Execute Guillotine Finisher (Screen-Spanning World-Cleaver X + Twin Pylons + Supernova!)
+var executeEffect = new Effect(92, 2400, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
-    var targetScale = Math.max(36, Math.min(180, e.rotation > 10 ? e.rotation * 0.85 : 58));
+    var targetScale = Math.max(44, Math.min(180, e.rotation > 10 ? e.rotation * 0.95 : 68));
 
-    if (fin < 0.26) {
+    if (fin < 0.24) {
         // STAGE 1: 4 Colossal Crimson-Gold Guillotine Blades slam INWARD + Singularity Collapse!
-        var p1 = fin / 0.26;
+        var p1 = fin / 0.24;
         var p1In = Interp.pow3In.apply(p1);
         var p1Out = 1.0 - p1In;
-        var sealR = targetScale * (1.55 - 0.65 * p1In);
+        var sealR = targetScale * (1.65 - 0.72 * p1In);
 
-        drawAdditiveGlow(e.x, e.y, sealR * 1.15, COL_CRIMSON, 0.35 + p1 * 0.45);
+        drawAdditiveGlow(e.x, e.y, sealR * 1.25, COL_CRIMSON, 0.40 + p1 * 0.48);
 
-        // Ancient Crimson-Gold Lock-On Seal tightening onto target
         Draw.color(COL_CRIMSON, COL_APEX_GOLD, p1 * 0.6);
-        Lines.stroke(2.2 + p1 * 4.0);
+        Lines.stroke(2.4 + p1 * 4.2);
         Lines.circle(e.x, e.y, sealR);
-        Lines.stroke(1.6 + p1 * 2.4);
+        Lines.stroke(1.8 + p1 * 2.6);
         Lines.poly(e.x, e.y, 4, sealR * 0.92, 45 + p1 * 45);
         Lines.poly(e.x, e.y, 6, sealR * 1.08, -p1 * 60);
 
-        // 4 Massive Guillotine Energy Blades slamming inward through the center!
-        var bladeDist = targetScale * (1.85 * p1Out + 0.08);
-        var bladeLen = targetScale * (0.7 + 0.9 * p1);
+        var bladeDist = targetScale * (2.0 * p1Out + 0.08);
+        var bladeLen = targetScale * (0.8 + 1.1 * p1);
         for (var b = 0; b < 4; b++) {
             var ba = b * 90 + 45;
             var bx = e.x + Angles.trnsx(ba, bladeDist);
             var by = e.y + Angles.trnsy(ba, bladeDist);
-            Draw.color(COL_CRIMSON, Color.white, p1 * 0.5);
-            Drawf.tri(bx, by, 7.5 + p1 * 5.0, bladeLen, ba + 180);
+            Draw.color(COL_CRIMSON, Color.white, p1 * 0.55);
+            Drawf.tri(bx, by, 8.5 + p1 * 6.0, bladeLen, ba + 180);
             Draw.color(Color.white);
-            Drawf.tri(bx, by, 3.2 + p1 * 2.5, bladeLen * 0.72, ba + 180);
+            Drawf.tri(bx, by, 3.6 + p1 * 2.8, bladeLen * 0.75, ba + 180);
         }
 
-        // Collapsing pitch-black singularity orb
         Draw.color(Color.white);
-        Fill.circle(e.x, e.y, targetScale * 0.26 * p1);
+        Fill.circle(e.x, e.y, targetScale * 0.30 * p1);
         Draw.color(Color.black);
-        Fill.circle(e.x, e.y, targetScale * 0.20 * p1);
-        Drawf.light(e.x, e.y, sealR * 1.6, COL_CRIMSON, 0.85);
+        Fill.circle(e.x, e.y, targetScale * 0.23 * p1);
+        Drawf.light(e.x, e.y, sealR * 1.8, COL_CRIMSON, 0.9);
     } else {
-        // STAGE 2: REALITY SHATTERS — Colossal Supernova Shockwave + 8-Point crossSpin + 28 Crystal Shards!
-        var p2 = (fin - 0.26) / 0.74;
+        // STAGE 2: REALITY SHATTERS — 2,000-wu Screen-Spanning World-Cleaver X + Twin Golden Pylon Gate + White-Hot Supernova!
+        var p2 = (fin - 0.24) / 0.76;
         var p2Out = 1.0 - p2;
         var finOut = Interp.circleOut.apply(p2);
-        var rotSpin = Interp.pow3In.apply(p2Out);
-        var extend = Mathf.curve(p2, 0, 0.06);
-        var rad = targetScale * 0.25 + finOut * (targetScale * 2.15);
+        var rad = targetScale * 0.35 + finOut * (targetScale * 2.35);
 
-        drawAdditiveGlow(e.x, e.y, rad * 1.35, COL_CRIMSON, p2Out * 0.78);
+        // Twin Golden Pylon Lightning-Gate snapping vertically across the kill zone!
+        drawTwinPylonGate(e.x, e.y, 90 + (e.id % 5) * 8 - 16, Math.max(210, targetScale * 2.5), 22, COL_ANCIENT_GOLD, e.id + 5, p2, p2Out);
 
-        // Expanding triple shockwave rings + counter-rotating Ancient glyphs
+        // Overexposed White-Hot Supernova Sun + Concentric Crimson Reticle!
+        drawSupernovaCore(e.x, e.y, Math.max(78, targetScale * 1.15), COL_CRIMSON, p2, p2Out);
+
+        // TWO Colossal 2,000-wu Screen-Spanning Crimson-Black World-Cleaver Slashes in an X!
+        drawWorldCleaverSlash(e.x, e.y, 38 + (e.id % 7) * 4, 1020, 22, COL_CRIMSON, p2, p2Out);
+        drawWorldCleaverSlash(e.x, e.y, 128 + (e.id % 7) * 4, 720, 14, COL_VOID_BRIGHT, p2, p2Out * 0.88);
+
+        // Expanding shockwave rings + Ancient glyphs
+        Draw.z(Layer.effect + 0.04);
         Draw.color(Color.white, COL_CRIMSON, p2 * 0.85);
-        Lines.stroke(p2Out * 8.5);
+        Lines.stroke(p2Out * 7.5);
         Lines.circle(e.x, e.y, rad);
         Draw.color(COL_APEX_GOLD, COL_CRIMSON, p2);
-        Lines.stroke(p2Out * 4.2);
-        Lines.circle(e.x, e.y, rad * 0.74);
         Lines.stroke(p2Out * 3.6);
-        Lines.poly(e.x, e.y, 4, rad * 0.90, 45 + finOut * 75);
-        Lines.stroke(p2Out * 2.4);
-        Lines.poly(e.x, e.y, 6, rad * 0.65, -finOut * 95);
+        Lines.poly(e.x, e.y, 4, rad * 0.90, 45 + finOut * 65);
 
-        // Giant counter-spinning 8-point crossSpin reality-shatter blades!
-        for (var i = 0; i < 4; i++) {
-            var ang1 = 45 + i * 90 + 145 * rotSpin;
-            Draw.color(COL_CRIMSON, Color.white, p2Out * 0.5);
-            Drawf.tri(e.x, e.y, 9.5 * p2Out, (targetScale * 0.5 + targetScale * 1.75 * extend) * p2Out, ang1);
-            Draw.color(Color.white, p2Out);
-            Drawf.tri(e.x, e.y, 4.2 * p2Out, (targetScale * 0.3 + targetScale * 1.05 * extend) * p2Out, ang1);
-
-            var ang2 = i * 90 - 180 * rotSpin;
-            Draw.color(COL_VOID_BRIGHT, COL_APEX_GOLD, p2);
-            Drawf.tri(e.x, e.y, 6.0 * p2Out, (targetScale * 0.3 + targetScale * 1.05 * extend) * p2Out, ang2);
-        }
-
-        // Blazing white-crimson rim -> pitch-black singularity implosion core!
-        Draw.color(COL_CRIMSON, Color.white, p2Out * 0.55);
-        Fill.circle(e.x, e.y, p2Out * targetScale * 0.44);
-        Draw.color(Color.white);
-        Fill.circle(e.x, e.y, p2Out * targetScale * 0.32);
-        Draw.color(Color.black);
-        Fill.circle(e.x, e.y, p2Out * targetScale * 0.24);
-
-        // 28 double-ended crystal energy shards blasting outward
-        Angles.randLenVectors(e.id, 28, targetScale * 0.25 + finOut * (targetScale * 2.2), new Floatc2({
+        // 18 double-ended dark-core reality shards blasting outward
+        Angles.randLenVectors(e.id, 18, targetScale * 0.3 + finOut * (targetScale * 2.2), new Floatc2({
             get: function(x, y) {
                 var a = Mathf.angle(x, y);
                 Draw.color(COL_VOID_BRIGHT, COL_CRIMSON, p2);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 5.2, p2Out * 20.0, a);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 5.2, p2Out * 7.5, a + 180);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 5.2, p2Out * 22.0, a);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 5.2, p2Out * 8.0, a + 180);
                 Draw.color(Color.black);
-                Drawf.tri(e.x + x, e.y + y, p2Out * 2.2, p2Out * 10.0, a);
+                Drawf.tri(e.x + x, e.y + y, p2Out * 2.2, p2Out * 11.0, a);
             }
         }));
-        Drawf.light(e.x, e.y, rad * 1.7 * p2Out, COL_CRIMSON, 0.92);
+        Drawf.light(e.x, e.y, rad * 1.9 * p2Out, COL_CRIMSON, 0.95);
     }
     Draw.reset();
 }));
 
-// --- 6 UNMISTAKABLE SPECIAL ON-HIT ANIMATIONS (Centered on Struck Enemy, Scaled to Boss Size!) ---
+// --- 6 HIGH-EFFORT CINEMATIC ON-HIT ANIMATIONS (Scaled to Boss Size, Zero-Lag Primitives!) ---
 
-// 1. Void Dimension-Slash: Razor-sharp spatial tear slashing right across the struck enemy!
-var voidSlashHitFx = new Effect(28, 280, cons(function(e) {
+// 1. Dorsal Apex Reaper Shells — Massive 440–760 wu Black-Core Crimson-Violet Dimension-Slash!
+var voidSlashHitFx = new Effect(34, 1100, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.pow3Out);
-    var extend = Mathf.curve(fin, 0, 0.10);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 28;
-    var slashAng = e.rotation + ((e.id % 2 === 0) ? 38 : -38);
-    var slashLen = sz * (1.25 + 1.15 * extend);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 34;
+    var slashAng = e.rotation + ((e.id % 2 === 0) ? 36 : -36);
+    var halfLen = Math.max(180, Math.min(390, sz * 4.4));
+    var halfW = Math.max(8.5, Math.min(16.0, sz * 0.16));
 
-    drawAdditiveGlow(e.x, e.y, sz * 1.15, e.color, fout * 0.55);
+    // Massive Black-Core Spatial Rift Slash cutting far across the target!
+    drawWorldCleaverSlash(e.x, e.y, slashAng, halfLen, halfW, e.color != null ? e.color : COL_VOID_BRIGHT, fin, fout);
 
-    // Outer crimson-violet spatial rift slash
-    Draw.color(e.color, COL_CRIMSON, fin * 0.7);
-    Drawf.tri(e.x, e.y, 7.5 * fout, slashLen, slashAng);
-    Drawf.tri(e.x, e.y, 7.5 * fout, slashLen, slashAng + 180);
-
-    // Secondary cross-cut micro-slash
+    // Crisp golden cross-cut flare + blinding flash core + diamond reticle
+    Draw.z(Layer.effect + 0.07);
     Draw.color(COL_APEX_GOLD, e.color, fin);
-    Drawf.tri(e.x, e.y, 3.6 * fout, slashLen * 0.52, slashAng + 90);
-    Drawf.tri(e.x, e.y, 3.6 * fout, slashLen * 0.52, slashAng - 90);
-
-    // Blazing white blade edge + pitch-black void tear seam down the center!
+    Drawf.tri(e.x, e.y, halfW * 0.55 * fout, halfLen * 0.34, slashAng + 90);
+    Drawf.tri(e.x, e.y, halfW * 0.55 * fout, halfLen * 0.34, slashAng - 90);
     Draw.color(Color.white, fout);
-    Drawf.tri(e.x, e.y, 3.4 * fout, slashLen * 0.86, slashAng);
-    Drawf.tri(e.x, e.y, 3.4 * fout, slashLen * 0.86, slashAng + 180);
-    Draw.color(Color.black);
-    Drawf.tri(e.x, e.y, 1.8 * fout, slashLen * 0.62, slashAng);
-    Drawf.tri(e.x, e.y, 1.8 * fout, slashLen * 0.62, slashAng + 180);
-
-    // Expanding rift diamond ring
+    Fill.circle(e.x, e.y, sz * 0.34 * fout);
     Draw.color(Color.white, e.color, fin);
     Lines.stroke(fout * 2.4);
-    Lines.poly(e.x, e.y, 4, sz * 0.35 + finOut * sz * 0.95, slashAng + 45);
-    Drawf.light(e.x, e.y, slashLen * 1.2 * fout, e.color, 0.75);
+    Lines.poly(e.x, e.y, 4, sz * 0.45 + finOut * sz * 1.1, slashAng + 45);
+    Drawf.light(e.x, e.y, halfLen * 0.75 * fout, e.color, 0.8);
     Draw.reset();
 }));
 
@@ -739,7 +858,6 @@ var voidSiphonBeamFx = new Effect(24, 900, cons(function(e) {
         py = cy;
     }
 
-    // Bright traveling energy orb racing from enemy -> Sovereign Void Core!
     var orbU = Interp.pow2Out.apply(fin);
     var orbArc = Math.sin(orbU * Math.PI) * curveAmp;
     var ox = e.x + dx * orbU + nx * orbArc;
@@ -751,69 +869,60 @@ var voidSiphonBeamFx = new Effect(24, 900, cons(function(e) {
     Draw.reset();
 }));
 
-// 3. Central Plasma Lance — Ancient Rune Gate Piercing Rupture right through the struck target!
-var lanceGateImpactFx = new Effect(46, 360, cons(function(e) {
+// 3. Central Plasma Lance — COLOSSAL 1,800-wu SCREEN-SPANNING WORLD-CLEAVER SLASH + White-Hot Supernova!
+var lanceGateImpactFx = new Effect(58, 2200, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
-    var rotSpin = e.fout(Interp.pow3In);
-    var extend = Mathf.curve(fin, 0, 0.06);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 42;
-    var rad = sz * 0.45 + finOut * (sz * 1.65);
+    var sz = (e.data && e.data.rad) ? e.data.rad : 54;
+    var rad = sz * 0.5 + finOut * (sz * 1.85);
+    var cleaveAng = e.rotation + ((e.id % 2 === 0) ? 42 : -42);
 
-    drawAdditiveGlow(e.x, e.y, rad * 1.3, COL_CRIMSON, fout * 0.68);
+    // Blinding White-Hot Supernova Core + Crimson Targeting Rings!
+    drawSupernovaCore(e.x, e.y, Math.max(64, sz * 1.05), COL_CRIMSON, fin, fout);
 
-    // Double counter-rotating Ancient Rune Gate hexagons + shockwave circle
-    Draw.color(Color.white, COL_CRIMSON, fin * 0.8);
-    Lines.stroke(fout * 5.2);
-    Lines.circle(e.x, e.y, rad);
-    Lines.stroke(fout * 3.0);
-    Lines.poly(e.x, e.y, 6, rad * 0.90, e.rotation + finOut * 85);
-    Draw.color(COL_APEX_GOLD, COL_VOID_BRIGHT, fin);
+    // COLOSSAL 1,800-wu SCREEN-SPANNING CRIMSON-BLACK WORLD-CLEAVER SLASH!
+    drawWorldCleaverSlash(e.x, e.y, cleaveAng, 920, 20, COL_CRIMSON, fin, fout);
+    // Secondary violet cross-slash along the lance trajectory
+    drawWorldCleaverSlash(e.x, e.y, e.rotation, 420, 10.5, COL_VOID_BRIGHT, fin, fout * 0.85);
+
+    // Counter-rotating Ancient Rune Gate hexagons
+    Draw.z(Layer.effect + 0.04);
+    Draw.color(COL_APEX_GOLD, COL_CRIMSON, fin);
+    Lines.stroke(fout * 3.2);
+    Lines.poly(e.x, e.y, 6, rad * 0.92, e.rotation + finOut * 75);
     Lines.stroke(fout * 2.2);
-    Lines.poly(e.x, e.y, 4, rad * 0.72, e.rotation - finOut * 110 + 45);
+    Lines.poly(e.x, e.y, 4, rad * 0.72, e.rotation - finOut * 95 + 45);
 
-    // Giant 8-point counter-spinning crossSpin spears blasting through the target!
-    for (var i = 0; i < 4; i++) {
-        var a1 = e.rotation + i * 90 + 45 + 125 * rotSpin;
-        Draw.color(COL_CRIMSON, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 6.8 * fout, (sz * 0.6 + sz * 1.65 * extend) * fout, a1);
-        Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 3.0 * fout, (sz * 0.3 + sz * 0.95 * extend) * fout, a1);
-    }
-
-    // Directional exit-side rupture spike + dark event-horizon center
-    Draw.color(Color.white, COL_APEX_GOLD, fin * 0.6);
-    Drawf.tri(e.x, e.y, 9.5 * fout, sz * 2.2 * fout, e.rotation);
-    Drawf.tri(e.x, e.y, 6.5 * fout, sz * 1.1 * fout, e.rotation + 180);
-    Draw.color(Color.black);
-    Fill.circle(e.x, e.y, sz * 0.24 * fout);
-
-    Drawf.light(e.x, e.y, rad * 1.6 * fout, COL_CRIMSON, 0.85);
+    Drawf.light(e.x, e.y, rad * 2.0 * fout, COL_CRIMSON, 0.92);
     Draw.reset();
 }));
 
-// 4. Solar-Obliterator Shield-Shatter Hexagon & Golden Corona Collapse!
-var solarShieldBreakFx = new Effect(36, 300, cons(function(e) {
+// 4. Solar-Obliterator — TWIN GOLDEN PYLON LIGHTNING-GATE + Shield-Shatter Hexagon!
+var solarShieldBreakFx = new Effect(46, 1100, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
-    var extend = Mathf.curve(fin, 0, 0.08);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 36;
+    var sz = (e.data && e.data.rad) ? e.data.rad : 44;
     var shielded = !!(e.data && e.data.shielded);
-    var rad = sz * 0.5 + finOut * (sz * 1.25);
+    var rad = sz * 0.55 + finOut * (sz * 1.35);
+    var gateAng = e.rotation + 90 + ((e.id % 2 === 0) ? 14 : -14);
 
-    drawAdditiveGlow(e.x, e.y, rad * 1.25, COL_ANCIENT_GOLD, fout * 0.62);
+    // Signature SCREENSHOT Twin Parallel Golden Pylon Beams + 4 Orb Anchors + Crackling Lightning Arcs!
+    drawTwinPylonGate(e.x, e.y, gateAng, Math.max(175, Math.min(255, sz * 2.8)), 19, COL_ANCIENT_GOLD, e.id, fin, fout);
+
+    // Blazing white-gold central supernova core
+    drawSupernovaCore(e.x, e.y, Math.max(40, sz * 0.65), COL_ANCIENT_GOLD, fin, fout * 0.9);
 
     if (shielded) {
-        // Shattering Hexagonal Shield Dome + 6 outward-flying fractured hex-plates!
+        // Shattering Hexagonal Shield Dome + 6 fractured hex-plates!
+        Draw.z(Layer.effect + 0.06);
         Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.75);
         Lines.stroke(fout * 4.5);
         Lines.poly(e.x, e.y, 6, rad, finOut * 25);
         Draw.color(COL_ION_CYAN, COL_ANCIENT_GOLD, fin);
         Lines.stroke(fout * 2.6);
         Lines.poly(e.x, e.y, 6, rad * 0.78, -finOut * 35);
-
         for (var i = 0; i < 6; i++) {
             var a = i * 60 + 30 + finOut * 18;
             var dist = rad * (0.72 + 0.45 * finOut);
@@ -821,77 +930,63 @@ var solarShieldBreakFx = new Effect(36, 300, cons(function(e) {
             var py = e.y + Angles.trnsy(a, dist);
             Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
             Drawf.tri(px, py, 5.2 * fout, 18 * fout, a);
-            Drawf.tri(px, py, 4.2 * fout, 9 * fout, a + 180);
-        }
-    } else {
-        // Blazing Golden Solar Corona Collapse on hull!
-        Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-        Lines.stroke(fout * 4.0);
-        Lines.circle(e.x, e.y, rad);
-        Lines.stroke(fout * 2.2);
-        Lines.poly(e.x, e.y, 4, rad * 0.85, 45 + finOut * 65);
-        for (var j = 0; j < 4; j++) {
-            var ang = e.rotation + j * 90 + 45 + finOut * 55;
-            Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.45);
-            Drawf.tri(e.x, e.y, 5.8 * fout, (sz * 0.45 + sz * 1.35 * extend) * fout, ang);
-            Draw.color(Color.white, fout);
-            Drawf.tri(e.x, e.y, 2.5 * fout, (sz * 0.25 + sz * 0.75 * extend) * fout, ang);
         }
     }
-    Drawf.light(e.x, e.y, rad * 1.5 * fout, COL_ANCIENT_GOLD, 0.8);
+    Drawf.light(e.x, e.y, rad * 1.9 * fout, COL_ANCIENT_GOLD, 0.88);
     Draw.reset();
 }));
 
-// 5. Chrono-Swarm Stasis Diamond Lock & Fracture Animation!
-var chronoLockHitFx = new Effect(30, 220, cons(function(e) {
+// 5. Chrono-Swarm — Spinning Chrono-Clockwork Reticle + Crossed Golden-Black Space-Rift X!
+var chronoLockHitFx = new Effect(34, 640, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.pow2Out);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 24;
+    var sz = (e.data && e.data.rad) ? e.data.rad : 28;
+    var crossAng = (e.id * 37) % 180;
 
-    drawAdditiveGlow(e.x, e.y, sz * 1.1, COL_ANCIENT_ORANGE, fout * 0.5);
+    // Crossed Golden-Orange Black-Core Mini Space-Rift Slashes (260 wu X-tear!)
+    drawWorldCleaverSlash(e.x, e.y, crossAng + 45, Math.max(110, sz * 2.4), 7.5, COL_ANCIENT_ORANGE, fin, fout * 0.92);
+    drawWorldCleaverSlash(e.x, e.y, crossAng - 45, Math.max(110, sz * 2.4), 7.5, COL_ANCIENT_GOLD, fin, fout * 0.92);
 
-    // Clamping outer chrono-amber diamond + expanding inner void-violet diamond
-    var clampR = sz * (1.25 - 0.55 * finOut);
+    // Clamping Chrono-Clockwork Reticle + inward-snapping spikes
+    Draw.z(Layer.effect + 0.06);
+    var clampR = sz * (1.35 - 0.55 * finOut);
     Draw.color(COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, fin);
     Lines.stroke(fout * 3.0);
     Lines.poly(e.x, e.y, 4, clampR, 45 + finOut * 55);
-
-    Draw.color(COL_VOID_BRIGHT, COL_ANCIENT_ORANGE, fin);
-    Lines.stroke(fout * 2.2);
-    Lines.poly(e.x, e.y, 4, sz * 0.35 + finOut * sz * 0.95, -finOut * 65);
-
-    for (var i = 0; i < 4; i++) {
-        var a = i * 90 + 45;
-        var d = clampR + 3;
-        Draw.color(Color.white, COL_ANCIENT_ORANGE, fin);
-        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), 3.4 * fout, 11 * fout, a + 180);
-    }
+    Lines.spikes(e.x, e.y, clampR * 1.15, 14 * fout, 4, 45 + finOut * 45);
+    Draw.color(Color.white, fout);
+    Fill.circle(e.x, e.y, sz * 0.30 * fout);
     Draw.reset();
 }));
 
-// 6. Ion-Disruptor Electric Diamond Cage & Forked Chain-Lightning Arc!
-var ionCageHitFx = new Effect(24, 220, cons(function(e) {
+// 6. Ion-Disruptor — High-Voltage Cyan-Gold Twin Pylon Electric Cage & Forked Chain-Lightning!
+var ionCageHitFx = new Effect(30, 680, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.pow3Out);
-    var sz = (e.data && e.data.rad) ? e.data.rad : 26;
+    var sz = (e.data && e.data.rad) ? e.data.rad : 30;
+    var cageAng = (e.id * 53) % 180;
 
-    drawAdditiveGlow(e.x, e.y, sz * 1.15, COL_ION_CYAN, fout * 0.55);
+    // High-Voltage Cyan Twin Pylon Electric Gate snapping across the target!
+    drawTwinPylonGate(e.x, e.y, cageAng, Math.max(115, Math.min(175, sz * 2.4)), 14, COL_ION_CYAN, e.id + 17, fin, fout * 0.92);
 
+    // Rotating Hexagonal Ion Containment Cage with 6 glowing corner pylon orbs!
+    Draw.z(Layer.effect + 0.06);
+    var cageR = sz * 0.65 + finOut * sz * 0.85;
     Draw.color(Color.white, COL_ION_CYAN, fin);
-    Lines.stroke(fout * 3.2);
-    Lines.poly(e.x, e.y, 4, sz * 0.55 + finOut * sz * 0.75, 45 + finOut * 75);
-    Draw.color(COL_ANCIENT_GOLD, COL_ION_CYAN, fin);
-    Lines.stroke(fout * 1.8);
-    Lines.poly(e.x, e.y, 6, sz * 0.45 + finOut * sz * 0.65, -finOut * 60);
-
-    for (var i = 0; i < 4; i++) {
-        var a = i * 90 + finOut * 40;
-        Draw.color(Color.white, COL_ION_CYAN, fin);
-        Drawf.tri(e.x, e.y, 3.6 * fout, sz * 1.25 * fout, a);
+    Lines.stroke(fout * 3.0);
+    Lines.poly(e.x, e.y, 6, cageR, finOut * 55);
+    for (var i = 0; i < 6; i++) {
+        var a = i * 60 + finOut * 55;
+        var nx = e.x + Angles.trnsx(a, cageR);
+        var ny = e.y + Angles.trnsy(a, cageR);
+        Draw.color(COL_ION_CYAN, fout);
+        Fill.circle(nx, ny, 4.2 * fout);
+        Draw.color(Color.white, fout);
+        Fill.circle(nx, ny, 2.0 * fout);
     }
-    Drawf.light(e.x, e.y, sz * 1.6 * fout, COL_ION_CYAN, 0.75);
+    Drawf.light(e.x, e.y, cageR * 2.0 * fout, COL_ION_CYAN, 0.82);
     Draw.reset();
 }));
 
@@ -2775,60 +2870,54 @@ var voidPulseChargeFx = new Effect(32, 220, cons(function(e) {
     Draw.reset();
 }));
 
-var voidSingularityShockwaveFx = new Effect(75, 1150, cons(function(e) {
+var voidSingularityShockwaveFx = new Effect(82, 2200, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
-    var rotSpin = e.fout(Interp.pow3In);
-    var extend = Mathf.curve(fin, 0, 0.05);
-    var maxR = Math.max(180, e.rotation);
-    var rad = 16 + finOut * maxR;
+    var maxR = Math.max(200, e.rotation);
+    var rad = 22 + finOut * maxR;
+    var baseAng = (e.id * 41) % 180;
 
-    drawAdditiveGlow(e.x, e.y, rad * 1.15, COL_ANCIENT_GOLD, fout * 0.52);
+    // 1) Colossal Twin Golden Pylon Lightning-Gate snapping across Sovereign's Singularity Core!
+    drawTwinPylonGate(e.x, e.y, baseAng + 90, maxR * 0.72, 24, COL_ANCIENT_GOLD, e.id + 11, fin, fout);
 
-    // Massive expanding Ancient Pale-Gold + Crimson shockwave rings
+    // 2) Dual Crossing 1,500-wu Crimson & Gold Black-Core World-Cleaver Slashes!
+    drawWorldCleaverSlash(e.x, e.y, baseAng + 36, 780, 19, COL_CRIMSON, fin, fout);
+    drawWorldCleaverSlash(e.x, e.y, baseAng - 36, 620, 13, COL_ANCIENT_GOLD, fin, fout * 0.90);
+
+    // 3) Massive expanding Ancient Pale-Gold + Crimson shockwave rings & glyphs
+    Draw.z(Layer.effect + 0.03);
+    drawAdditiveGlow(e.x, e.y, rad * 1.1, COL_ANCIENT_GOLD, fout * 0.45);
     Draw.color(Color.white, COL_ANCIENT_GOLD, fin * 0.8);
-    Lines.stroke(fout * 10.5);
+    Lines.stroke(fout * 9.5);
     Lines.circle(e.x, e.y, rad);
     Draw.color(COL_CRIMSON, COL_VOID_BRIGHT, fin);
-    Lines.stroke(fout * 5.2);
+    Lines.stroke(fout * 4.8);
     Lines.circle(e.x, e.y, rad * 0.84);
-
-    // Giant counter-rotating Ancient geometric glyph rings
     Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.4);
-    Lines.stroke(fout * 3.6);
-    Lines.poly(e.x, e.y, 6, rad * 0.92, finOut * 75);
-    Lines.stroke(fout * 2.4);
-    Lines.poly(e.x, e.y, 4, rad * 0.72, 45 - finOut * 95);
+    Lines.stroke(fout * 3.2);
+    Lines.poly(e.x, e.y, 6, rad * 0.92, finOut * 65);
+    Lines.stroke(fout * 2.2);
+    Lines.poly(e.x, e.y, 4, rad * 0.72, 45 - finOut * 85);
 
-    // Colossal 8-point NH crossSpinBlast flares!
-    for (var i = 0; i < 4; i++) {
-        var a1 = i * 90 + 45 + 140 * rotSpin;
-        Draw.color(COL_ANCIENT_GOLD, Color.white, fout * 0.45);
-        Drawf.tri(e.x, e.y, 11 * fout, (45 + 170 * extend) * fout, a1);
-        Draw.color(Color.white, fout);
-        Drawf.tri(e.x, e.y, 4.8 * fout, (24 + 95 * extend) * fout, a1);
-
-        var a2 = i * 90 - 175 * rotSpin;
-        Draw.color(COL_CRIMSON, COL_VOID_BRIGHT, fin);
-        Drawf.tri(e.x, e.y, 7.2 * fout, (30 + 110 * extend) * fout, a2);
-    }
-
-    // Center dark singularity flash
+    // 4) Blazing white-rimmed pitch-black Event Horizon flash at the core
+    Draw.z(Layer.effect + 0.10);
+    Draw.color(COL_ANCIENT_GOLD);
+    Fill.circle(e.x, e.y, 38 * fout);
     Draw.color(Color.white);
-    Fill.circle(e.x, e.y, 26 * fout);
+    Fill.circle(e.x, e.y, 30 * fout);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 18 * fout);
+    Fill.circle(e.x, e.y, 22 * fout);
 
-    // 28 outward-shooting needle energy sparks
-    Angles.randLenVectors(e.id, 28, 20 + finOut * (maxR + 30), new Floatc2({
+    // 18 outward-shooting needle sparks (lightweight for mobile FPS!)
+    Angles.randLenVectors(e.id, 18, 24 + finOut * (maxR + 30), new Floatc2({
         get: function(x, y) {
             Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
             Lines.stroke(fout * 2.6);
             Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 6 + fout * 22);
         }
     }));
-    Drawf.light(e.x, e.y, rad * 1.5 * fout, COL_ANCIENT_GOLD, 0.9);
+    Drawf.light(e.x, e.y, rad * 1.5 * fout, COL_ANCIENT_GOLD, 0.92);
     Draw.reset();
 }));
 
@@ -3862,7 +3951,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             prov(function() {
                 var st = getStolenStats(unit);
                 var hpK = st.hp >= 1000 ? Strings.fixed(st.hp / 1000, 1) + "k" : Math.round(st.hp);
-                return "Assimilated: " + st.kills + " (" + st.bossKills + " Boss) | +" + hpK + " HP | +" + Math.round(st.armor) + " Arm";
+                return "Kills: " + st.kills + " (" + st.bossKills + "B) | +" + hpK + " HP | +" + Math.round(st.armor) + "A";
             }),
             prov(function() {
                 return COL_APEX_GOLD;
@@ -3876,7 +3965,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         table.add(new Bar(
             prov(function() {
                 var st = getStolenStats(unit);
-                return "Stolen: +" + Math.round(st.dmgBonus * 100) + "% DMG | +" + Math.round(st.reloadBonus * 100) + "% RoF | +" + Math.round(st.speedBonus * 100) + "% Spd";
+                return "+" + Math.round(st.dmgBonus * 100) + "% DMG | +" + Math.round(st.reloadBonus * 100) + "% RoF | +" + Math.round(st.speedBonus * 100) + "% Spd";
             }),
             prov(function() {
                 return COL_VOID_BRIGHT;
