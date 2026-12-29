@@ -2097,8 +2097,8 @@ var apexReaper = extend(ItemTurret, "apex-reaper", {
                 prov(function() {
                     var st = getTurretState(e);
                     var s = computeScalingStats(st, e);
-                    var frenzyTag = s.frenzy ? " [FRENZY!]" : "";
-                    return "T" + s.tier + " " + s.tierName + frenzyTag + " | Hits: " + st.hitStacks + " | Cur: " + (s.currentHpPct * 100).toFixed(1) + "%";
+                    var frenzyTag = s.frenzy ? " [FRENZY]" : "";
+                    return "Stage " + s.tier + " " + s.tierName + frenzyTag + " | Hits: " + st.hitStacks + " | Rend: " + (s.currentHpPct * 100).toFixed(1) + "%";
                 }),
                 prov(function() {
                     var st = getTurretState(e);
@@ -2118,8 +2118,8 @@ var apexReaper = extend(ItemTurret, "apex-reaper", {
                 prov(function() {
                     var st = getTurretState(e);
                     var s = computeScalingStats(st, e);
-                    return "True DoT: " + (s.dotPctPerStack * 100).toFixed(1) + "%x" + s.maxDotStacks +
-                        " | Exec <= " + (s.executePct * 100).toFixed(1) + "% (" + st.executes + ")";
+                    return "Rot: " + (s.dotPctPerStack * 100).toFixed(1) + "%x" + s.maxDotStacks +
+                        " | Finish <= " + (s.executePct * 100).toFixed(1) + "% (" + st.executes + ")";
                 }),
                 prov(function() {
                     return COL_CRIMSON;
@@ -3951,7 +3951,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             prov(function() {
                 var st = getStolenStats(unit);
                 var hpK = st.hp >= 1000 ? Strings.fixed(st.hp / 1000, 1) + "k" : Math.round(st.hp);
-                return "Kills: " + st.kills + " (" + st.bossKills + "B) | +" + hpK + " HP | +" + Math.round(st.armor) + "A";
+                return "Slain: " + st.kills + " | +" + hpK + " HP | +" + Math.round(st.armor) + " Armor";
             }),
             prov(function() {
                 return COL_APEX_GOLD;
@@ -3965,7 +3965,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         table.add(new Bar(
             prov(function() {
                 var st = getStolenStats(unit);
-                return "+" + Math.round(st.dmgBonus * 100) + "% DMG | +" + Math.round(st.reloadBonus * 100) + "% RoF | +" + Math.round(st.speedBonus * 100) + "% Spd";
+                return "+" + Math.round(st.dmgBonus * 100) + "% Dmg | +" + Math.round(st.reloadBonus * 100) + "% Fire | +" + Math.round(st.speedBonus * 100) + "% Spd";
             }),
             prov(function() {
                 return COL_VOID_BRIGHT;
