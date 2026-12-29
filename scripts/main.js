@@ -1,4 +1,4 @@
-// Apex Reaper v2.5.3 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
+// Apex Reaper v2.6.0 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -10,7 +10,8 @@
 //  2. Direct hits deal % Current Health damage (mitigated by armor, plus flat base damage).
 //  3. Void Corrosion DoT deals stacking % Max Health TRUE damage/s (ignores armor) with live VFX & lock-on reticle.
 //  4. Low-Health Execute kills enemies below threshold on hits, DoT ticks, Plasma Lance beams, or Void Novas.
-//  5. New Horizon-grade geometric attack VFX, charge-up sequences, custom bullets, and 11 bespoke bundled .ogg SFX!
+//  5. Ancient Sovereign: Balanced for a High-Diff 1v1 vs Nucleoid, compensated by Apex Stat-Steal Assimilation
+//     (T1-T3 defeated foes grant FLAT HP/Armor/Shield/DMG/RoF; T4 -> Nucleoid-class bosses grant % of their stats!).
 
 function pickSound(names) {
     for (var i = 0; i < names.length; i++) {
@@ -71,7 +72,15 @@ var turretStates = {};
 var unitDots = {};
 var sovereignAegis = {};
 var sovereignPulse = {};
+var sovereignStolen = {};
+var lastSovereignHit = {};
+var stolenVictims = {};
+var bossTrueBudget = {};
 var modRefs = { sovereign: null };
+
+var SOVEREIGN_BASE_HP = 320000;
+var SOVEREIGN_BASE_ARMOR = 135;
+var SOVEREIGN_BASE_SHIELD = 120000;
 
 function clearMap(obj) {
     for (var k in obj) {
@@ -83,6 +92,52 @@ function clearMap(obj) {
 
 function isSovereignUnit(owner) {
     return owner != null && (owner instanceof Unit) && modRefs.sovereign != null && owner.type === modRefs.sovereign;
+}
+
+function getStolenStats(unit) {
+    if (unit == null) return null;
+    var k = String(unit.id);
+    var st = sovereignStolen[k];
+    if (!st) {
+        st = {
+            kills: 0,
+            bossKills: 0,
+            hp: 0,
+            armor: 0,
+            shield: 0,
+            dmgBonus: 0,
+            reloadBonus: 0,
+            speedBonus: 0
+        };
+        sovereignStolen[k] = st;
+    }
+    return st;
+}
+
+function markSovereignVictim(victim, source) {
+    if (victim == null || !(victim instanceof Unit) || !isSovereignUnit(source)) return;
+    if (victim.id === source.id) return;
+    lastSovereignHit[String(victim.id)] = {
+        unit: victim,
+        sov: source,
+        time: Time.time
+    };
+}
+
+function checkSovereignKillSteal(victim, source) {
+    if (victim != null && (victim instanceof Unit) && (victim.dead || victim.health <= 0) && isSovereignUnit(source)) {
+        if (typeof stealStatsFromVictim === "function") {
+            stealStatsFromVictim(victim, source);
+        }
+    }
+}
+
+// Boss Singularity Attenuation for Current-HP% bursts on >40k HP bosses (scales up with stolen DMG!)
+function capBossCurrentHpDamage(unit, rawDmg, sourceBuild) {
+    if (unit == null || unit.maxHealth <= 40000 || rawDmg <= 0) return rawDmg;
+    var stolenDmg = isSovereignUnit(sourceBuild) ? getStolenStats(sourceBuild).dmgBonus : 0;
+    var hitCap = 6500 * (1.0 + stolenDmg * 0.65);
+    return Math.min(rawDmg, hitCap);
 }
 
 function getTurretState(owner) {
@@ -108,15 +163,27 @@ Events.on(ResetEvent, cons(function() {
     clearMap(unitDots);
     clearMap(sovereignAegis);
     clearMap(sovereignPulse);
+    clearMap(sovereignStolen);
+    clearMap(lastSovereignHit);
+    clearMap(stolenVictims);
+    clearMap(bossTrueBudget);
 }));
 
 Events.on(UnitDestroyEvent, cons(function(ev) {
     if (ev != null && ev.unit != null) {
         var uid = String(ev.unit.id);
+        // Trigger Apex Stat-Steal Assimilation if an Ancient Sovereign recently struck this foe!
+        if (typeof stealStatsFromVictim === "function") {
+            stealStatsFromVictim(ev.unit, null);
+        }
         delete unitDots[uid];
         delete turretStates["u_" + uid];
         delete sovereignAegis[uid];
         delete sovereignPulse[uid];
+        delete sovereignStolen[uid];
+        delete lastSovereignHit[uid];
+        delete stolenVictims[uid];
+        delete bossTrueBudget[uid];
     }
 }));
 
@@ -909,18 +976,252 @@ var voidPulseEffect = new Effect(28, 120, cons(function(e) {
     Draw.reset();
 }));
 
+// --- Apex Stat-Steal Assimilation VFX (T1-T3 Soul Orb & T4-Nucleoid Boss Assimilation Crown!) ---
+var statStealSoulFx = new Effect(34, 1100, cons(function(e) {
+    if (e.data == null) return;
+    var fin = e.fin();
+    var fout = e.fout();
+    var tx = e.data.x;
+    var ty = e.data.y;
+    var isBoss = !!e.data.boss;
+    var dx = tx - e.x;
+    var dy = ty - e.y;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 4) return;
+    var nx = -dy / len;
+    var ny = dx / len;
+    var strands = isBoss ? 3 : 1;
+
+    for (var s = 0; s < strands; s++) {
+        var dir = (s === 0) ? 1 : (s === 1 ? -1 : 0);
+        var amp = dir * Math.min(72, len * 0.22);
+        var segs = 8;
+        var px = e.x;
+        var py = e.y;
+        for (var i = 1; i <= segs; i++) {
+            var u = i / segs;
+            var arc = Math.sin(u * Math.PI) * amp;
+            var cx = e.x + dx * u + nx * arc;
+            var cy = e.y + dy * u + ny * arc;
+            Draw.color(isBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, isBoss ? COL_CRIMSON : COL_ANCIENT_GOLD, u);
+            Draw.alpha(fout * (isBoss ? 0.90 : 0.72));
+            Lines.stroke(fout * (isBoss ? 4.4 : 2.6));
+            Lines.line(px, py, cx, cy);
+            Draw.color(Color.white, fout * 0.9);
+            Lines.stroke(fout * (isBoss ? 1.7 : 1.0));
+            Lines.line(px, py, cx, cy);
+            px = cx;
+            py = cy;
+        }
+        var orbU = Interp.pow2Out.apply(fin);
+        var orbArc = Math.sin(orbU * Math.PI) * amp;
+        var ox = e.x + dx * orbU + nx * orbArc;
+        var oy = e.y + dy * orbU + ny * orbArc;
+        Draw.color(isBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, fout);
+        Fill.poly(ox, oy, 4, (isBoss ? 7.5 : 4.5) * fout, fin * 220 + 45);
+        Draw.color(Color.white, fout);
+        Fill.circle(ox, oy, (isBoss ? 3.8 : 2.1) * fout);
+    }
+    Draw.reset();
+}));
+
+var statStealCrownFx = new Effect(54, 380, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.circleOut);
+    var isBoss = !!(e.data && e.data.boss);
+    var maxR = isBoss ? 155 : 78;
+    var rad = 24 + finOut * maxR;
+
+    drawAdditiveGlow(e.x, e.y, rad * 1.15, isBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, fout * (isBoss ? 0.65 : 0.40));
+
+    Draw.color(Color.white, isBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, fin * 0.8);
+    Lines.stroke(fout * (isBoss ? 6.0 : 3.0));
+    Lines.circle(e.x, e.y, rad);
+    Lines.stroke(fout * (isBoss ? 3.2 : 1.8));
+    Lines.poly(e.x, e.y, 6, rad * 0.88, finOut * 90);
+    if (isBoss) {
+        Draw.color(COL_CRIMSON, COL_APEX_GOLD, fin);
+        Lines.stroke(fout * 2.4);
+        Lines.poly(e.x, e.y, 8, rad * 0.72, -finOut * 110);
+        for (var i = 0; i < 6; i++) {
+            var a = i * 60 + finOut * 55;
+            Drawf.tri(e.x + Angles.trnsx(a, rad * 0.72), e.y + Angles.trnsy(a, rad * 0.72), 5.5 * fout, 26 * fout, a);
+        }
+    }
+    Drawf.light(e.x, e.y, rad * 1.4 * fout, isBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, 0.8);
+    Draw.reset();
+}));
+
 function isEntityAlive(ent) {
     if (ent == null || ent.dead) return false;
     if (typeof ent.isAdded === "function") return ent.isAdded();
     return !!ent.added;
 }
 
+// Apex Stat-Steal Assimilation:
+//  - T1-T3 defeated foes (< 4,000 maxHP): steal FLAT HP, Armor, Shield, Damage & Fire Rate!
+//  - T4 -> Nucleoid-Class bosses (>= 4,000 maxHP): steal a PERCENTAGE of the foe's Max HP, Armor & Shield + huge DMG/RoF!
+function stealStatsFromVictim(victim, explicitSovereign) {
+    if (victim == null || !(victim instanceof Unit)) return false;
+    var vid = String(victim.id);
+    if (stolenVictims[vid]) return false;
+
+    var rec = lastSovereignHit[vid];
+    delete lastSovereignHit[vid];
+
+    var sov = isSovereignUnit(explicitSovereign) ? explicitSovereign : null;
+    if (sov == null && rec != null && isSovereignUnit(rec.sov) && (Time.time - rec.time) <= 600) {
+        sov = rec.sov;
+    }
+    if (!isEntityAlive(sov)) return false;
+    if (victim.team === sov.team || victim.id === sov.id) return false;
+
+    var st = getStolenStats(sov);
+    if (!st) return false;
+    stolenVictims[vid] = true;
+
+    var vMaxHp = Math.max(1, victim.maxHealth || (victim.type != null ? victim.type.health : 100));
+    var vArmor = Math.max(0, victim.armor || (victim.type != null ? victim.type.armor : 0));
+    var vShield = Math.max(0, victim.shield || 0);
+
+    var gainHp = 0;
+    var gainArmor = 0;
+    var gainShield = 0;
+    var gainDmg = 0;
+    var gainReload = 0;
+    var gainSpeed = 0;
+    var bonusStacks = 0;
+    var isPctBoss = false;
+
+    if (vMaxHp < 450) {
+        // T1 Unit: Flat steal
+        gainHp = 350;
+        gainArmor = 0.35;
+        gainShield = 200;
+        gainDmg = 0.004;
+        gainReload = 0.0025;
+        gainSpeed = 0.001;
+    } else if (vMaxHp < 1500) {
+        // T2 Unit: Flat steal
+        gainHp = 850;
+        gainArmor = 0.75;
+        gainShield = 500;
+        gainDmg = 0.008;
+        gainReload = 0.0045;
+        gainSpeed = 0.0015;
+    } else if (vMaxHp < 4000) {
+        // T3 Unit: Flat steal
+        gainHp = 1800;
+        gainArmor = 1.5;
+        gainShield = 1000;
+        gainDmg = 0.015;
+        gainReload = 0.0075;
+        gainSpeed = 0.0025;
+    } else if (vMaxHp < 15000) {
+        // T4 Unit: Percentage steal (12% HP, 10% Armor)
+        isPctBoss = true;
+        gainHp = vMaxHp * 0.12;
+        gainArmor = Math.max(2.0, vArmor * 0.10);
+        gainShield = Math.max(vMaxHp * 0.08, vShield * 0.12);
+        gainDmg = 0.035;
+        gainReload = 0.018;
+        gainSpeed = 0.005;
+        bonusStacks = 4;
+    } else if (vMaxHp < 50000) {
+        // T5 Unit: Percentage steal (15% HP, 12% Armor)
+        isPctBoss = true;
+        gainHp = vMaxHp * 0.15;
+        gainArmor = Math.max(4.0, vArmor * 0.12);
+        gainShield = Math.max(vMaxHp * 0.08, vShield * 0.15);
+        gainDmg = 0.06;
+        gainReload = 0.03;
+        gainSpeed = 0.009;
+        bonusStacks = 8;
+    } else if (vMaxHp < 500000) {
+        // T6+ / Pester Boss: Percentage steal (18% HP, 15% Armor)
+        isPctBoss = true;
+        gainHp = vMaxHp * 0.18;
+        gainArmor = Math.max(8.0, vArmor * 0.15);
+        gainShield = Math.max(vMaxHp * 0.08, vShield * 0.18);
+        gainDmg = 0.12;
+        gainReload = 0.06;
+        gainSpeed = 0.018;
+        bonusStacks = 15;
+    } else {
+        // Nucleoid-Class Flagship (>= 500k HP): Massive Percentage steal (18% HP, 18% Armor, +18% DMG!)
+        isPctBoss = true;
+        gainHp = vMaxHp * 0.18;
+        gainArmor = Math.max(15.0, vArmor * 0.18);
+        gainShield = Math.max(vMaxHp * 0.08, vShield * 0.18);
+        gainDmg = 0.18;
+        gainReload = 0.09;
+        gainSpeed = 0.03;
+        bonusStacks = 30;
+    }
+
+    st.kills += 1;
+    if (isPctBoss) st.bossKills += 1;
+    st.hp = Math.min(3200000, st.hp + gainHp);
+    st.armor = Math.min(520, st.armor + gainArmor);
+    st.shield = Math.min(500000, st.shield + gainShield);
+    st.dmgBonus = Math.min(5.0, st.dmgBonus + gainDmg);
+    st.reloadBonus = Math.min(1.6, st.reloadBonus + gainReload);
+    st.speedBonus = Math.min(0.35, st.speedBonus + gainSpeed);
+
+    // Immediately apply stolen HP/Armor/Shield surge to Sovereign!
+    sov.maxHealth = SOVEREIGN_BASE_HP + st.hp;
+    sov.health = Math.min(sov.maxHealth, sov.health + gainHp);
+    sov.armor = SOVEREIGN_BASE_ARMOR + st.armor;
+    sov.shield = Math.min(SOVEREIGN_BASE_SHIELD + st.shield, sov.shield + gainShield);
+    if (bonusStacks > 0) {
+        addHitStacks(sov, bonusStacks);
+    }
+
+    if (!Vars.headless) {
+        var rot = sov.rotation - 90;
+        var coreX = sov.x + Angles.trnsx(rot, 0, -23.0);
+        var coreY = sov.y + Angles.trnsy(rot, 0, -23.0);
+        statStealSoulFx.at(victim.x, victim.y, 0, isPctBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, {
+            x: coreX,
+            y: coreY,
+            boss: isPctBoss
+        });
+        if (isPctBoss || st.kills % 5 === 0) {
+            statStealCrownFx.at(coreX, coreY, 0, isPctBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, { boss: isPctBoss });
+        }
+        if (isPctBoss) {
+            Effect.shake(7, 20, coreX, coreY);
+            voidPulseSfx.at(coreX, coreY, 1.15, 0.85);
+        }
+    }
+    return true;
+}
+
 // Genuine Void True Damage: strips shield first, then directly erodes health
-// (bypasses armor, status immunities like NHUnitTypes.immunise, and boss rawDamage DPS caps!)
-function dealVoidTrueDamage(unit, amount) {
+// (bypasses armor & status immunities; applies fair Boss Singularity Attenuation on >40k HP bosses
+// so fresh Ancient Sovereign fights a High-Diff battle vs Nucleoid, scaling up as it steals boss stats!)
+function dealVoidTrueDamage(unit, amount, sourceBuild) {
     if (unit == null || unit.dead || !unit.type.killable || amount <= 0) return;
+    if (isSovereignUnit(sourceBuild)) {
+        markSovereignVictim(unit, sourceBuild);
+    }
+
+    var dmg = amount;
+    if (unit.maxHealth > 40000) {
+        var stolenDmg = isSovereignUnit(sourceBuild) ? getStolenStats(sourceBuild).dmgBonus : 0;
+        var dpsCap = 28000 * (1.0 + stolenDmg * 0.75);
+        var burstCap = 4500 * (1.0 + stolenDmg * 0.60);
+        var uk = String(unit.id);
+        var bud = bossTrueBudget[uk];
+        if (bud == null) bud = dpsCap;
+        dmg = Math.min(dmg, Math.min(burstCap, bud));
+        bossTrueBudget[uk] = Math.max(0, bud - dmg);
+        if (dmg <= 0) return;
+    }
+
     unit.hitTime = 1.0;
-    var rem = amount;
+    var rem = dmg;
     if (unit.shield > 0) {
         var sh = Math.min(unit.shield, rem);
         unit.shield -= sh;
@@ -932,17 +1233,20 @@ function dealVoidTrueDamage(unit, amount) {
         if (unit.health <= 0 && !unit.dead) {
             unit.kill();
         }
+        checkSovereignKillSteal(unit, sourceBuild);
     }
 }
 
-// Void Siphon: heals Ancient Sovereign hull & shield + fires visible Void Siphon Tether from enemy -> Sovereign!
+// Void Siphon: balanced sustain for High-Diff boss duels + visible Void Siphon Tether!
 function siphonSovereign(sourceBuild, hullHeal, shieldHeal, fromX, fromY, chance) {
     if (!isSovereignUnit(sourceBuild) || !isEntityAlive(sourceBuild)) return;
+    var st = getStolenStats(sourceBuild);
+    var shieldCap = SOVEREIGN_BASE_SHIELD + (st ? st.shield : 0);
     if (hullHeal > 0 && sourceBuild.health < sourceBuild.maxHealth) {
         sourceBuild.health = Math.min(sourceBuild.maxHealth, sourceBuild.health + hullHeal);
     }
     if (shieldHeal > 0) {
-        sourceBuild.shield = Math.min(220000, sourceBuild.shield + shieldHeal);
+        sourceBuild.shield = Math.min(shieldCap, sourceBuild.shield + shieldHeal);
     }
     if (!Vars.headless && fromX != null && fromY != null && Mathf.chance(chance != null ? chance : 0.65)) {
         var rot = sourceBuild.rotation - 90;
@@ -973,6 +1277,9 @@ function addHitStacks(build, count) {
 // --- Apply / Stack Void Corrosion Helper (tracks even status-immune bosses!) ---
 function applyVoidStacks(unit, snap, dotMult, execBonus, dotDuration, stacksToAdd) {
     if (unit == null || unit.dead) return null;
+    if (snap != null && isSovereignUnit(snap.sourceBuild)) {
+        markSovereignVictim(unit, snap.sourceBuild);
+    }
     var key = String(unit.id);
     var dotPct = snap.dotPctPerStack * dotMult;
     var execPct = Math.min(0.42, snap.executePct + execBonus);
@@ -1005,7 +1312,16 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
     if (unit == null || unit.dead || !unit.type.killable) return false;
     if (unit.maxHealth <= 0) return false;
 
-    if (unit.health <= unit.maxHealth * execPct) {
+    // On mega-bosses (> 200k HP like Pester & Nucleoid), cap Execute threshold at 16% base (up to 24% w/ stolen stats)
+    // so Nucleoid gets its full dramatic Pester phase before Sovereign clutches the Execute!
+    var effectiveExec = execPct;
+    if (unit.maxHealth > 200000) {
+        var stolenDmg = isSovereignUnit(sourceBuild) ? getStolenStats(sourceBuild).dmgBonus : 0;
+        var bossExecCap = Math.min(0.24, 0.16 + stolenDmg * 0.08);
+        effectiveExec = Math.min(execPct, bossExecCap);
+    }
+
+    if (unit.health <= unit.maxHealth * effectiveExec) {
         var ux = unit.x;
         var uy = unit.y;
         var uSize = unit.hitSize || 24;
@@ -1026,13 +1342,18 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
             if (st) {
                 st.executes += 1;
                 addHitStacks(sourceBuild, 3);
-                siphonSovereign(sourceBuild, 45000, 45000, ux, uy, 1.0);
+                siphonSovereign(sourceBuild, 18000, 18000, ux, uy, 1.0);
                 snap = computeScalingStats(st, sourceBuild);
                 // Tier 3+: Trigger 3-second Execute Frenzy (+45% fire rate!)
                 if (snap.tier >= 3) {
                     st.frenzyTimer = 180;
                 }
             }
+        }
+
+        // Harvest defeated foe's stats immediately if executed by Ancient Sovereign!
+        if (isSovereignUnit(sourceBuild)) {
+            stealStatsFromVictim(unit, sourceBuild);
         }
 
         unit.kill();
@@ -1052,11 +1373,13 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
             for (var i = 0; i < victims.length; i++) {
                 var v = victims[i];
                 if (v.dead) continue;
-                var novaDmg = v.health * snap.currentHpPct * (snap.tier >= 5 ? 0.75 : 0.55);
+                var novaDmg = capBossCurrentHpDamage(v, v.health * snap.currentHpPct * (snap.tier >= 5 ? 0.75 : 0.55), sourceBuild) * (v.maxHealth > 40000 ? 1.5 : 1.0);
                 if (novaDmg > 0) {
                     if (isSovereignUnit(sourceBuild)) {
-                        dealVoidTrueDamage(v, novaDmg * 0.5);
+                        markSovereignVictim(v, sourceBuild);
+                        dealVoidTrueDamage(v, novaDmg * 0.5, sourceBuild);
                         if (!v.dead) v.damage(novaDmg * 0.5);
+                        checkSovereignKillSteal(v, sourceBuild);
                     } else {
                         v.damage(novaDmg);
                     }
@@ -1091,11 +1414,15 @@ function triggerVoidArc(originUnit, ownerTeam, snap, dotMult, execBonus) {
     for (var i = 0; i < count; i++) {
         var target = nearby[i];
         if (target.dead) continue;
+        if (isSovereignUnit(snap.sourceBuild)) markSovereignVictim(target, snap.sourceBuild);
         if (!Vars.headless) {
             voidArcEffect.at(originUnit.x, originUnit.y, 0, COL_VOID_BRIGHT, { x: target.x, y: target.y });
         }
-        var arcDmg = target.health * snap.currentHpPct * 0.45;
-        if (arcDmg > 0) target.damage(arcDmg);
+        var arcDmg = capBossCurrentHpDamage(target, target.health * snap.currentHpPct * 0.45, snap.sourceBuild) * (target.maxHealth > 40000 ? 0.5 : 1.0);
+        if (arcDmg > 0) {
+            target.damage(arcDmg);
+            checkSovereignKillSteal(target, snap.sourceBuild);
+        }
         if (!target.dead) {
             var adot = applyVoidStacks(target, snap, dotMult * 0.85, execBonus, 210, 1);
             if (adot) tryExecuteUnit(target, adot.execPct, snap.sourceBuild, 0);
@@ -1108,6 +1435,10 @@ function drawVoidCorrosionVfx(unit, dot) {
     if (unit == null || unit.dead) return;
     var stacks = dot ? dot.stacks : 1;
     var execPct = dot ? dot.execPct : 0.08;
+    if (unit.maxHealth > 200000) {
+        var sDmg = (dot && isSovereignUnit(dot.sourceBuild)) ? getStolenStats(dot.sourceBuild).dmgBonus : 0;
+        execPct = Math.min(execPct, Math.min(0.24, 0.16 + sDmg * 0.08));
+    }
     var t = Time.time;
     var hitRad = Math.max(6, unit.hitSize * 0.62);
     var intensity = Mathf.clamp(0.45 + stacks * 0.075, 0.45, 1.0);
@@ -1167,11 +1498,20 @@ function drawVoidCorrosionVfx(unit, dot) {
     Draw.reset();
 }
 
-// --- Global Void Corrosion True-Damage DoT Ticker (bypasses status immunity & boss DPS caps!) ---
+// --- Global Void Corrosion True-Damage DoT Ticker + Boss Singularity Budget Refill ---
 Events.run(Trigger.update, function() {
     if (!Vars.state.isPlaying()) return;
     var dt = Time.delta;
     if (dt <= 0) return;
+
+    // Refill per-boss Void True Damage DPS budgets smoothly every frame
+    for (var bk in bossTrueBudget) {
+        if (!Object.prototype.hasOwnProperty.call(bossTrueBudget, bk)) continue;
+        var bdot = unitDots[bk];
+        var sDmg = (bdot && isSovereignUnit(bdot.sourceBuild)) ? getStolenStats(bdot.sourceBuild).dmgBonus : 0;
+        var cap = 28000 * (1.0 + sDmg * 0.75);
+        bossTrueBudget[bk] = Math.min(cap, bossTrueBudget[bk] + (cap / 60) * dt);
+    }
 
     var toDelete = [];
     for (var key in unitDots) {
@@ -1191,7 +1531,7 @@ Events.run(Trigger.update, function() {
         var pctPerSec = dot.dotPctPerStack * dot.stacks;
         var trueDmgPerTick = unit.maxHealth * pctPerSec * (dt / 60);
         if (trueDmgPerTick > 0) {
-            dealVoidTrueDamage(unit, trueDmgPerTick);
+            dealVoidTrueDamage(unit, trueDmgPerTick, dot.sourceBuild);
         }
         if (unit.dead) {
             toDelete.push(key);
@@ -1217,6 +1557,22 @@ Events.run(Trigger.update, function() {
     }
     for (var d = 0; d < toDelete.length; d++) {
         delete unitDots[toDelete[d]];
+    }
+
+    // Instant Stat-Steal sweep for defeated flying units (whose crash-spiral delays UnitDestroyEvent) + expiry cleanup
+    var hitExpire = [];
+    for (var hk in lastSovereignHit) {
+        if (!Object.prototype.hasOwnProperty.call(lastSovereignHit, hk)) continue;
+        var rec = lastSovereignHit[hk];
+        if (!rec || rec.unit == null || (Time.time - rec.time) > 600) {
+            hitExpire.push(hk);
+        } else if (rec.unit.dead || rec.unit.health <= 0) {
+            stealStatsFromVictim(rec.unit, rec.sov);
+            hitExpire.push(hk);
+        }
+    }
+    for (var he = 0; he < hitExpire.length; he++) {
+        delete lastSovereignHit[hitExpire[he]];
     }
 });
 
@@ -1261,11 +1617,16 @@ voidCorrosion.show = true;
 // --- Tier 3+ Central Plasma Lance Piercing Rail Beam ---
 var plasmaLanceBullet = extend(RailBulletType, {
     hitEntity: function(b, entity, health) {
-        this.super$hitEntity(b, entity, health);
-
         var snap = (b != null && b.data != null && typeof b.data === "object")
             ? b.data
             : computeScalingStats(b != null && b.owner != null ? getTurretState(b.owner) : null, b != null ? b.owner : null);
+
+        if (entity instanceof Unit && isSovereignUnit(snap.sourceBuild)) {
+            markSovereignVictim(entity, snap.sourceBuild);
+        }
+
+        this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit) checkSovereignKillSteal(entity, snap.sourceBuild);
 
         addHitStacks(snap.sourceBuild, 1);
 
@@ -1274,19 +1635,22 @@ var plasmaLanceBullet = extend(RailBulletType, {
             if (unit.dead) return;
 
             var fromSov = isSovereignUnit(snap.sourceBuild);
-            if (fromSov) siphonSovereign(snap.sourceBuild, 3200, 4200, unit.x, unit.y, 1.0);
+            if (fromSov) {
+                siphonSovereign(snap.sourceBuild, 1200, 1600, unit.x, unit.y, 1.0);
+            }
 
             if (!Vars.headless) {
                 var gateRad = Math.max(28, Math.min(130, (unit.hitSize || 24) * 0.72));
                 lanceGateImpactFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, snap.glowColor, { rad: gateRad });
             }
 
-            // 1.5x Current-HP% hit damage (with Void True Pierce on boss-tier Ancient Sovereign!)
-            var curDmg = unit.health * snap.currentHpPct * 1.5;
+            // 1.5x Current-HP% hit damage (attenuated on >40k bosses, scaling up with stolen stats!)
+            var curDmg = capBossCurrentHpDamage(unit, unit.health * snap.currentHpPct * 1.5, snap.sourceBuild) * (unit.maxHealth > 40000 ? 1.35 : 1.0);
             if (curDmg > 0) {
                 if (fromSov) {
-                    dealVoidTrueDamage(unit, curDmg * 0.45);
+                    dealVoidTrueDamage(unit, curDmg * 0.45, snap.sourceBuild);
                     if (!unit.dead) unit.damage(curDmg * 0.55);
+                    checkSovereignKillSteal(unit, snap.sourceBuild);
                 } else {
                     unit.damage(curDmg);
                 }
@@ -1338,11 +1702,16 @@ voidFragBullet.trailWidth = 1.4;
 function makeScalingBullet(opts) {
     var bullet = extend(BasicBulletType, {
         hitEntity: function(b, entity, health) {
-            this.super$hitEntity(b, entity, health);
-
             var snap = (b != null && b.data != null && typeof b.data === "object")
                 ? b.data
-                : computeScalingStats(null, null);
+                : computeScalingStats(b != null && b.owner != null ? getTurretState(b.owner) : null, b != null ? b.owner : null);
+
+            if (entity instanceof Unit && isSovereignUnit(snap.sourceBuild)) {
+                markSovereignVictim(entity, snap.sourceBuild);
+            }
+
+            this.super$hitEntity(b, entity, health);
+            if (entity instanceof Unit) checkSovereignKillSteal(entity, snap.sourceBuild);
 
             addHitStacks(snap.sourceBuild, 1);
 
@@ -1351,7 +1720,9 @@ function makeScalingBullet(opts) {
                 if (unit.dead) return;
 
                 var fromSov = isSovereignUnit(snap.sourceBuild);
-                if (fromSov) siphonSovereign(snap.sourceBuild, 1600, 2200, unit.x, unit.y, 0.72);
+                if (fromSov) {
+                    siphonSovereign(snap.sourceBuild, 750, 1000, unit.x, unit.y, 0.72);
+                }
 
                 // Special On-Hit Animation: Void Dimension-Slash tearing right across the struck enemy!
                 if (!Vars.headless) {
@@ -1359,13 +1730,14 @@ function makeScalingBullet(opts) {
                     voidSlashHitFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, fromSov ? COL_VOID_BRIGHT : snap.glowColor, { rad: slashRad });
                 }
 
-                // 1) Current Health Damage (boss-tier Sovereign converts 35% into armor/cap-piercing Void True Damage!)
+                // 1) Current Health Damage (attenuated on >40k bosses, scaling up with stolen stats!)
                 var curPct = snap.currentHpPct * opts.curHpMult;
-                var currentHpDamage = unit.health * curPct;
+                var currentHpDamage = capBossCurrentHpDamage(unit, unit.health * curPct, snap.sourceBuild);
                 if (currentHpDamage > 0) {
                     if (fromSov) {
-                        dealVoidTrueDamage(unit, currentHpDamage * 0.35);
+                        dealVoidTrueDamage(unit, currentHpDamage * 0.35, snap.sourceBuild);
                         if (!unit.dead) unit.damage(currentHpDamage * 0.65);
+                        checkSovereignKillSteal(unit, snap.sourceBuild);
                     } else {
                         unit.damage(currentHpDamage);
                     }
@@ -2502,7 +2874,11 @@ var solarLanceBullet = extend(BasicBulletType, {
     },
 
     hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
         this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
         var hadShield = false;
         if (entity instanceof Unit && !entity.dead) {
             // 2.2x bonus shield disruption against boss shields (like Nucleoid & Pester!)
@@ -2519,7 +2895,7 @@ var solarLanceBullet = extend(BasicBulletType, {
         }
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
-            siphonSovereign(b.owner, 520, 750, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.45);
+            siphonSovereign(b.owner, 320, 460, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.45);
         }
     }
 });
@@ -2579,10 +2955,14 @@ var chronoSwarmMissile = extend(BasicBulletType, {
     },
 
     hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
         this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
-            siphonSovereign(b.owner, 300, 420, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
+            siphonSovereign(b.owner, 180, 260, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
             if (entity instanceof Unit && !entity.dead) {
                 if (!Vars.headless) {
                     var cRad = Math.max(20, Math.min(105, (entity.hitSize || 20) * 0.65));
@@ -2627,7 +3007,11 @@ chronoSwarmMissile.hitShake = 2.4;
 // Weapon 4 Bullet: Instant Piercing Ion-Disruptor Rail Beam (Electric Cage + Forked Chain-Lightning Arcs!)
 var ionDisruptorBeam = extend(RailBulletType, {
     hitEntity: function(b, entity, health) {
+        if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
+            markSovereignVictim(entity, b.owner);
+        }
         this.super$hitEntity(b, entity, health);
+        if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
         if (entity instanceof Unit && !entity.dead) {
             entity.apply(StatusEffects.shocked, 60);
             if (entity.shield > 0) {
@@ -2650,6 +3034,7 @@ var ionDisruptorBeam = extend(RailBulletType, {
                 for (var ci = 0; ci < chained.length; ci++) {
                     var target = chained[ci];
                     if (target.dead) continue;
+                    if (isSovereignUnit(b.owner)) markSovereignVictim(target, b.owner);
                     if (!Vars.headless) {
                         ionChainArcFx.at(entity.x, entity.y, 0, COL_ION_CYAN, { x: target.x, y: target.y });
                     }
@@ -2658,13 +3043,14 @@ var ionDisruptorBeam = extend(RailBulletType, {
                         target.shieldAlpha = 1.0;
                     }
                     target.damage(120);
+                    checkSovereignKillSteal(target, b.owner);
                     target.apply(StatusEffects.shocked, 45);
                 }
             }
         }
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
-            siphonSovereign(b.owner, 260, 380, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
+            siphonSovereign(b.owner, 160, 240, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
         }
     }
 });
@@ -3272,19 +3658,75 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         }
 
         Draw.reset();
+    },
+
+    display: function(unit, table) {
+        this.super$display(unit, table);
+        if (unit == null || table == null) return;
+        table.row();
+        table.add(new Bar(
+            prov(function() {
+                var st = getStolenStats(unit);
+                var hpK = st.hp >= 1000 ? Strings.fixed(st.hp / 1000, 1) + "k" : Math.round(st.hp);
+                return "Assimilated: " + st.kills + " (" + st.bossKills + " Boss) | +" + hpK + " HP | +" + Math.round(st.armor) + " Arm";
+            }),
+            prov(function() {
+                return COL_APEX_GOLD;
+            }),
+            floatp(function() {
+                var st = getStolenStats(unit);
+                return Mathf.clamp(st.hp / 300000, 0.04, 1);
+            })
+        )).growX().height(18).padTop(4);
+        table.row();
+        table.add(new Bar(
+            prov(function() {
+                var st = getStolenStats(unit);
+                return "Stolen: +" + Math.round(st.dmgBonus * 100) + "% DMG | +" + Math.round(st.reloadBonus * 100) + "% RoF | +" + Math.round(st.speedBonus * 100) + "% Spd";
+            }),
+            prov(function() {
+                return COL_VOID_BRIGHT;
+            }),
+            floatp(function() {
+                var st = getStolenStats(unit);
+                return Mathf.clamp(st.dmgBonus / 1.5, 0.04, 1);
+            })
+        )).growX().height(18).padTop(2);
     }
 });
 
-// Custom Adaptive Void Aegis + Void Singularity Shockwave Pulse UnitEntity!
+// Custom Adaptive Void Aegis + Apex Stat-Steal + Void Singularity Shockwave Pulse UnitEntity!
 modRefs.sovereign = ancientSovereign;
 ancientSovereign.constructor = prov(function() {
     return extend(UnitEntity, {
         update: function() {
             this.super$update();
             var k = String(this.id);
+
+            // Apply live Stolen Stats (HP, Armor, Damage, Fire Rate, Speed, Bonus Shield Regen!)
+            var stolen = getStolenStats(this);
+            if (stolen) {
+                var targetMaxHp = SOVEREIGN_BASE_HP + stolen.hp;
+                if (this.maxHealth !== targetMaxHp) {
+                    this.maxHealth = targetMaxHp;
+                }
+                this.armor = SOVEREIGN_BASE_ARMOR + stolen.armor;
+                this.damageMultiplier *= (1.0 + stolen.dmgBonus);
+                this.reloadMultiplier *= (1.0 + stolen.reloadBonus);
+                this.speedMultiplier *= (1.0 + stolen.speedBonus);
+                if (stolen.shield > 0) {
+                    var maxSh = SOVEREIGN_BASE_SHIELD + stolen.shield;
+                    if (this.shield < maxSh) {
+                        this.shield = Math.min(maxSh, this.shield + (stolen.shield * 0.00045) * Time.delta);
+                    }
+                }
+            }
+
+            // Balanced High-Diff Adaptive Void Aegis (4,500/hit, 42,000/s budget — Nucleoid + 2 Pesters genuinely threaten Sovereign!)
+            var aegisCap = 42000;
             var a = sovereignAegis[k];
-            if (a == null) a = 24000;
-            a = Math.min(24000, a + (24000 / 60) * Time.delta);
+            if (a == null) a = aegisCap;
+            a = Math.min(aegisCap, a + (aegisCap / 60) * Time.delta);
             sovereignAegis[k] = a;
 
             // Signature NH-style Void Singularity Shockwave Pulse (every 5s when enemies within 360 wu!)
@@ -3311,6 +3753,7 @@ ancientSovereign.constructor = prov(function() {
 
                     var st = getTurretState(this);
                     var snap = computeScalingStats(st, this);
+                    var dmgScale = 1.0 + (stolen ? stolen.dmgBonus : 0);
                     var caught = [];
                     var selfUnit = this;
                     Units.nearbyEnemies(this.team, sx, sy, pulseRad, cons(function(other) {
@@ -3321,13 +3764,15 @@ ancientSovereign.constructor = prov(function() {
                     for (var i = 0; i < caught.length; i++) {
                         var v = caught[i];
                         if (v.dead) continue;
+                        markSovereignVictim(v, this);
                         if (v.shield > 0) {
-                            var sh = Math.min(v.shield, 1800);
+                            var sh = Math.min(v.shield, 1800 * dmgScale);
                             v.shield -= sh;
                             v.shieldAlpha = 1.0;
                         }
-                        dealVoidTrueDamage(v, 1800);
-                        if (!v.dead) v.damage(2200);
+                        dealVoidTrueDamage(v, 1800 * dmgScale, this);
+                        if (!v.dead) v.damage(2200 * dmgScale);
+                        checkSovereignKillSteal(v, this);
                         if (!v.dead) {
                             var ang = Angles.angle(sx, sy, v.x, v.y);
                             v.impulse(Angles.trnsx(ang, 420), Angles.trnsy(ang, 420));
@@ -3337,7 +3782,7 @@ ancientSovereign.constructor = prov(function() {
                     }
                     if (caught.length > 0) {
                         addHitStacks(this, Math.min(4, caught.length));
-                        siphonSovereign(this, 6000, 9000);
+                        siphonSovereign(this, 3200, 4800);
                     }
                 }
             } else {
@@ -3367,9 +3812,10 @@ ancientSovereign.constructor = prov(function() {
         },
         rawDamage: function(amount) {
             var k = String(this.id);
+            var aegisCap = 42000;
             var a = sovereignAegis[k];
-            if (a == null) a = 24000;
-            var capped = Math.min(amount, 2600);
+            if (a == null) a = aegisCap;
+            var capped = Math.min(amount, 4500);
             var allowed = Math.min(a, capped);
             sovereignAegis[k] = Math.max(0, a - allowed);
             if (allowed > 0) {
@@ -3381,8 +3827,8 @@ ancientSovereign.constructor = prov(function() {
 
 ancientSovereign.flying = true;
 ancientSovereign.lowAltitude = true;
-ancientSovereign.health = 480000;
-ancientSovereign.armor = 200;
+ancientSovereign.health = SOVEREIGN_BASE_HP; // 320,000 base HP -> grows via Apex Stat-Steal!
+ancientSovereign.armor = SOVEREIGN_BASE_ARMOR; // 135 base armor -> grows via Apex Stat-Steal!
 ancientSovereign.hitSize = 92;
 ancientSovereign.speed = 0.62;
 ancientSovereign.accel = 0.045;
@@ -3401,13 +3847,13 @@ ancientSovereign.deathSound = executeSfx;
 ancientSovereign.deathExplosionEffect = voidSingularityShockwaveFx;
 if (Sounds.loopHover != null) ancientSovereign.loopSound = Sounds.loopHover;
 
-// Wide 240-deg New Horizon Ancient Pale-Gold Forward Aegis Shield Arc
+// Wide 240-deg New Horizon Ancient Pale-Gold Forward Aegis Shield Arc (120k base -> scales via stolen shield!)
 var ancientShield = new ShieldArcAbility();
 ancientShield.radius = 144;
 ancientShield.angle = 240;
-ancientShield.regen = 160;
+ancientShield.regen = 75;
 ancientShield.cooldown = 60 * 8;
-ancientShield.max = 220000;
+ancientShield.max = SOVEREIGN_BASE_SHIELD;
 ancientShield.width = 10;
 ancientShield.whenShooting = false;
 ancientShield.color = COL_ANCIENT_GOLD;

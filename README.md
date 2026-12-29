@@ -1,26 +1,29 @@
-# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.5.3`)
+# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.6.0`)
 
-A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (an endgame New Horizon–style Ancient boss dreadnought engineered to duel and beat **Nucleoid**).
+A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (an endgame New Horizon–style Ancient boss dreadnought balanced for a **High-Diff 1v1 vs Nucleoid**, with **Apex Stat-Steal Assimilation**).
 
-## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.5.3`)
+## Ancient Sovereign — Endgame Ancient Boss Dreadnought (`v2.6.0`)
 
 Constructible from the 4×4 **Ancient Ship Dock** (Units tab, always unlocked):
 
 - **Full-Detail New Horizon Pixel Art**: Elongated asymmetric dreadnought hull (`768×1152`), matching detailed 4×4 orbital dock (`128×128`), live **Pester-style Black-Hole Singularity Engine**, **Spine Power Conduit** stream, and **Warp-Wake** diamond particles.
-- **New Horizon-Grade Attack VFX, Target-Scaled Hit Animations & 11 Studio Sci-Fi `.ogg` Sound Effects**:
-  - **11 Real Public-Domain Capital Ship Sci-Fi Audio Clips** (`sounds/ancient-*.ogg`, curated from [Endless Sky](https://github.com/endless-sky/endless-sky) / Freesound CC0): Korath Detainer rail-void cannon, Sheragi Dragonflame mega-lance, Hyperspace jump charge-up & warp shockwave boom, Plasma Discharger, Firelight plasma hit, Swarm Missile launch, Warhead detonation, Ion cannon, Quarg anti-missile PD, and Nuclear shockwave execute.
-  - **7 Signature Target-Scaled On-Hit & Finisher Animations** (automatically scale up to cover massive `200`-size bosses like Nucleoid!):
-    - **Void Dimension-Slash** (razor-sharp dark-core spatial rift tearing across enemies on Apex Reaper hits)
-    - **Void Siphon Energy Tether** (curved golden-violet energy stream + plasma orb visibly draining from struck enemies back into Sovereign's Void Core)
-    - **Ancient Rune Gate Piercing Rupture** (counter-rotating rune hexagons + `crossSpin` spears erupting through Central Plasma Lance targets)
-    - **Solar Shield-Shatter Dome & Corona Collapse** (fracturing hexagonal shield plates on shielded bosses / golden corona bursts on hulls)
-    - **Chrono-Stasis Diamond Fracture** (clamping twin amber-violet diamonds on Chrono-Swarm missile hits)
-    - **Ion Electric Cage & Forked Chain-Lightning Arcs** (cyan-gold diamond cage + jumping chain arcs to 2 nearby enemies)
-    - **2-Stage Execute Guillotine Finisher** (4 colossal crimson-white guillotine blades slam inward into a black singularity → reality-shattering supernova detonation!)
-  - **Void Singularity Shockwave Pulse**: Every 5 seconds in combat, the Aft Black-Hole Engine executes a 32-tick collapsing-ring charge-up before unleashing a massive `360`-radius golden-crimson shockwave (`4,000` AoE dmg + `1,800` shield shred + knockback + `2` Void Corrosion stacks + Execute check).
-- **Built to Beat Nucleoid**:
-  - **480,000 HP** + `200` armor + **Adaptive Void Aegis** (`2,600`/hit & `24,000`/s burst cap) + **220,000 Pale-Gold Shield Arc** (`240°`, `r = 144`, `9,600/s` regen) + **Cross-Mod Harmful Status Immunity** + **Void Siphon Lifesteal**.
-  - **True Void Corrosion Bypass**: Void Corrosion Max-HP% True Damage DoT, orbiting shards, crimson execute reticle, and Execute bypass **status-effect immunities (`NHUnitTypes.immunise`) AND boss `rawDamage` DPS caps (`NucleoidEntity`)**.
+- **High-Diff Nucleoid Balance**:
+  - **320,000 Base HP** + `135` Base Armor + **120,000 Pale-Gold Shield Arc** (`240°`, `r = 144`, `4,500/s` regen) + **Adaptive Void Aegis** (`4,500`/hit & `42,000`/s burst cap) + **Cross-Mod Harmful Status Immunity**.
+  - **Boss Singularity Attenuation**: Void Corrosion & Void True Pierce bypass status immunity and armor, with fair boss DPS attenuation (`28,000` base true DPS, scaling up with stolen Damage!) and a `16%` base mega-boss Execute cap (`> 200k` HP) so a fresh 0-kill Sovereign fights a dramatic **High-Diff** duel through Nucleoid's twin-Pester phase before clutching victory!
+- **Apex Stat-Steal Assimilation (Permanent Kill Growth)**:
+  - **T1 – T3 Defeated Foes (`< 4,000` HP)** → **Flat Stat Steal** per kill:
+    - **T1 (`< 450` HP)**: `+350` HP, `+0.35` Armor, `+200` Shield, `+0.4%` DMG, `+0.25%` RoF, `+0.1%` Speed
+    - **T2 (`450–1,499` HP)**: `+850` HP, `+0.75` Armor, `+500` Shield, `+0.8%` DMG, `+0.45%` RoF, `+0.15%` Speed
+    - **T3 (`1,500–3,999` HP)**: `+1,800` HP, `+1.5` Armor, `+1,000` Shield, `+1.5%` DMG, `+0.75%` RoF, `+0.25%` Speed
+  - **T4 – Nucleoid-Class Defeated Foes (`>= 4,000` HP)** → **Percentage Stat Steal** per kill (plus golden-crimson Soul Assimilation Crown VFX & live HUD bars!):
+    - **T4 (`4k–14.9k` HP)**: `12%` HP, `10%` Armor, `12%` Shield, `+3.5%` DMG, `+1.8%` RoF, `+0.5%` Speed
+    - **T5 (`15k–49.9k` HP)**: `15%` HP, `12%` Armor, `15%` Shield, `+6%` DMG, `+3%` RoF, `+0.9%` Speed
+    - **T6+ / Pester Boss (`50k–499k` HP)**: `18%` HP, `15%` Armor, `18%` Shield, `+12%` DMG, `+6%` RoF, `+1.8%` Speed
+    - **Nucleoid-Class Flagship (`>= 500k` HP)**: `18%` HP (`+180k` from Nucleoid!), `18%` Armor (`+39.6`!), `18%` Shield, `+18%` DMG, `+9%` RoF, `+3%` Speed!
+- **New Horizon-Grade Attack VFX, 7 Target-Scaled Hit Animations & 11 Studio Sci-Fi `.ogg` Sound Effects**:
+  - **11 Real Public-Domain Capital Ship Sci-Fi Audio Clips** (`sounds/ancient-*.ogg`, curated from [Endless Sky](https://github.com/endless-sky/endless-sky) / Freesound CC0).
+  - **7 Signature Target-Scaled On-Hit & Finisher Animations** (Void Dimension-Slash, Void Siphon Energy Tether, Ancient Rune Gate Piercing Rupture, Solar Shield-Shatter Dome, Chrono-Stasis Diamond Fracture, Ion Electric Cage & Chain-Lightning Arcs, and 2-Stage Execute Guillotine Finisher).
+  - **Void Singularity Shockwave Pulse**: Every 5 seconds in combat, 32-tick engine charge-up → `360`-radius shockwave (`4,000` AoE dmg + `1,800` shield shred + knockback + `2` Void Corrosion stacks + Execute check).
 - **5 Completely Unique Animated Weapon Systems (9 Mounted Turrets)**:
   1. **1× Dorsal Ancient-Forged Apex Reaper** (8 animated parts): Battle-forged T2 launch, 5-tier hit scaling, `560–680` range, custom Singularity Spear shells, Void True Pierce, Central Plasma Lance (`crossSpin` muzzle blast) & Chain-Execute Void Nova.
   2. **2× Mid-Hull Solar-Obliterator Lance Cannons** (4 animated parts — opening mandibles + recoiling inner lance + spinning plasma star): 18-tick converging geometric charge-up → custom golden Energy Spears with `2.2×` bonus shield shred, `crossSpin` golden detonation & 3-chain Solar Lightning.
