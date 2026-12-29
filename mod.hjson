@@ -7,7 +7,7 @@ Adds the [accent]Apex Reaper[] 4x4 early-game scaling turret and the New Horizon
 - [accent]Apex Reaper[] starts humble (90 Copper, 65 Lead) and evolves across [gold]5 Hit-Scaling Tiers[]:
   T1 Dormant -> T2 Void Arc -> T3 Central Plasma Lance + Execute Frenzy -> T4 Chain-Execute Void Nova -> T5 Apex Singularity!
 - Direct hits deal [gold]% Current Health[] damage; stacking [violet]Void Corrosion[] DoT deals [white]% Max Health True Damage[] (ignores armor) with live status VFX & crimson execute reticle.
-- [gold]Ancient Sovereign[] capital ship (buildable via [gold]Ancient Ship Dock[]) mounts the full 5-tier scaling Apex Reaper dorsal turret, twin Ancient Pulse Cannons, twin Point-Defense batteries, a 240-deg Amber-Gold Shield Arc, and a Pester-style Black-Hole Singularity Engine.
+- [gold]Ancient Sovereign[] capital ship (buildable via [gold]Ancient Ship Dock[]) features hand-crafted pixel art in the New Horizon Ancient style, mounting a 5-tier scaling Ancient-Forged Apex Reaper, twin Heavy Pulse Cannons, twin Forward Aux Lasers, twin Point-Defense turrets, a 240-deg Shield Arc, and a Black-Hole Singularity Engine.
 '''
-version: "2.1.0"
+version: "2.2.0"
 minGameVersion: "136"

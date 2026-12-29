@@ -1,14 +1,16 @@
-# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.1.0`)
+# Apex Reaper — Scaling Turret & Ancient Sovereign Mod for Mindustry (`v2.2.0`)
 
-A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (a New Horizon–styled Ancient capital dreadnought mounting the full 5-tier scaling Apex Reaper turret).
+A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper** (a 4×4 New Horizon–styled early-game scaling turret) and the **Ancient Sovereign** (a hand-crafted New Horizon–style Ancient capital dreadnought mounting the full 5-tier scaling Apex Reaper super-turret).
 
-## Ancient Sovereign — Ancient Capital Ship (`v2.1.0`)
+## Ancient Sovereign — Ancient Capital Ship (`v2.2.0`)
 
 Constructible from the 4×4 **Ancient Ship Dock** (Units tab, always unlocked):
 
-- **Hull & Defenses**: `38,000` HP, `26` armor, flying capital dreadnought with a **240° Amber-Gold Shield Arc** (`14,000` shield HP, `r = 86`) and a live **Pester-style Black-Hole Singularity Engine** with counter-rotating amber-gold and tier-reactive void spires.
-- **Dorsal Apex Reaper Battery**: Full animated multi-part turret with permanent **5-tier hit scaling** (`T1 Dormant` → `T5 Singularity`), Current-HP% hits, Max-HP% True Damage `Void Corrosion` DoT, **Void Arc**, **Central Plasma Lance**, **Execute Frenzy**, and **Chain-Execute Void Nova**.
-- **Secondary Armaments**: Twin **Ancient Pulse Laser Cannons** (piercing amber-gold bolts) + twin aft **Ancient Point-Defense** turrets intercepting enemy projectiles.
+- **Hand-Crafted Ancient Pixel Art**: Built strictly in New Horizon's 9-color Ancient palette (`#989aa4`, `#6e7080`, `#4a4b53`, `#3c3d42`, `#2d2f39`, `#f2e878`, `#d89f6b`, `#ffa664`, `#dc804e`) with crisp 2.5D extruded armor slabs, exact 45° open-air wing trusses, tapered side outrigger blades, protruding antennae, and an octagonal aft singularity bay.
+- **Hull & Defenses**: `42,000` HP, `28` armor, flying capital dreadnought with a **240° Pale-Gold Shield Arc** (`16,000` shield HP, `r = 128`) and a live **Pester-style Black-Hole Singularity Engine**.
+- **7-Turret Loadout**:
+  - **1× Ancient-Forged Dorsal Apex Reaper**: Animated multi-part super-turret with permanent **5-tier hit scaling** (`T1 Dormant` → `T5 Singularity`), Current-HP% hits, Max-HP% True Damage `Void Corrosion` DoT, **Void Arc**, **Central Plasma Lance**, **Execute Frenzy**, and **Chain-Execute Void Nova**.
+  - **2× Heavy Ancient Twin-Jaw Pulse Cannons** (piercing pale-gold bolts), **2× Forward Auxiliary Ancient Lasers** (rapid orange-gold needles), and **2× Aft Ancient Point-Defense** turrets intercepting enemy projectiles.
 
 ## Balanced → OP 5-Tier Hit Scaling
 
