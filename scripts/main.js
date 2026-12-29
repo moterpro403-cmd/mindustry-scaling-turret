@@ -4119,7 +4119,7 @@ sternDisruptorBolt.hitSound = ionHitSfx;
 sternDisruptorBolt.hitSoundVolume = 0.5;
 sternDisruptorBolt.hitShake = 2.2;
 
-var sternDisruptorWeapon = new Weapon("");
+var sternDisruptorWeapon = new Weapon("scaling-turret-ancient-stern-disruptor");
 sternDisruptorWeapon.mirror = true;
 sternDisruptorWeapon.alternate = true;
 sternDisruptorWeapon.rotate = true;
@@ -4127,30 +4127,52 @@ sternDisruptorWeapon.baseRotation = 180; // Faces aft by default, guarding the r
 sternDisruptorWeapon.rotationLimit = 220; // Sweeps rear & broadside arcs cleanly
 sternDisruptorWeapon.rotateSpeed = 4.2; // Snappy rear-flank interceptor/debuffer tracking
 sternDisruptorWeapon.top = true;
-sternDisruptorWeapon.x = 42.0;
-sternDisruptorWeapon.y = -196.0;
-sternDisruptorWeapon.shootY = 8.0;
+sternDisruptorWeapon.x = 44.0;
+sternDisruptorWeapon.y = -202.0;
+sternDisruptorWeapon.shootY = 24.0; // Exits right between the twin curved focusing pincers
 sternDisruptorWeapon.reload = 42;
+sternDisruptorWeapon.recoil = 2.8;
+sternDisruptorWeapon.recoilTime = 22;
+sternDisruptorWeapon.cooldownTime = 46;
 sternDisruptorWeapon.shootCone = 36;
+sternDisruptorWeapon.shadow = 18;
+sternDisruptorWeapon.heatColor = COL_VOID_BRIGHT;
 sternDisruptorWeapon.shootSound = ionShootSfx;
 sternDisruptorWeapon.shootSoundVolume = 0.55;
 sternDisruptorWeapon.bullet = sternDisruptorBolt;
 
-// Recessed glowing amethyst emitter aperture inside each stern nacelle
+// Glowing amethyst focusing diamond & emitter shimmer seated over the turret's crystal core
 var sternAperture = new ShapePart();
-sternAperture.y = 0;
+sternAperture.y = 6.0;
 sternAperture.sides = 4;
 sternAperture.hollow = true;
-sternAperture.radius = 4.0;
-sternAperture.radiusTo = 8.2;
-sternAperture.stroke = 0.8;
-sternAperture.strokeTo = 2.0;
+sternAperture.radius = 2.5;
+sternAperture.radiusTo = 6.2;
+sternAperture.stroke = 0;
+sternAperture.strokeTo = 1.6;
 sternAperture.rotateSpeed = -3.4;
 sternAperture.progress = DrawPart.PartProgress.warmup;
 sternAperture.color = COL_VOID_BRIGHT;
 sternAperture.colorTo = COL_ANCIENT_GOLD;
 sternAperture.layer = Layer.effect;
 sternDisruptorWeapon.parts.add(sternAperture);
+
+var sternProngHalo = new HaloPart();
+sternProngHalo.y = 14.0;
+sternProngHalo.shapes = 2;
+sternProngHalo.tri = true;
+sternProngHalo.radius = 1.4;
+sternProngHalo.radiusTo = 2.8;
+sternProngHalo.triLength = 0;
+sternProngHalo.triLengthTo = 8.0;
+sternProngHalo.haloRadius = 3.0;
+sternProngHalo.haloRadiusTo = 5.5;
+sternProngHalo.haloRotation = 90;
+sternProngHalo.progress = DrawPart.PartProgress.warmup;
+sternProngHalo.color = COL_VOID_BRIGHT;
+sternProngHalo.colorTo = Color.white;
+sternProngHalo.layer = Layer.effect;
+sternDisruptorWeapon.parts.add(sternProngHalo);
 
 // ============================================================================
 // NEW HORIZON ANCIENT-CLASS SIGNATURE ATTACK ANIMATIONS (v2.9.0)
