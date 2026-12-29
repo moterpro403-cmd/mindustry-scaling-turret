@@ -1180,8 +1180,8 @@ function stealStatsFromVictim(victim, explicitSovereign) {
 
     if (!Vars.headless) {
         var rot = sov.rotation - 90;
-        var coreX = sov.x + Angles.trnsx(rot, 0, -23.0);
-        var coreY = sov.y + Angles.trnsy(rot, 0, -23.0);
+        var coreX = sov.x + Angles.trnsx(rot, 0, -40.25);
+        var coreY = sov.y + Angles.trnsy(rot, 0, -40.25);
         statStealSoulFx.at(victim.x, victim.y, 0, isPctBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, {
             x: coreX,
             y: coreY,
@@ -1250,8 +1250,8 @@ function siphonSovereign(sourceBuild, hullHeal, shieldHeal, fromX, fromY, chance
     }
     if (!Vars.headless && fromX != null && fromY != null && Mathf.chance(chance != null ? chance : 0.65)) {
         var rot = sourceBuild.rotation - 90;
-        var coreX = sourceBuild.x + Angles.trnsx(rot, 0, -23.0);
-        var coreY = sourceBuild.y + Angles.trnsy(rot, 0, -23.0);
+        var coreX = sourceBuild.x + Angles.trnsx(rot, 0, -40.25);
+        var coreY = sourceBuild.y + Angles.trnsy(rot, 0, -40.25);
         voidSiphonBeamFx.at(fromX, fromY, 0, COL_VOID_BRIGHT, { x: coreX, y: coreY });
     }
 }
@@ -2772,7 +2772,7 @@ var voidPulseChargeFx = new Effect(32, 220, cons(function(e) {
     Draw.reset();
 }));
 
-var voidSingularityShockwaveFx = new Effect(75, 900, cons(function(e) {
+var voidSingularityShockwaveFx = new Effect(75, 1150, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var finOut = e.fin(Interp.circleOut);
@@ -2901,9 +2901,9 @@ var solarLanceBullet = extend(BasicBulletType, {
 });
 solarLanceBullet.speed = 14.5;
 solarLanceBullet.damage = 420;
-solarLanceBullet.lifetime = 40; // 580 wu range
-solarLanceBullet.width = 13;
-solarLanceBullet.height = 28;
+solarLanceBullet.lifetime = 50; // 725 wu range for colossal capital-ship engagement
+solarLanceBullet.width = 16;
+solarLanceBullet.height = 34;
 solarLanceBullet.frontColor = Color.white;
 solarLanceBullet.backColor = COL_ANCIENT_GOLD;
 solarLanceBullet.trailColor = COL_ANCIENT_ORANGE;
@@ -2979,12 +2979,12 @@ var chronoSwarmMissile = extend(BasicBulletType, {
 chronoSwarmMissile.speed = 9.4;
 chronoSwarmMissile.damage = 260;
 chronoSwarmMissile.splashDamage = 140;
-chronoSwarmMissile.splashDamageRadius = 38;
-chronoSwarmMissile.lifetime = 68; // ~640 wu curving seeker range!
-chronoSwarmMissile.width = 9;
-chronoSwarmMissile.height = 17;
+chronoSwarmMissile.splashDamageRadius = 44;
+chronoSwarmMissile.lifetime = 80; // ~752 wu curving seeker range!
+chronoSwarmMissile.width = 11;
+chronoSwarmMissile.height = 20;
 chronoSwarmMissile.homingPower = 0.14;
-chronoSwarmMissile.homingRange = 460;
+chronoSwarmMissile.homingRange = 580;
 chronoSwarmMissile.homingDelay = 6;
 chronoSwarmMissile.weaveScale = 5;
 chronoSwarmMissile.weaveMag = 2.4;
@@ -2993,7 +2993,7 @@ chronoSwarmMissile.frontColor = Color.white;
 chronoSwarmMissile.backColor = COL_ANCIENT_ORANGE;
 chronoSwarmMissile.trailColor = COL_ANCIENT_GOLD;
 chronoSwarmMissile.trailLength = 14;
-chronoSwarmMissile.trailWidth = 2.2;
+chronoSwarmMissile.trailWidth = 2.4;
 chronoSwarmMissile.trailEffect = swarmTrailFx;
 chronoSwarmMissile.trailInterval = 2.5;
 chronoSwarmMissile.hitColor = COL_ANCIENT_ORANGE;
@@ -3054,7 +3054,7 @@ var ionDisruptorBeam = extend(RailBulletType, {
         }
     }
 });
-ionDisruptorBeam.length = 510;
+ionDisruptorBeam.length = 640;
 ionDisruptorBeam.damage = 240;
 ionDisruptorBeam.pierceCap = 5;
 ionDisruptorBeam.pierceDamageFactor = 0.1;
@@ -3167,14 +3167,14 @@ shipReaperBulletVisual.knockback = 0.65;
 // 5 UNIQUE ANIMATED WEAPON DEFINITIONS (All 9 Mounts!)
 // ============================================================================
 
-// --- 1. Dorsal Ancient-Forged Apex Reaper Super-Turret (0, -23.0) ---
+// --- 1. Dorsal Ancient-Forged Apex Reaper Super-Turret (0, -40.25) ---
 function addReaperWeaponParts(weapon) {
     var wL = new RegionPart("-wing-l");
     wL.under = true;
     wL.outline = false;
     wL.progress = DrawPart.PartProgress.warmup;
-    wL.moveX = -3.8;
-    wL.moveY = 0.8;
+    wL.moveX = -6.65;
+    wL.moveY = 1.4;
     wL.moveRot = 10;
     wL.heatColor = Color.valueOf("c084fc");
     weapon.parts.add(wL);
@@ -3183,8 +3183,8 @@ function addReaperWeaponParts(weapon) {
     wR.under = true;
     wR.outline = false;
     wR.progress = DrawPart.PartProgress.warmup;
-    wR.moveX = 3.8;
-    wR.moveY = 0.8;
+    wR.moveX = 6.65;
+    wR.moveY = 1.4;
     wR.moveRot = -10;
     wR.heatColor = Color.valueOf("c084fc");
     weapon.parts.add(wR);
@@ -3194,10 +3194,10 @@ function addReaperWeaponParts(weapon) {
     bR.outline = false;
     bR.recoilIndex = 0;
     bR.progress = DrawPart.PartProgress.warmup;
-    bR.moveX = 0.5;
-    bR.moveY = 2.4;
+    bR.moveX = 0.88;
+    bR.moveY = 4.2;
     bR.heatColor = Color.valueOf("ff3b8d");
-    bR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -5.5, 0));
+    bR.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -9.6, 0));
     weapon.parts.add(bR);
 
     var bL = new RegionPart("-barrel-l");
@@ -3205,26 +3205,26 @@ function addReaperWeaponParts(weapon) {
     bL.outline = false;
     bL.recoilIndex = 1;
     bL.progress = DrawPart.PartProgress.warmup;
-    bL.moveX = -0.5;
-    bL.moveY = 2.4;
+    bL.moveX = -0.88;
+    bL.moveY = 4.2;
     bL.heatColor = Color.valueOf("ff3b8d");
-    bL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -5.5, 0));
+    bL.moves.add(new DrawPart.PartMove(DrawPart.PartProgress.recoil, 0, -9.6, 0));
     weapon.parts.add(bL);
 
     var lP = new RegionPart("-lance");
     lP.under = true;
     lP.outline = false;
     lP.progress = DrawPart.PartProgress.warmup;
-    lP.moveY = 3.8;
+    lP.moveY = 6.65;
     lP.heatColor = COL_VOID_BRIGHT;
     weapon.parts.add(lP);
 
     var lSpark = new ShapePart();
-    lSpark.y = 44.0;
+    lSpark.y = 77.0;
     lSpark.sides = 4;
     lSpark.hollow = false;
     lSpark.radius = 0;
-    lSpark.radiusTo = 3.6;
+    lSpark.radiusTo = 6.3;
     lSpark.rotateSpeed = 4.5;
     lSpark.progress = DrawPart.PartProgress.warmup;
     lSpark.color = COL_VOID_BRIGHT;
@@ -3237,10 +3237,10 @@ function addReaperWeaponParts(weapon) {
     cRing.hollow = true;
     cRing.circle = false;
     cRing.sides = 6;
-    cRing.radius = 3.2;
-    cRing.radiusTo = 9.2;
+    cRing.radius = 5.6;
+    cRing.radiusTo = 16.1;
     cRing.stroke = 0;
-    cRing.strokeTo = 1.6;
+    cRing.strokeTo = 2.8;
     cRing.rotateSpeed = -2.6;
     cRing.progress = DrawPart.PartProgress.warmup;
     cRing.color = Color.valueOf("f43f5e");
@@ -3252,12 +3252,12 @@ function addReaperWeaponParts(weapon) {
     cBlades.y = 0.0;
     cBlades.shapes = 4;
     cBlades.tri = true;
-    cBlades.radius = 2.6;
-    cBlades.radiusTo = 4.2;
+    cBlades.radius = 4.55;
+    cBlades.radiusTo = 7.35;
     cBlades.triLength = 0;
-    cBlades.triLengthTo = 8.4;
-    cBlades.haloRadius = 5.6;
-    cBlades.haloRadiusTo = 11.2;
+    cBlades.triLengthTo = 14.7;
+    cBlades.haloRadius = 9.8;
+    cBlades.haloRadiusTo = 19.6;
     cBlades.haloRotateSpeed = 2.1;
     cBlades.progress = DrawPart.PartProgress.warmup;
     cBlades.color = Color.valueOf("c084fc");
@@ -3285,7 +3285,7 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
         this.super$handleBullet(unit, mount, bullet);
         var st = getTurretState(unit);
         var s = computeScalingStats(st, unit);
-        var bossRange = s.range + 300;
+        var bossRange = s.range + 420;
         if (bullet != null) {
             bullet.data = s;
             if (bullet.type.speed > 0.1) {
@@ -3301,10 +3301,10 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
                 var wRot = unit.rotation - 90 + mount.rotation;
                 var mx = unit.x + Angles.trnsx(unit.rotation - 90, this.x, this.y);
                 var my = unit.y + Angles.trnsy(unit.rotation - 90, this.x, this.y);
-                var lx = mx + Angles.trnsx(wRot, 0, 44);
-                var ly = my + Angles.trnsy(wRot, 0, 44);
+                var lx = mx + Angles.trnsx(wRot, 0, 77.0);
+                var ly = my + Angles.trnsy(wRot, 0, 77.0);
                 var aimAngle = unit.rotation + mount.rotation;
-                plasmaLanceBullet.length = bossRange + 50;
+                plasmaLanceBullet.length = bossRange + 60;
                 plasmaLanceBullet.create(unit, unit.team, lx, ly, aimAngle, -1, 1, 1, s);
                 if (!Vars.headless) {
                     lanceShootFx.at(lx, ly, aimAngle, s.glowColor);
@@ -3318,13 +3318,13 @@ var dorsalReaperWeapon = extend(Weapon, "scaling-turret-ancient-reaper", {
 
 dorsalReaperWeapon.mirror = false;
 dorsalReaperWeapon.rotate = true;
-dorsalReaperWeapon.rotateSpeed = 3.2;
+dorsalReaperWeapon.rotateSpeed = 1.65;
 dorsalReaperWeapon.top = true;
 dorsalReaperWeapon.x = 0;
-dorsalReaperWeapon.y = -23.0;
-dorsalReaperWeapon.shootY = 62.0;
+dorsalReaperWeapon.y = -40.25;
+dorsalReaperWeapon.shootY = 108.5;
 dorsalReaperWeapon.reload = 28;
-dorsalReaperWeapon.recoil = 2.4;
+dorsalReaperWeapon.recoil = 4.2;
 dorsalReaperWeapon.recoils = 2;
 dorsalReaperWeapon.recoilTime = 20;
 dorsalReaperWeapon.cooldownTime = 30;
@@ -3332,31 +3332,31 @@ dorsalReaperWeapon.shootWarmupSpeed = 0.08;
 dorsalReaperWeapon.minWarmup = 0.5;
 dorsalReaperWeapon.shootCone = 24;
 dorsalReaperWeapon.shake = 3.6;
-dorsalReaperWeapon.shadow = 32;
+dorsalReaperWeapon.shadow = 56;
 dorsalReaperWeapon.heatColor = Color.valueOf("ff3b8d");
 dorsalReaperWeapon.shootSound = shootSfx;
-dorsalReaperWeapon.shoot = new ShootAlternate(18.0);
+dorsalReaperWeapon.shoot = new ShootAlternate(31.5);
 dorsalReaperWeapon.bullet = shipReaperBulletVisual;
 addReaperWeaponParts(dorsalReaperWeapon);
 
-// --- 2. Mid-Hull Twin Solar-Obliterator Lance Cannons (+/-42.0, -30.0) ---
+// --- 2. Mid-Hull Twin Solar-Obliterator Lance Cannons (+/-73.5, -52.5) ---
 var solarObliteratorWeapon = new Weapon("scaling-turret-ancient-solar-cannon");
 solarObliteratorWeapon.mirror = true;
 solarObliteratorWeapon.alternate = true;
 solarObliteratorWeapon.rotate = true;
-solarObliteratorWeapon.rotateSpeed = 3.6;
+solarObliteratorWeapon.rotateSpeed = 2.1;
 solarObliteratorWeapon.top = true;
-solarObliteratorWeapon.x = 42.0;
-solarObliteratorWeapon.y = -30.0;
-solarObliteratorWeapon.shootY = 30.0;
+solarObliteratorWeapon.x = 73.5;
+solarObliteratorWeapon.y = -52.5;
+solarObliteratorWeapon.shootY = 52.5;
 solarObliteratorWeapon.reload = 38;
-solarObliteratorWeapon.recoil = 3.0;
+solarObliteratorWeapon.recoil = 5.25;
 solarObliteratorWeapon.cooldownTime = 32;
 solarObliteratorWeapon.shootWarmupSpeed = 0.08;
 solarObliteratorWeapon.minWarmup = 0.45;
 solarObliteratorWeapon.shootCone = 18;
 solarObliteratorWeapon.shake = 3.4;
-solarObliteratorWeapon.shadow = 18;
+solarObliteratorWeapon.shadow = 32;
 solarObliteratorWeapon.heatColor = COL_ANCIENT_ORANGE;
 solarObliteratorWeapon.parentizeEffects = true;
 solarObliteratorWeapon.chargeSound = lanceChargeSfx;
@@ -3371,8 +3371,8 @@ var solarClawL = new RegionPart("-claw-l");
 solarClawL.under = true;
 solarClawL.outline = false;
 solarClawL.progress = DrawPart.PartProgress.warmup;
-solarClawL.moveX = -2.2;
-solarClawL.moveY = 1.0;
+solarClawL.moveX = -3.85;
+solarClawL.moveY = 1.75;
 solarClawL.moveRot = 7;
 solarClawL.heatColor = COL_ANCIENT_GOLD;
 solarObliteratorWeapon.parts.add(solarClawL);
@@ -3381,8 +3381,8 @@ var solarClawR = new RegionPart("-claw-r");
 solarClawR.under = true;
 solarClawR.outline = false;
 solarClawR.progress = DrawPart.PartProgress.warmup;
-solarClawR.moveX = 2.2;
-solarClawR.moveY = 1.0;
+solarClawR.moveX = 3.85;
+solarClawR.moveY = 1.75;
 solarClawR.moveRot = -7;
 solarClawR.heatColor = COL_ANCIENT_GOLD;
 solarObliteratorWeapon.parts.add(solarClawR);
@@ -3391,16 +3391,16 @@ var solarBarrel = new RegionPart("-barrel");
 solarBarrel.under = true;
 solarBarrel.outline = false;
 solarBarrel.progress = DrawPart.PartProgress.recoil;
-solarBarrel.moveY = -4.6;
+solarBarrel.moveY = -8.05;
 solarBarrel.heatColor = COL_ANCIENT_ORANGE;
 solarObliteratorWeapon.parts.add(solarBarrel);
 
 var solarChargeStar = new ShapePart();
-solarChargeStar.y = 22.0;
+solarChargeStar.y = 38.5;
 solarChargeStar.sides = 4;
 solarChargeStar.hollow = false;
 solarChargeStar.radius = 0;
-solarChargeStar.radiusTo = 3.2;
+solarChargeStar.radiusTo = 5.6;
 solarChargeStar.rotateSpeed = 5.0;
 solarChargeStar.progress = DrawPart.PartProgress.warmup;
 solarChargeStar.color = COL_ANCIENT_GOLD;
@@ -3408,22 +3408,22 @@ solarChargeStar.colorTo = Color.white;
 solarChargeStar.layer = Layer.effect;
 solarObliteratorWeapon.parts.add(solarChargeStar);
 
-// --- 3. Aft Bastions: Twin Chrono-Swarm VLS Missile Pods (+/-37.0, -86.0) ---
+// --- 3. Aft Bastions: Twin Chrono-Swarm VLS Missile Pods (+/-64.75, -150.5) ---
 var chronoSwarmWeapon = new Weapon("scaling-turret-ancient-swarm-pod");
 chronoSwarmWeapon.mirror = true;
 chronoSwarmWeapon.alternate = false;
 chronoSwarmWeapon.rotate = true;
-chronoSwarmWeapon.rotateSpeed = 2.6;
+chronoSwarmWeapon.rotateSpeed = 2.0;
 chronoSwarmWeapon.top = true;
-chronoSwarmWeapon.x = 37.0;
-chronoSwarmWeapon.y = -86.0;
-chronoSwarmWeapon.shootY = 6.0;
+chronoSwarmWeapon.x = 64.75;
+chronoSwarmWeapon.y = -150.5;
+chronoSwarmWeapon.shootY = 10.5;
 chronoSwarmWeapon.reload = 76;
-chronoSwarmWeapon.recoil = 1.5;
+chronoSwarmWeapon.recoil = 2.6;
 chronoSwarmWeapon.inaccuracy = 28;
 chronoSwarmWeapon.shootCone = 65;
 chronoSwarmWeapon.cooldownTime = 45;
-chronoSwarmWeapon.shadow = 16;
+chronoSwarmWeapon.shadow = 28;
 chronoSwarmWeapon.heatColor = COL_ANCIENT_ORANGE;
 chronoSwarmWeapon.shootSound = swarmShootSfx;
 var swarmPattern = new ShootPattern();
@@ -3436,7 +3436,7 @@ var swarmWingL = new RegionPart("-wing-l");
 swarmWingL.under = true;
 swarmWingL.outline = false;
 swarmWingL.progress = DrawPart.PartProgress.recoil;
-swarmWingL.moveX = -2.4;
+swarmWingL.moveX = -4.2;
 swarmWingL.moveRot = 6;
 swarmWingL.heatColor = COL_ANCIENT_ORANGE;
 chronoSwarmWeapon.parts.add(swarmWingL);
@@ -3445,30 +3445,30 @@ var swarmWingR = new RegionPart("-wing-r");
 swarmWingR.under = true;
 swarmWingR.outline = false;
 swarmWingR.progress = DrawPart.PartProgress.recoil;
-swarmWingR.moveX = 2.4;
+swarmWingR.moveX = 4.2;
 swarmWingR.moveRot = -6;
 swarmWingR.heatColor = COL_ANCIENT_ORANGE;
 chronoSwarmWeapon.parts.add(swarmWingR);
 
-// --- 4. Forward Prow: Twin Ion-Disruptor Rail Projectors (+/-27.0, +24.0) ---
+// --- 4. Forward Prow: Twin Ion-Disruptor Rail Projectors (+/-47.25, +42.0) ---
 var ionProjectorWeapon = new Weapon("scaling-turret-ancient-ion-projector");
 ionProjectorWeapon.mirror = true;
 ionProjectorWeapon.alternate = true;
 ionProjectorWeapon.rotate = true;
-ionProjectorWeapon.rotateSpeed = 5.5;
+ionProjectorWeapon.rotateSpeed = 3.8;
 ionProjectorWeapon.top = true;
-ionProjectorWeapon.x = 27.0;
-ionProjectorWeapon.y = 24.0;
-ionProjectorWeapon.shootY = 17.5;
+ionProjectorWeapon.x = 47.25;
+ionProjectorWeapon.y = 42.0;
+ionProjectorWeapon.shootY = 30.6;
 ionProjectorWeapon.reload = 20;
-ionProjectorWeapon.recoil = 1.8;
+ionProjectorWeapon.recoil = 3.15;
 ionProjectorWeapon.recoils = 2;
 ionProjectorWeapon.recoilTime = 16;
 ionProjectorWeapon.shootCone = 20;
-ionProjectorWeapon.shadow = 12;
+ionProjectorWeapon.shadow = 21;
 ionProjectorWeapon.heatColor = COL_ION_CYAN;
 ionProjectorWeapon.shootSound = ionShootSfx;
-ionProjectorWeapon.shoot = new ShootAlternate(5.5);
+ionProjectorWeapon.shoot = new ShootAlternate(9.6);
 ionProjectorWeapon.bullet = ionDisruptorBeam;
 
 var ionBarrelR = new RegionPart("-barrel-r");
@@ -3476,7 +3476,7 @@ ionBarrelR.under = true;
 ionBarrelR.outline = false;
 ionBarrelR.recoilIndex = 0;
 ionBarrelR.progress = DrawPart.PartProgress.recoil;
-ionBarrelR.moveY = -3.4;
+ionBarrelR.moveY = -5.95;
 ionBarrelR.heatColor = COL_ION_CYAN;
 ionProjectorWeapon.parts.add(ionBarrelR);
 
@@ -3485,7 +3485,7 @@ ionBarrelL.under = true;
 ionBarrelL.outline = false;
 ionBarrelL.recoilIndex = 1;
 ionBarrelL.progress = DrawPart.PartProgress.recoil;
-ionBarrelL.moveY = -3.4;
+ionBarrelL.moveY = -5.95;
 ionBarrelL.heatColor = COL_ION_CYAN;
 ionProjectorWeapon.parts.add(ionBarrelL);
 
@@ -3493,10 +3493,10 @@ var ionCoreRing = new ShapePart();
 ionCoreRing.y = 0.0;
 ionCoreRing.hollow = true;
 ionCoreRing.sides = 4;
-ionCoreRing.radius = 2.5;
-ionCoreRing.radiusTo = 5.6;
+ionCoreRing.radius = 4.4;
+ionCoreRing.radiusTo = 9.8;
 ionCoreRing.stroke = 0;
-ionCoreRing.strokeTo = 1.2;
+ionCoreRing.strokeTo = 2.1;
 ionCoreRing.rotateSpeed = 3.8;
 ionCoreRing.progress = DrawPart.PartProgress.warmup;
 ionCoreRing.color = COL_ION_CYAN;
@@ -3504,15 +3504,15 @@ ionCoreRing.colorTo = COL_ANCIENT_GOLD;
 ionCoreRing.layer = Layer.effect;
 ionProjectorWeapon.parts.add(ionCoreRing);
 
-// --- 5. Outer Wing-Blades: Twin Aegis Prism Point-Defense Arrays (+/-60.0, -40.0) ---
+// --- 5. Outer Wing-Blades: Twin Aegis Prism Point-Defense Arrays (+/-105.0, -70.0) ---
 var aegisPrismPD = new PointDefenseWeapon("scaling-turret-ancient-aegis-pd");
 aegisPrismPD.mirror = true;
-aegisPrismPD.x = 60.0;
-aegisPrismPD.y = -40.0;
+aegisPrismPD.x = 105.0;
+aegisPrismPD.y = -70.0;
 aegisPrismPD.reload = 2.5;
 aegisPrismPD.targetInterval = 3;
 aegisPrismPD.targetSwitchInterval = 3;
-aegisPrismPD.shadow = 10;
+aegisPrismPD.shadow = 18;
 aegisPrismPD.color = COL_ANCIENT_GOLD;
 aegisPrismPD.shootSound = prismShootSfx;
 aegisPrismPD.shootSoundVolume = 0.55;
@@ -3521,12 +3521,12 @@ var prismHalo = new HaloPart();
 prismHalo.y = 0;
 prismHalo.shapes = 4;
 prismHalo.tri = true;
-prismHalo.radius = 1.4;
-prismHalo.radiusTo = 2.2;
+prismHalo.radius = 2.45;
+prismHalo.radiusTo = 3.85;
 prismHalo.triLength = 0;
-prismHalo.triLengthTo = 4.2;
-prismHalo.haloRadius = 4.0;
-prismHalo.haloRadiusTo = 7.2;
+prismHalo.triLengthTo = 7.35;
+prismHalo.haloRadius = 7.0;
+prismHalo.haloRadiusTo = 12.6;
 prismHalo.haloRotateSpeed = 3.2;
 prismHalo.progress = DrawPart.PartProgress.warmup;
 prismHalo.color = COL_ANCIENT_GOLD;
@@ -3537,7 +3537,7 @@ aegisPrismPD.parts.add(prismHalo);
 var pdBullet = new BulletType();
 pdBullet.shootEffect = prismShootFx;
 pdBullet.hitEffect = prismHitFx;
-pdBullet.maxRange = 360;
+pdBullet.maxRange = 480;
 pdBullet.damage = 550;
 aegisPrismPD.bullet = pdBullet;
 
@@ -3554,11 +3554,11 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         var scale = unit.elevation;
         var activeCol = s.frenzy ? COL_CRIMSON : s.glowColor;
 
-        // 1. Pester-Style Black-Hole Singularity Engine in the open octagonal aft bay (0, -86.8)
+        // 1. Pester-Style Black-Hole Singularity Engine in the open octagonal aft bay (0, -151.9)
         if (scale > 0.01) {
-            var ex = unit.x + Angles.trnsx(rot, 0, -86.8);
-            var ey = unit.y + Angles.trnsy(rot, 0, -86.8);
-            var rad = (12.4 + Mathf.absin(t, 4.0, 2.4)) * scale;
+            var ex = unit.x + Angles.trnsx(rot, 0, -151.9);
+            var ey = unit.y + Angles.trnsy(rot, 0, -151.9);
+            var rad = (21.7 + Mathf.absin(t, 4.0, 4.2)) * scale;
 
             Draw.z(Layer.flyingUnit + 0.05);
             Draw.color(COL_ANCIENT_GOLD, 0.20);
@@ -3586,33 +3586,33 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             Draw.color(Color.black);
             Fill.circle(ex, ey, rad * 0.64);
 
-            // Twin rear Ancient sub-thrusters at (+/-22.0, -135.0) + ambient warp-wake sparks
+            // Twin rear Ancient sub-thrusters at (+/-38.5, -236.25) + ambient warp-wake sparks
             for (var side = -1; side <= 1; side += 2) {
-                var tx = unit.x + Angles.trnsx(rot, side * 22.0, -135.0);
-                var ty = unit.y + Angles.trnsy(rot, side * 22.0, -135.0);
-                var tr = (4.4 + Mathf.absin(t, 3.0, 1.1)) * scale;
+                var tx = unit.x + Angles.trnsx(rot, side * 38.5, -236.25);
+                var ty = unit.y + Angles.trnsy(rot, side * 38.5, -236.25);
+                var tr = (7.7 + Mathf.absin(t, 3.0, 1.9)) * scale;
                 Draw.color(COL_ANCIENT_GOLD, 0.84);
                 Drawf.tri(tx, ty, tr * 1.15, tr * 3.8, unit.rotation + 180);
                 Draw.color(Color.white, 0.92);
                 Fill.circle(tx, ty, tr * 0.58);
-                if (!Vars.headless && unit.vel.len2() > 0.02 && Mathf.chanceDelta(0.28)) {
-                    warpWakeFx.at(tx + Mathf.range(2.5), ty + Mathf.range(2.5), unit.rotation + 180, COL_ANCIENT_GOLD);
+                if (!Vars.headless && unit.vel.len2() > 0.01 && Mathf.chanceDelta(0.28)) {
+                    warpWakeFx.at(tx + Mathf.range(4.2), ty + Mathf.range(4.2), unit.rotation + 180, COL_ANCIENT_GOLD);
                 }
             }
 
             // Live Spine Power Conduit: pulsing energy stream from Aft Singularity Engine -> Dorsal Apex Reaper!
-            var spStartX = unit.x + Angles.trnsx(rot, 0, -70.0);
-            var spStartY = unit.y + Angles.trnsy(rot, 0, -70.0);
-            var spEndX = unit.x + Angles.trnsx(rot, 0, -35.0);
-            var spEndY = unit.y + Angles.trnsy(rot, 0, -35.0);
+            var spStartX = unit.x + Angles.trnsx(rot, 0, -122.5);
+            var spStartY = unit.y + Angles.trnsy(rot, 0, -122.5);
+            var spEndX = unit.x + Angles.trnsx(rot, 0, -61.25);
+            var spEndY = unit.y + Angles.trnsy(rot, 0, -61.25);
             var pulseAlpha = 0.45 + 0.35 * Mathf.sin(t * (s.frenzy ? 0.4 : 0.16));
             Draw.z(Layer.flyingUnit + 0.06);
             Draw.color(COL_ANCIENT_GOLD, activeCol, Mathf.clamp((s.tier - 1) / 4, 0, 1));
             Draw.alpha(pulseAlpha);
-            Lines.stroke(2.4);
+            Lines.stroke(4.2);
             Lines.line(spStartX, spStartY, spEndX, spEndY);
             Draw.color(Color.white, pulseAlpha * 0.9);
-            Lines.stroke(0.9);
+            Lines.stroke(1.6);
             Lines.line(spStartX, spStartY, spEndX, spEndY);
 
             // Traveling energy bead moving along the spine conduit into the Void Core
@@ -3620,40 +3620,40 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             var bx = Mathf.lerp(spStartX, spEndX, beadProg);
             var by = Mathf.lerp(spStartY, spEndY, beadProg);
             Draw.color(Color.white, 0.9);
-            Fill.poly(bx, by, 4, 2.2 + s.tier * 0.3, unit.rotation + 45);
+            Fill.poly(bx, by, 4, 3.8 + s.tier * 0.5, unit.rotation + 45);
         }
 
-        // 2. Live Tier-Evolving Dorsal Aura around the mounted Apex Reaper super-turret (0, -23.0)
+        // 2. Live Tier-Evolving Dorsal Aura around the mounted Apex Reaper super-turret (0, -40.25)
         if (s.power > 0 || s.frenzy) {
-            var dx = unit.x + Angles.trnsx(rot, 0, -23.0);
-            var dy = unit.y + Angles.trnsy(rot, 0, -23.0);
+            var dx = unit.x + Angles.trnsx(rot, 0, -40.25);
+            var dy = unit.y + Angles.trnsy(rot, 0, -40.25);
             var intensity = Mathf.clamp(s.power / 400 + 0.35, 0.35, 1.0);
 
             Draw.z(Layer.effect);
-            var ringRad = 34.0 + Mathf.sin(t * 0.08) * 1.5;
+            var ringRad = 59.5 + Mathf.sin(t * 0.08) * 2.6;
             Draw.color(activeCol, intensity * 0.74);
-            Lines.stroke(1.4 + intensity * 1.0);
+            Lines.stroke(2.2 + intensity * 1.4);
             Lines.poly(dx, dy, 6, ringRad, t * (0.9 + s.tier * 0.35));
 
             if (s.tier >= 3) {
                 var orbCount = s.tier >= 5 ? 6 : (s.tier >= 4 ? 4 : 3);
-                var orbDist = (s.tier >= 5 ? 40.0 : 37.0) + Mathf.sin(t * 0.1) * 1.5;
+                var orbDist = (s.tier >= 5 ? 70.0 : 64.5) + Mathf.sin(t * 0.1) * 2.6;
                 for (var k = 0; k < orbCount; k++) {
                     var oa = t * (1.8 + s.tier * 0.35) + k * (360 / orbCount);
                     var ox = dx + Angles.trnsx(oa, orbDist);
                     var oy = dy + Angles.trnsy(oa, orbDist);
                     Draw.color(activeCol, 0.92);
-                    Drawf.tri(ox, oy, 3.2, s.tier >= 5 ? 8.8 : 7.0, oa + 90);
+                    Drawf.tri(ox, oy, 5.4, s.tier >= 5 ? 15.0 : 12.0, oa + 90);
                     Draw.color(Color.white, 0.85);
-                    Fill.circle(ox, oy, 1.5);
+                    Fill.circle(ox, oy, 2.5);
                 }
             }
 
             if (s.tier >= 5) {
                 Draw.color(COL_APEX_GOLD, COL_CRIMSON, 0.5 + 0.5 * Mathf.sin(t * 0.1));
                 Draw.alpha(0.75);
-                Lines.stroke(1.7);
-                Lines.poly(dx, dy, 8, ringRad + 8.5, -t * 0.9);
+                Lines.stroke(2.6);
+                Lines.poly(dx, dy, 8, ringRad + 14.8, -t * 0.9);
             }
         }
 
@@ -3729,7 +3729,7 @@ ancientSovereign.constructor = prov(function() {
             a = Math.min(aegisCap, a + (aegisCap / 60) * Time.delta);
             sovereignAegis[k] = a;
 
-            // Signature NH-style Void Singularity Shockwave Pulse (every 5s when enemies within 360 wu!)
+            // Signature NH-style Void Singularity Shockwave Pulse (every 5s when enemies within 480 wu!)
             var ps = sovereignPulse[k];
             if (!ps) {
                 ps = { cd: 90, charging: 0 };
@@ -3741,9 +3741,9 @@ ancientSovereign.constructor = prov(function() {
                     ps.charging = 0;
                     ps.cd = 300; // 5-second recharge
                     var rot = this.rotation - 90;
-                    var sx = this.x + Angles.trnsx(rot, 0, -86.8);
-                    var sy = this.y + Angles.trnsy(rot, 0, -86.8);
-                    var pulseRad = 360;
+                    var sx = this.x + Angles.trnsx(rot, 0, -151.9);
+                    var sy = this.y + Angles.trnsy(rot, 0, -151.9);
+                    var pulseRad = 460;
 
                     if (!Vars.headless) {
                         voidSingularityShockwaveFx.at(sx, sy, pulseRad);
@@ -3790,7 +3790,7 @@ ancientSovereign.constructor = prov(function() {
                 if (ps.cd <= 0 && !this.dead) {
                     var foundEnemy = false;
                     var selfU = this;
-                    Units.nearbyEnemies(this.team, this.x, this.y, 380, cons(function(other) {
+                    Units.nearbyEnemies(this.team, this.x, this.y, 480, cons(function(other) {
                         if (other != null && !other.dead && other.id !== selfU.id) {
                             foundEnemy = true;
                         }
@@ -3798,8 +3798,8 @@ ancientSovereign.constructor = prov(function() {
                     if (foundEnemy) {
                         ps.charging = 32; // 32-tick dramatic charge-up!
                         var r2 = this.rotation - 90;
-                        var ex = this.x + Angles.trnsx(r2, 0, -86.8);
-                        var ey = this.y + Angles.trnsy(r2, 0, -86.8);
+                        var ex = this.x + Angles.trnsx(r2, 0, -151.9);
+                        var ey = this.y + Angles.trnsy(r2, 0, -151.9);
                         if (!Vars.headless) {
                             voidPulseChargeFx.at(ex, ey);
                             playLayeredSfx(ex, ey, lanceChargeSfx, 0.78, 0.9, null, 1, 0);
@@ -3827,19 +3827,20 @@ ancientSovereign.constructor = prov(function() {
 
 ancientSovereign.flying = true;
 ancientSovereign.lowAltitude = true;
+ancientSovereign.faceTarget = false; // Colossal capital ship turns majestically while its 9 turrets track independently!
 ancientSovereign.health = SOVEREIGN_BASE_HP; // 320,000 base HP -> grows via Apex Stat-Steal!
 ancientSovereign.armor = SOVEREIGN_BASE_ARMOR; // 135 base armor -> grows via Apex Stat-Steal!
-ancientSovereign.hitSize = 92;
-ancientSovereign.speed = 0.62;
-ancientSovereign.accel = 0.045;
-ancientSovereign.drag = 0.04;
-ancientSovereign.rotateSpeed = 1.15;
-ancientSovereign.range = 560;
+ancientSovereign.hitSize = 210; // Colossal Super-Dreadnought (bigger than Nucleoid's 200!)
+ancientSovereign.speed = 0.30; // Heavy dreadnought cruise speed (weighted capital-ship mass)
+ancientSovereign.accel = 0.025;
+ancientSovereign.drag = 0.025;
+ancientSovereign.rotateSpeed = 0.28; // Authentic slow capital-ship turn rate (Nucleoid = 0.25)
+ancientSovereign.range = 680;
 ancientSovereign.engineSize = 0; // custom Pester-style black-hole singularity engine + sub-thrusters
-ancientSovereign.engineOffset = 87;
-ancientSovereign.fogRadius = 80;
+ancientSovereign.engineOffset = 152;
+ancientSovereign.fogRadius = 130;
 ancientSovereign.outlineColor = Color.valueOf("2d2f39");
-ancientSovereign.outlineRadius = 3;
+ancientSovereign.outlineRadius = 4;
 ancientSovereign.alwaysUnlocked = true;
 ancientSovereign.envEnabled = Env.any;
 ancientSovereign.targetFlags = [BlockFlag.reactor, BlockFlag.turret, BlockFlag.core, null];
@@ -3849,12 +3850,12 @@ if (Sounds.loopHover != null) ancientSovereign.loopSound = Sounds.loopHover;
 
 // Wide 240-deg New Horizon Ancient Pale-Gold Forward Aegis Shield Arc (120k base -> scales via stolen shield!)
 var ancientShield = new ShieldArcAbility();
-ancientShield.radius = 144;
+ancientShield.radius = 252;
 ancientShield.angle = 240;
 ancientShield.regen = 75;
 ancientShield.cooldown = 60 * 8;
 ancientShield.max = SOVEREIGN_BASE_SHIELD;
-ancientShield.width = 10;
+ancientShield.width = 15;
 ancientShield.whenShooting = false;
 ancientShield.color = COL_ANCIENT_GOLD;
 ancientSovereign.abilities.add(ancientShield);
