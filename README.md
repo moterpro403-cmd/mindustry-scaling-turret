@@ -1,14 +1,14 @@
 # Apex Reaper — Scaling Turret Mod for Mindustry
 
-A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper**, a 4×4 New Horizon–styled siege turret available from the **early game** (`90 Copper, 65 Lead`, always unlocked) that scales endlessly into the late game.
+A **Mindustry v7 & v8** JavaScript mod adding the **Apex Reaper**, a 4×4 New Horizon–styled siege turret available from the **early game** (`90 Copper, 65 Lead`, always unlocked) that scales endlessly as it lands hits.
 
 ## Features
 
 - **Early-Game Ready**: Costs only **`90 Copper, 65 Lead`** and accepts early-game ammo (**Copper, Lead, Scrap, Coal, Silicon, Metaglass**) all the way up to endgame **Phase Fabric, Surge Alloy, and Carbide**.
-- **Dual Permanent Scaling (Hits + Materials)**:
+- **Permanent Hit Scaling**:
   - Every landed hit grants **+1 Hit Stack** (and every Execute grants **+3 bonus stacks**).
-  - Every item fed into the turret adds permanent **Material Power** weighted by tier.
-  - **Infuse Excess Mode**: Click the turret to toggle the download icon — when enabled, it devours incoming conveyor/unloader items even when ammo is full to supercharge scaling.
+  - Scales direct hit **Current-HP%**, **Max-HP% True DoT**, **DoT stack cap**, **Execute threshold**, **fire rate** (`1.0× → 3.2×`), and visual evolution tiers (`T1 → T4`).
+  - All hit stacks and executes persist across world saves.
 - **Current-Health % Direct Hits**: Deals flat base damage plus **`4.5% → 35%` of the target's current HP** (scaled further by ammo tier).
 - **Max-Health % True Damage DoT (`Void Corrosion`) + Live Status VFX**:
   - Stacks up to **`5 → 10`×**, dealing **`1.5% → 7.5%` Max HP/s per stack** as armor-ignoring true damage.

@@ -1,6 +1,6 @@
 // Apex Reaper - Scaling Turret Mod for Mindustry (v7 & v8 compatible)
 // Mechanics:
-//  1. Permanently scales with every hit landed AND every material fed into it.
+//  1. Permanently scales with every hit landed (+3 bonus stacks on Executes).
 //  2. Direct hits deal % Current Health damage (mitigated by armor, plus flat base damage).
 //  3. Applies stacking Void Corrosion DoT dealing % Max Health TRUE damage/s (ignores armor).
 //  4. Low-Health Execute instantly kills enemies below the scaling execute threshold
@@ -36,11 +36,7 @@ function getTurretState(build) {
     if (!st) {
         st = {
             hitStacks: 0,
-            materialPower: 0,
-            phaseBonus: 0,
-            surgeBonus: 0,
-            executes: 0,
-            infuseExcess: false
+            executes: 0
         };
         turretStates[key] = st;
     }
@@ -59,43 +55,21 @@ Events.on(UnitDestroyEvent, cons(function(ev) {
     }
 }));
 
-// --- Material infusion weights ---
-function getMaterialWeight(item) {
-    if (item == null) return 0;
-    if (item === Items.surgeAlloy) return 16;
-    if (item === Items.phaseFabric) return 14;
-    if (Items.carbide != null && item === Items.carbide) return 15;
-    if (item === Items.thorium) return 8;
-    if (Items.tungsten != null && item === Items.tungsten) return 7;
-    if (item === Items.plastanium) return 6;
-    if (Items.oxide != null && item === Items.oxide) return 6;
-    if (item === Items.titanium) return 4;
-    if (Items.beryllium != null && item === Items.beryllium) return 3;
-    if (item === Items.silicon || item === Items.graphite || item === Items.metaglass) return 2;
-    if (item === Items.pyratite || item === Items.blastCompound) return 5;
-    return 1; // copper, lead, scrap, coal, sand, spore-pod, etc.
-}
-
-// --- Live scaling stat formulas ---
+// --- Live hit-based scaling stat formulas ---
 function computeScalingStats(st, build) {
     var hits = st ? st.hitStacks : 0;
-    var mats = st ? st.materialPower : 0;
-    var phase = st ? st.phaseBonus : 0;
-    var surge = st ? st.surgeBonus : 0;
-
-    // Combined scaling power: both hitting enemies and feeding materials scale the turret
-    var power = hits + mats * 0.5;
+    var power = hits;
     var root = Math.sqrt(Math.max(0, power));
 
     // 1. Direct Hit: % of target CURRENT health (4.5% base -> up to 35%)
     var currentHpPct = Math.min(0.35, 0.045 + root * 0.0085);
 
     // 2. DoT: % of target MAX health per second per stack as TRUE damage (1.5% -> up to 7.5%/s per stack)
-    var dotPctPerStack = Math.min(0.075, 0.015 + root * 0.0018 + surge * 0.00035);
-    var maxDotStacks = Math.min(10, 5 + Math.floor(root / 10) + Math.floor(surge / 25));
+    var dotPctPerStack = Math.min(0.075, 0.015 + root * 0.0018);
+    var maxDotStacks = Math.min(10, 5 + Math.floor(root / 10));
 
     // 3. Low-Health Execute threshold: % of target MAX health (10% base -> up to 32%)
-    var executePct = Math.min(0.32, 0.10 + root * 0.0045 + phase * 0.0005);
+    var executePct = Math.min(0.32, 0.10 + root * 0.0045);
 
     // 4. Reload speed multiplier: 1.0x -> up to 3.2x
     var reloadMult = Math.min(3.2, 1.0 + root * 0.085);
@@ -253,20 +227,6 @@ var voidPulseEffect = new Effect(26, 100, cons(function(e) {
         get: function(x, y) {
             Lines.stroke(fout * 1.3);
             Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 2 + fout * 4.5);
-        }
-    }));
-}));
-
-var infuseEffect = new Effect(24, 90, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    Draw.color(e.color, Color.white, fin * 0.6);
-    // Contracting vortex ring pulling material energy inward
-    Lines.stroke(fout * 2.2);
-    Lines.poly(e.x, e.y, 6, 2 + fout * 18, fin * 90);
-    Angles.randLenVectors(e.id, 4, 2 + fout * 22, new Floatc2({
-        get: function(x, y) {
-            Fill.circle(e.x + x, e.y + y, fout * 2.2);
         }
     }));
 }));
@@ -712,7 +672,7 @@ var apexReaper = extend(ItemTurret, "apex-reaper", {
                 prov(function() {
                     var st = getTurretState(e);
                     var s = computeScalingStats(st, e);
-                    return "T" + s.tier + " | Hits: " + st.hitStacks + " | Mats: " + st.materialPower + " | Cur: " + (s.currentHpPct * 100).toFixed(1) + "%";
+                    return "T" + s.tier + " | Hits: " + st.hitStacks + " | Cur: " + (s.currentHpPct * 100).toFixed(1) + "%";
                 }),
                 prov(function() {
                     var st = getTurretState(e);
@@ -775,7 +735,6 @@ apexReaper.coolant = apexReaper.consume(new ConsumeCoolant(0.45));
 apexReaper.coolantMultiplier = 2.0;
 apexReaper.targetAir = true;
 apexReaper.targetGround = true;
-apexReaper.configurable = true;
 apexReaper.alwaysUnlocked = true;
 apexReaper.envEnabled = Env.any;
 apexReaper.category = Category.turret;
@@ -936,14 +895,6 @@ if (apexReaper.shownPlanets != null) {
     }));
 }
 
-// Config handler for toggling Excess Material Infusion mode
-apexReaper.config(java.lang.Boolean, new Cons2({
-    get: function(build, val) {
-        var st = getTurretState(build);
-        if (st) st.infuseExcess = (val != null && typeof val.booleanValue === "function") ? val.booleanValue() : Boolean(val);
-    }
-}));
-
 // --- Custom Turret Building Instance ---
 apexReaper.buildType = function() {
     return extend(ItemTurret.ItemTurretBuild, apexReaper, {
@@ -961,54 +912,6 @@ apexReaper.buildType = function() {
             }
         },
 
-        acceptItem: function(source, item) {
-            if (this.super$acceptItem(source, item)) return true;
-            var st = getTurretState(this);
-            return st != null && st.infuseExcess && item != null;
-        },
-
-        acceptStack: function(item, amount, source) {
-            var st = getTurretState(this);
-            if (st != null && st.infuseExcess && item != null) {
-                return amount;
-            }
-            return this.super$acceptStack(item, amount, source);
-        },
-
-        handleItem: function(source, item) {
-            var st = getTurretState(this);
-            if (st != null && item != null) {
-                st.materialPower += getMaterialWeight(item);
-                if (item === Items.phaseFabric) st.phaseBonus += 1;
-                if (item === Items.surgeAlloy) st.surgeBonus += 1;
-            }
-
-            if (this.super$acceptItem(source, item)) {
-                this.super$handleItem(source, item);
-            } else if (item != null && !Vars.headless && Mathf.chance(0.5)) {
-                infuseEffect.at(this.x, this.y, 0, item.color);
-            }
-        },
-
-        buildConfiguration: function(table) {
-            var self = this;
-            var cell = table.button(Icon.download, Styles.clearTogglei, run(function() {
-                var st = getTurretState(self);
-                self.configure(java.lang.Boolean.valueOf(!st.infuseExcess));
-            })).size(42).update(cons(function(btn) {
-                var st = getTurretState(self);
-                btn.setChecked(st != null && st.infuseExcess);
-            }));
-            if (typeof cell.tooltip === "function") {
-                cell.tooltip("Infuse Excess Materials (devour incoming items to permanently scale)");
-            }
-        },
-
-        config: function() {
-            var st = getTurretState(this);
-            return java.lang.Boolean.valueOf(st != null && st.infuseExcess);
-        },
-
         draw: function() {
             this.super$draw();
 
@@ -1018,7 +921,7 @@ apexReaper.buildType = function() {
             var warm = this.warmup();
             var t = Time.time;
 
-            if (s.power > 0 || warm > 0.05 || (st && st.infuseExcess)) {
+            if (s.power > 0 || warm > 0.05) {
                 var intensity = Mathf.clamp(s.power / 250 + warm * 0.35, 0.28, 1.0);
                 Draw.z(Layer.effect);
 
@@ -1068,15 +971,6 @@ apexReaper.buildType = function() {
                     }
                 }
 
-                // Contracting Material Intake Vortex when Infuse Excess Mode is ON
-                if (st && st.infuseExcess) {
-                    var phase = (t * 0.03) % 1.0;
-                    var inRad = 22.0 * (1.0 - phase) + 4.0;
-                    Draw.color(Color.white, (1.0 - phase) * 0.55);
-                    Lines.stroke(1.1);
-                    Lines.circle(this.x, this.y, inRad);
-                }
-
                 Draw.reset();
             }
         },
@@ -1087,30 +981,29 @@ apexReaper.buildType = function() {
         },
 
         version: function() {
-            return 3;
+            return 4;
         },
 
         write: function(write) {
             this.super$write(write);
             var st = getTurretState(this);
             write.i(st.hitStacks);
-            write.i(st.materialPower);
-            write.i(st.phaseBonus);
-            write.i(st.surgeBonus);
             write.i(st.executes);
-            write.bool(st.infuseExcess);
         },
 
         read: function(read, revision) {
             this.super$read(read, revision);
             var st = getTurretState(this);
-            if (revision >= 3) {
+            if (revision === 3) {
                 st.hitStacks = read.i();
-                st.materialPower = read.i();
-                st.phaseBonus = read.i();
-                st.surgeBonus = read.i();
+                read.i(); // legacy materialPower
+                read.i(); // legacy phaseBonus
+                read.i(); // legacy surgeBonus
                 st.executes = read.i();
-                st.infuseExcess = read.bool();
+                read.bool(); // legacy infuseExcess
+            } else if (revision >= 4) {
+                st.hitStacks = read.i();
+                st.executes = read.i();
             }
         }
     });
