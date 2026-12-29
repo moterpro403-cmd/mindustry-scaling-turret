@@ -70,6 +70,7 @@ var COL_ION_CYAN = Color.valueOf("7dd3fc");
 // --- Per-entity JS state stores (avoids Rhino JavaAdapter custom-field errors) ---
 var turretStates = {};
 var unitDots = {};
+var buildingDots = {};
 var sovereignAegis = {};
 var sovereignPulse = {};
 var sovereignStolen = {};
@@ -174,6 +175,7 @@ function getTurretState(owner) {
 Events.on(ResetEvent, cons(function() {
     clearMap(turretStates);
     clearMap(unitDots);
+    clearMap(buildingDots);
     clearMap(sovereignAegis);
     clearMap(sovereignPulse);
     clearMap(sovereignStolen);
@@ -1250,6 +1252,158 @@ function addHitStacks(build, count) {
     }
 }
 
+// --- Building Helpers for Void Corrosion DoT, Execute, Arc & Nova ---
+function getBuildSize(build) {
+    if (build == null) return 16;
+    if (build.block != null && build.block.size) return build.block.size * 8;
+    return 16;
+}
+
+function isCoreBuild(build) {
+    return build != null && build.block != null && (build.block instanceof CoreBlock);
+}
+
+function dealVoidTrueDamageToBuilding(build, amount, sourceBuild) {
+    if (build == null || build.dead || !build.isValid() || amount <= 0) return;
+    var dmg = amount;
+    if (isCoreBuild(build) && build.maxHealth > 0) {
+        dmg = Math.min(dmg, build.maxHealth * 0.14);
+    }
+    build.damagePierce(dmg);
+}
+
+function applyVoidToBuilding(build, snap, dotMult, execBonus, dotDuration, stacksToAdd) {
+    if (build == null || build.dead || !build.isValid() || snap == null) return null;
+    var key = String(build.id);
+    var scaleFactor = isCoreBuild(build) ? 0.45 : 0.75;
+    var dotPct = snap.dotPctPerStack * dotMult * scaleFactor;
+    var execPct = Math.min(0.32, snap.executePct + execBonus);
+    var dot = buildingDots[key];
+    if (!dot) {
+        dot = {
+            build: build,
+            remaining: dotDuration,
+            dotPctPerStack: dotPct,
+            stacks: Math.min(snap.maxDotStacks, stacksToAdd),
+            execPct: execPct,
+            pulseTimer: 0,
+            sourceBuild: snap.sourceBuild
+        };
+        buildingDots[key] = dot;
+    } else {
+        dot.build = build;
+        dot.remaining = Math.max(dot.remaining || 0, dotDuration);
+        dot.stacks = Math.min(snap.maxDotStacks, dot.stacks + stacksToAdd);
+        dot.dotPctPerStack = Math.max(dot.dotPctPerStack, dotPct);
+        dot.execPct = Math.max(dot.execPct, execPct);
+        if (snap.sourceBuild != null) dot.sourceBuild = snap.sourceBuild;
+    }
+    return dot;
+}
+
+function triggerExecuteNova(ux, uy, skipId, isOriginBuild, ownerTeam, snap, sourceBuild, depth) {
+    if (snap == null || snap.novaRadius <= 0 || ownerTeam == null || depth >= snap.maxChains) return;
+    var novaR = isSovereignUnit(sourceBuild) ? snap.novaRadius * 1.65 : snap.novaRadius;
+    if (!Vars.headless) {
+        voidNovaEffect.at(ux, uy, novaR);
+    }
+    var victims = [];
+    Units.nearbyEnemies(ownerTeam, ux, uy, novaR, cons(function(other) {
+        if (other != null && !other.dead && (isOriginBuild || other.id !== skipId)) {
+            victims.push(other);
+        }
+    }));
+    for (var i = 0; i < victims.length; i++) {
+        var v = victims[i];
+        if (v.dead) continue;
+        var novaDmg = capBossCurrentHpDamage(v, v.health * snap.currentHpPct * (snap.tier >= 5 ? 0.75 : 0.55), sourceBuild) * (v.maxHealth > 40000 ? 1.5 : 1.0);
+        if (novaDmg > 0) {
+            if (isSovereignUnit(sourceBuild)) {
+                markSovereignVictim(v, sourceBuild);
+                dealVoidTrueDamage(v, novaDmg * 0.5, sourceBuild);
+                if (!v.dead) v.damage(novaDmg * 0.5);
+                checkSovereignKillSteal(v, sourceBuild);
+            } else {
+                v.damage(novaDmg);
+            }
+        }
+        if (!v.dead) {
+            var vdot = applyVoidStacks(v, snap, 1.0, 0, 260, 2);
+            if (vdot) {
+                tryExecuteUnit(v, vdot.execPct, sourceBuild, depth + 1);
+            }
+        }
+    }
+
+    // Also blast nearby enemy buildings inside Void Nova radius!
+    if (Vars.indexer != null) {
+        var bVictims = [];
+        Vars.indexer.eachBlock(null, ux, uy, novaR, boolf(function(b) {
+            return b != null && b.team !== ownerTeam && !b.dead && b.isValid() && (!isOriginBuild || b.id !== skipId);
+        }), cons(function(b) {
+            if (bVictims.length < 18) bVictims.push(b);
+        }));
+        for (var bi = 0; bi < bVictims.length; bi++) {
+            var bv = bVictims[bi];
+            if (bv.dead || !bv.isValid()) continue;
+            var bNovaDmg = bv.health * snap.currentHpPct * (snap.tier >= 5 ? 0.6 : 0.45) * (isCoreBuild(bv) ? 0.45 : 1.0);
+            if (bNovaDmg > 0) {
+                dealVoidTrueDamageToBuilding(bv, bNovaDmg, sourceBuild);
+            }
+            if (!bv.dead && bv.isValid()) {
+                var bdot = applyVoidToBuilding(bv, snap, 1.0, 0, 240, 2);
+                if (bdot) {
+                    tryExecuteBuilding(bv, bdot.execPct, sourceBuild, depth + 1);
+                }
+            }
+        }
+    }
+}
+
+function tryExecuteBuilding(build, execPct, sourceBuild, chainDepth) {
+    if (build == null || build.dead || !build.isValid() || build.maxHealth <= 0) return false;
+    var effectiveExec = isCoreBuild(build) ? Math.min(execPct * 0.55, 0.14) : Math.min(execPct, 0.30);
+    if (build.health <= build.maxHealth * effectiveExec) {
+        var bx = build.x;
+        var by = build.y;
+        var bSize = getBuildSize(build);
+        var depth = chainDepth || 0;
+        var bid = build.id;
+
+        if (!Vars.headless) {
+            executeEffect.at(bx, by, bSize);
+            Effect.shake(Math.min(16, 7 + bSize * 0.08), 26, bx, by);
+            executeSfx.at(bx, by, Mathf.random(0.94, 1.08), depth > 0 ? 0.7 : 0.9);
+        }
+        delete buildingDots[String(bid)];
+
+        var ownerTeam = null;
+        var snap = null;
+        if (isEntityAlive(sourceBuild)) {
+            ownerTeam = sourceBuild.team;
+            var st = getTurretState(sourceBuild);
+            if (st) {
+                st.executes += 1;
+                addHitStacks(sourceBuild, 2);
+                siphonSovereign(sourceBuild, 6500, 8000, bx, by, 0.85);
+                snap = computeScalingStats(st, sourceBuild);
+                if (snap.tier >= 3) {
+                    st.frenzyTimer = 180;
+                }
+            }
+        }
+
+        if (isSovereignUnit(sourceBuild) && depth === 0 && ownerTeam != null && canPlayBigCleave()) {
+            spawnSovereignCleaveZone(sourceBuild, ownerTeam, bx, by, 200, 34, true, null);
+        }
+
+        build.kill();
+        triggerExecuteNova(bx, by, bid, true, ownerTeam, snap, sourceBuild, depth);
+        return true;
+    }
+    return false;
+}
+
 // --- Apply / Stack Void Corrosion Helper (tracks even status-immune bosses!) ---
 function applyVoidStacks(unit, snap, dotMult, execBonus, dotDuration, stacksToAdd) {
     if (unit == null || unit.dead) return null;
@@ -1302,13 +1456,14 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
         var uy = unit.y;
         var uSize = unit.hitSize || 24;
         var depth = chainDepth || 0;
+        var uid = unit.id;
 
         if (!Vars.headless) {
             executeEffect.at(ux, uy, uSize);
             Effect.shake(Math.min(18, 9 + uSize * 0.06), 30, ux, uy);
             executeSfx.at(ux, uy, Mathf.random(0.94, 1.08), depth > 0 ? 0.75 : 1.0);
         }
-        delete unitDots[String(unit.id)];
+        delete unitDots[String(uid)];
 
         var ownerTeam = null;
         var snap = null;
@@ -1331,97 +1486,95 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
         if (isSovereignUnit(sourceBuild)) {
             stealStatsFromVictim(unit, sourceBuild);
             if (depth === 0 && ownerTeam != null) {
-                spawnSovereignCleaveZone(sourceBuild, ownerTeam, ux, uy, 220, 34, true, unit.id);
+                spawnSovereignCleaveZone(sourceBuild, ownerTeam, ux, uy, 220, 34, true, uid);
             }
         }
 
         unit.kill();
 
-        // Tier 4 & 5: Chain-Execute Void Nova shockwave!
-        if (snap != null && snap.novaRadius > 0 && ownerTeam != null && depth < snap.maxChains) {
-            var novaR = isSovereignUnit(sourceBuild) ? snap.novaRadius * 1.65 : snap.novaRadius;
-            if (!Vars.headless) {
-                voidNovaEffect.at(ux, uy, novaR);
-            }
-            var victims = [];
-            Units.nearbyEnemies(ownerTeam, ux, uy, novaR, cons(function(other) {
-                if (other != null && !other.dead && other.id !== unit.id) {
-                    victims.push(other);
-                }
-            }));
-            for (var i = 0; i < victims.length; i++) {
-                var v = victims[i];
-                if (v.dead) continue;
-                var novaDmg = capBossCurrentHpDamage(v, v.health * snap.currentHpPct * (snap.tier >= 5 ? 0.75 : 0.55), sourceBuild) * (v.maxHealth > 40000 ? 1.5 : 1.0);
-                if (novaDmg > 0) {
-                    if (isSovereignUnit(sourceBuild)) {
-                        markSovereignVictim(v, sourceBuild);
-                        dealVoidTrueDamage(v, novaDmg * 0.5, sourceBuild);
-                        if (!v.dead) v.damage(novaDmg * 0.5);
-                        checkSovereignKillSteal(v, sourceBuild);
-                    } else {
-                        v.damage(novaDmg);
-                    }
-                }
-                if (!v.dead) {
-                    var vdot = applyVoidStacks(v, snap, 1.0, 0, 260, 2);
-                    if (vdot) {
-                        tryExecuteUnit(v, vdot.execPct, sourceBuild, depth + 1);
-                    }
-                }
-            }
-        }
+        // Tier 4 & 5: Chain-Execute Void Nova shockwave (hits BOTH nearby enemy units AND buildings!)
+        triggerExecuteNova(ux, uy, uid, false, ownerTeam, snap, sourceBuild, depth);
         return true;
     }
     return false;
 }
 
-// --- Tier 2+ Void Arc Helper (jumps DoT to nearby enemies) ---
-function triggerVoidArc(originUnit, ownerTeam, snap, dotMult, execBonus) {
-    if (snap == null || snap.arcTargets <= 0 || originUnit == null || ownerTeam == null) return;
-    var arcR = isSovereignUnit(snap.sourceBuild) ? 130 : 58;
+// --- Tier 2+ Void Arc Helper (jumps DoT to nearby enemy units AND buildings!) ---
+function triggerVoidArc(origin, ownerTeam, snap, dotMult, execBonus) {
+    if (snap == null || snap.arcTargets <= 0 || origin == null || ownerTeam == null) return;
+    var originIsBuild = !(origin instanceof Unit);
+    var ox = origin.x;
+    var oy = origin.y;
+    var oid = origin.id;
+    var arcR = isSovereignUnit(snap.sourceBuild) ? 130 : 64;
     var nearby = [];
-    Units.nearbyEnemies(ownerTeam, originUnit.x, originUnit.y, arcR, cons(function(other) {
-        if (other != null && !other.dead && other.id !== originUnit.id) {
-            nearby.push(other);
+    Units.nearbyEnemies(ownerTeam, ox, oy, arcR, cons(function(other) {
+        if (other != null && !other.dead && (originIsBuild || other.id !== oid)) {
+            nearby.push({ ent: other, isBuild: false });
         }
     }));
+    if (nearby.length < snap.arcTargets && Vars.indexer != null) {
+        Vars.indexer.eachBlock(null, ox, oy, arcR, boolf(function(b) {
+            return b != null && b.team !== ownerTeam && !b.dead && b.isValid() && (!originIsBuild || b.id !== oid);
+        }), cons(function(b) {
+            if (nearby.length < snap.arcTargets) {
+                nearby.push({ ent: b, isBuild: true });
+            }
+        }));
+    }
     var count = Math.min(snap.arcTargets, nearby.length);
     if (count > 0 && !Vars.headless && Mathf.chance(0.45)) {
-        arcSfx.at(originUnit.x, originUnit.y, Mathf.random(1.0, 1.25), 0.35);
+        arcSfx.at(ox, oy, Mathf.random(1.0, 1.25), 0.35);
     }
     for (var i = 0; i < count; i++) {
-        var target = nearby[i];
-        if (target.dead) continue;
-        if (isSovereignUnit(snap.sourceBuild)) markSovereignVictim(target, snap.sourceBuild);
-        if (!Vars.headless) {
-            voidArcEffect.at(originUnit.x, originUnit.y, 0, COL_VOID_BRIGHT, { x: target.x, y: target.y });
-        }
-        var arcDmg = capBossCurrentHpDamage(target, target.health * snap.currentHpPct * 0.45, snap.sourceBuild) * (target.maxHealth > 40000 ? 0.5 : 1.0);
-        if (arcDmg > 0) {
-            target.damage(arcDmg);
-            checkSovereignKillSteal(target, snap.sourceBuild);
-        }
-        if (!target.dead) {
-            var adot = applyVoidStacks(target, snap, dotMult * 0.85, execBonus, 210, 1);
-            if (adot) tryExecuteUnit(target, adot.execPct, snap.sourceBuild, 0);
+        var entry = nearby[i];
+        var target = entry.ent;
+        if (target == null || target.dead) continue;
+        if (!entry.isBuild) {
+            if (isSovereignUnit(snap.sourceBuild)) markSovereignVictim(target, snap.sourceBuild);
+            if (!Vars.headless) {
+                voidArcEffect.at(ox, oy, 0, COL_VOID_BRIGHT, { x: target.x, y: target.y });
+            }
+            var arcDmg = capBossCurrentHpDamage(target, target.health * snap.currentHpPct * 0.45, snap.sourceBuild) * (target.maxHealth > 40000 ? 0.5 : 1.0);
+            if (arcDmg > 0) {
+                target.damage(arcDmg);
+                checkSovereignKillSteal(target, snap.sourceBuild);
+            }
+            if (!target.dead) {
+                var adot = applyVoidStacks(target, snap, dotMult * 0.85, execBonus, 210, 1);
+                if (adot) tryExecuteUnit(target, adot.execPct, snap.sourceBuild, 0);
+            }
+        } else {
+            if (!target.isValid()) continue;
+            if (!Vars.headless) {
+                voidArcEffect.at(ox, oy, 0, COL_VOID_BRIGHT, { x: target.x, y: target.y });
+            }
+            var bArcDmg = target.health * snap.currentHpPct * 0.40 * (isCoreBuild(target) ? 0.45 : 1.0);
+            if (bArcDmg > 0) {
+                dealVoidTrueDamageToBuilding(target, bArcDmg, snap.sourceBuild);
+            }
+            if (!target.dead && target.isValid()) {
+                var bdot = applyVoidToBuilding(target, snap, dotMult * 0.85, execBonus, 210, 1);
+                if (bdot) tryExecuteBuilding(target, bdot.execPct, snap.sourceBuild, 0);
+            }
         }
     }
 }
 
-// Shared Void Corrosion VFX renderer (works on both normal units AND status-immune bosses!)
-function drawVoidCorrosionVfx(unit, dot) {
-    if (unit == null || unit.dead) return;
+// Shared Void Corrosion VFX renderer (works on units, status-immune bosses, AND buildings!)
+function drawVoidCorrosionAt(tx, ty, size, hp, maxHp, dot, isBuild) {
     var stacks = dot ? dot.stacks : 1;
     var execPct = dot ? dot.execPct : 0.08;
-    if (unit.maxHealth > 200000) {
+    if (!isBuild && maxHp > 200000) {
         var sDmg = (dot && isSovereignUnit(dot.sourceBuild)) ? getStolenStats(dot.sourceBuild).dmgBonus : 0;
         execPct = Math.min(execPct, Math.min(0.24, 0.16 + sDmg * 0.08));
+    } else if (isBuild) {
+        execPct = Math.min(execPct, 0.30);
     }
     var t = Time.time;
-    var hitRad = Math.max(6, unit.hitSize * 0.62);
+    var hitRad = Math.max(6, size * 0.62);
     var intensity = Mathf.clamp(0.45 + stacks * 0.075, 0.45, 1.0);
-    var hpFrac = unit.maxHealth > 0 ? (unit.health / unit.maxHealth) : 1;
+    var hpFrac = maxHp > 0 ? (hp / maxHp) : 1;
     var nearExec = hpFrac <= Math.min(0.95, execPct * 1.9);
 
     Draw.z(Layer.effect);
@@ -1430,14 +1583,14 @@ function drawVoidCorrosionVfx(unit, dot) {
     Draw.color(COL_VOID_MID, COL_CRIMSON, nearExec ? 0.75 : Mathf.clamp(stacks / 10, 0, 0.65));
     Draw.alpha(intensity * 0.78);
     Lines.stroke(0.95 + Math.min(2.2, stacks * 0.18));
-    Lines.poly(unit.x, unit.y, 6, ringRad, t * (1.2 + stacks * 0.35));
+    Lines.poly(tx, ty, 6, ringRad, t * (1.2 + stacks * 0.35));
 
     var shardCount = Math.min(8, Math.max(1, stacks));
     var shardDist = ringRad + 2.6;
     for (var i = 0; i < shardCount; i++) {
         var ang = -t * (1.8 + stacks * 0.25) + i * (360 / shardCount);
-        var sx = unit.x + Angles.trnsx(ang, shardDist);
-        var sy = unit.y + Angles.trnsy(ang, shardDist);
+        var sx = tx + Angles.trnsx(ang, shardDist);
+        var sy = ty + Angles.trnsy(ang, shardDist);
         Draw.color(nearExec ? COL_CRIMSON : COL_VOID_BRIGHT, 0.92);
         Drawf.tri(sx, sy, Math.min(4.5, 1.9 + hitRad * 0.03), Math.min(12, 4.8 + hitRad * 0.08), ang + 90);
         Draw.color(Color.white, 0.8);
@@ -1446,10 +1599,10 @@ function drawVoidCorrosionVfx(unit, dot) {
 
     if (stacks >= 3) {
         Draw.color(COL_VOID_DARK, 0.20 + Math.min(0.22, stacks * 0.025));
-        Fill.circle(unit.x, unit.y, hitRad * 0.65);
+        Fill.circle(tx, ty, hitRad * 0.65);
         Draw.color(COL_VOID_BRIGHT, 0.65);
         Lines.stroke(1.0);
-        Lines.poly(unit.x, unit.y, 4, hitRad * 0.85, -t * 2.1 + 45);
+        Lines.poly(tx, ty, 4, hitRad * 0.85, -t * 2.1 + 45);
     }
 
     if (nearExec) {
@@ -1457,12 +1610,12 @@ function drawVoidCorrosionVfx(unit, dot) {
         var lockRad = hitRad + 6.0 - pulse * 2.4;
         Draw.color(COL_LOCKON, 0.78 + pulse * 0.22);
         Lines.stroke(1.5 + pulse * 1.0);
-        Lines.circle(unit.x, unit.y, lockRad);
+        Lines.circle(tx, ty, lockRad);
 
         for (var j = 0; j < 4; j++) {
             var a2 = t * 2.4 + j * 90 + 45;
-            var bx = unit.x + Angles.trnsx(a2, lockRad + 3.5);
-            var by = unit.y + Angles.trnsy(a2, lockRad + 3.5);
+            var bx = tx + Angles.trnsx(a2, lockRad + 3.5);
+            var by = ty + Angles.trnsy(a2, lockRad + 3.5);
             Drawf.tri(bx, by, Math.min(6.0, 2.8 + hitRad * 0.04), Math.min(14.0, 6.2 + hitRad * 0.09), a2 + 180);
         }
 
@@ -1470,14 +1623,19 @@ function drawVoidCorrosionVfx(unit, dot) {
         Draw.color(Color.white, COL_LOCKON, 0.55);
         Draw.alpha(0.45 + pulse * 0.4);
         Lines.stroke(1.4);
-        Lines.line(unit.x - xLen, unit.y - xLen, unit.x + xLen, unit.y + xLen);
-        Lines.line(unit.x + xLen, unit.y - xLen, unit.x - xLen, unit.y + xLen);
+        Lines.line(tx - xLen, ty - xLen, tx + xLen, ty + xLen);
+        Lines.line(tx + xLen, ty - xLen, tx - xLen, ty + xLen);
     }
 
     Draw.reset();
 }
 
-// --- Global Void Corrosion True-Damage DoT Ticker + Boss Singularity Budget Refill ---
+function drawVoidCorrosionVfx(unit, dot) {
+    if (unit == null || unit.dead) return;
+    drawVoidCorrosionAt(unit.x, unit.y, unit.hitSize || 20, unit.health, unit.maxHealth, dot, false);
+}
+
+// --- Global Void Corrosion True-Damage DoT Ticker (Units + Buildings) + Boss Singularity Budget Refill ---
 Events.run(Trigger.update, function() {
     if (!Vars.state.isPlaying()) return;
     var dt = Time.delta;
@@ -1538,6 +1696,54 @@ Events.run(Trigger.update, function() {
         delete unitDots[toDelete[d]];
     }
 
+    // Tick Void Corrosion true-damage DoT + Execute on affected enemy buildings!
+    var bToDelete = [];
+    for (var bkey in buildingDots) {
+        if (!Object.prototype.hasOwnProperty.call(buildingDots, bkey)) continue;
+        var bdot2 = buildingDots[bkey];
+        if (!bdot2 || !bdot2.build || bdot2.build.dead || !bdot2.build.isValid()) {
+            bToDelete.push(bkey);
+            continue;
+        }
+        bdot2.remaining = (bdot2.remaining || 0) - dt;
+        if (bdot2.remaining <= 0) {
+            bToDelete.push(bkey);
+            continue;
+        }
+
+        var bld = bdot2.build;
+        var bPctPerSec = bdot2.dotPctPerStack * bdot2.stacks;
+        var bTrueDmg = bld.maxHealth * bPctPerSec * (dt / 60);
+        if (bTrueDmg > 0) {
+            dealVoidTrueDamageToBuilding(bld, bTrueDmg, bdot2.sourceBuild);
+        }
+        if (bld.dead || !bld.isValid()) {
+            bToDelete.push(bkey);
+            continue;
+        }
+
+        if (!Vars.headless) {
+            var bSz = getBuildSize(bld);
+            if (Mathf.chanceDelta(0.18 + bdot2.stacks * 0.03)) {
+                Tmp.v1.rnd(Mathf.range(bSz * 0.55));
+                voidTickEffect.at(bld.x + Tmp.v1.x, bld.y + Tmp.v1.y);
+            }
+            bdot2.pulseTimer = (bdot2.pulseTimer || 0) + dt;
+            var bPulseInt = Math.max(20, 40 - bdot2.stacks * 2);
+            if (bdot2.pulseTimer >= bPulseInt) {
+                bdot2.pulseTimer = 0;
+                voidPulseEffect.at(bld.x, bld.y, bSz);
+            }
+        }
+
+        if (tryExecuteBuilding(bld, bdot2.execPct, bdot2.sourceBuild, 0)) {
+            bToDelete.push(bkey);
+        }
+    }
+    for (var bd = 0; bd < bToDelete.length; bd++) {
+        delete buildingDots[bToDelete[bd]];
+    }
+
     // Instant Stat-Steal sweep for defeated flying units (whose crash-spiral delays UnitDestroyEvent) + expiry cleanup
     var hitExpire = [];
     for (var hk in lastSovereignHit) {
@@ -1555,7 +1761,7 @@ Events.run(Trigger.update, function() {
     }
 });
 
-// Render Void Corrosion VFX on status-immune bosses (where StatusEffect.draw is skipped!)
+// Render Void Corrosion VFX on status-immune bosses AND affected enemy buildings!
 Events.run(Trigger.draw, function() {
     if (Vars.headless || !Vars.state.isGame()) return;
     for (var key in unitDots) {
@@ -1565,6 +1771,12 @@ Events.run(Trigger.draw, function() {
         if (!dot.unit.hasEffect(voidCorrosion)) {
             drawVoidCorrosionVfx(dot.unit, dot);
         }
+    }
+    for (var bkey in buildingDots) {
+        if (!Object.prototype.hasOwnProperty.call(buildingDots, bkey)) continue;
+        var bdot = buildingDots[bkey];
+        if (!bdot || !bdot.build || bdot.build.dead || !bdot.build.isValid()) continue;
+        drawVoidCorrosionAt(bdot.build.x, bdot.build.y, getBuildSize(bdot.build), bdot.build.health, bdot.build.maxHealth, bdot, true);
     }
 });
 
@@ -1679,6 +1891,16 @@ var sovereignSlashHitterBullet = extend(BasicBulletType, {
                     tryExecuteUnit(entity, dot.execPct, sourceBuild, 1);
                 }
             }
+        }
+    },
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (b == null || build == null || build.team === b.team || build.dead || !build.isValid()) return;
+        var sourceBuild = (b.data != null && b.data.sourceBuild != null) ? b.data.sourceBuild : b.owner;
+        if (isSovereignUnit(sourceBuild)) {
+            var snap = computeScalingStats(getTurretState(sourceBuild), sourceBuild);
+            var bdot = applyVoidToBuilding(build, snap, 1.15, 0.02, 240, 1);
+            if (bdot) tryExecuteBuilding(build, bdot.execPct, sourceBuild, 1);
         }
     }
 });
@@ -1958,14 +2180,35 @@ var plasmaLanceBullet = extend(RailBulletType, {
 
     hitTile: function(b, build, x, y, initialHealth, direct) {
         this.super$hitTile(b, build, x, y, initialHealth, direct);
-        if (!direct || b == null || build == null) return;
+        if (!direct || b == null || build == null || build.team === b.team) return;
         var snap = (b.data != null && typeof b.data === "object")
             ? b.data
             : computeScalingStats(b.owner != null ? getTurretState(b.owner) : null, b.owner);
         var fromSov = isSovereignUnit(snap.sourceBuild);
         addHitStacks(snap.sourceBuild, 1);
+
+        var didCleaveZone = false;
         if (fromSov && canPlayBigCleave()) {
+            didCleaveZone = true;
             spawnSovereignCleaveZone(snap.sourceBuild, b.team, x, y, 165, b.rotation(), false, null);
+        }
+        if (build.dead || !build.isValid()) return;
+
+        if (fromSov) {
+            siphonSovereign(snap.sourceBuild, 1000, 1400, build.x, build.y, 0.85);
+        }
+        if (!Vars.headless && !didCleaveZone) {
+            var gateRad = Math.max(24, Math.min(110, getBuildSize(build) * 0.8));
+            lanceGateImpactFx.at(build.x, build.y, b.rotation(), snap.glowColor, { rad: gateRad, big: false });
+        }
+        var curDmg = build.health * snap.currentHpPct * 1.15 * (isCoreBuild(build) ? 0.45 : 1.0);
+        if (curDmg > 0) {
+            dealVoidTrueDamageToBuilding(build, curDmg, snap.sourceBuild);
+        }
+        if (build.dead || !build.isValid()) return;
+        var bdot = applyVoidToBuilding(build, snap, fromSov ? 1.55 : 1.3, fromSov ? 0.04 : 0.02, 320, 2);
+        if (bdot) {
+            tryExecuteBuilding(build, bdot.execPct, snap.sourceBuild, 0);
         }
     }
 });
@@ -1989,6 +2232,15 @@ var voidFragBullet = extend(BasicBulletType, {
             var dot = applyVoidStacks(entity, snap, 0.75, 0, 180, 1);
             if (dot) tryExecuteUnit(entity, dot.execPct, snap.sourceBuild, 0);
         }
+    },
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (!direct || b == null || build == null || build.team === b.team || build.dead || !build.isValid()) return;
+        var snap = (b.data != null && typeof b.data === "object")
+            ? b.data
+            : computeScalingStats(b.owner != null ? getTurretState(b.owner) : null, b.owner);
+        var bdot = applyVoidToBuilding(build, snap, 0.75, 0, 180, 1);
+        if (bdot) tryExecuteBuilding(build, bdot.execPct, snap.sourceBuild, 0);
     }
 });
 voidFragBullet.speed = 5.5;
@@ -2072,17 +2324,42 @@ function makeScalingBullet(opts) {
         hitTile: function(b, build, x, y, initialHealth, direct) {
             this.super$hitTile(b, build, x, y, initialHealth, direct);
 
-            if (!direct || build == null || build.team === b.team || build.dead) return;
+            if (!direct || b == null || build == null || build.team === b.team || build.dead || !build.isValid()) return;
 
-            var snap = (b != null && b.data != null && typeof b.data === "object")
+            var snap = (b.data != null && typeof b.data === "object")
                 ? b.data
-                : computeScalingStats(null, null);
+                : computeScalingStats(b.owner != null ? getTurretState(b.owner) : null, b.owner);
 
+            var fromSov = isSovereignUnit(snap.sourceBuild);
             addHitStacks(snap.sourceBuild, 1);
 
-            var bldgCurDmg = build.health * snap.currentHpPct * opts.curHpMult * 0.32;
+            if (fromSov) {
+                siphonSovereign(snap.sourceBuild, 650, 850, build.x, build.y, 0.65);
+            }
+
+            if (!Vars.headless) {
+                var slashRad = Math.max(20, Math.min(100, getBuildSize(build) * 0.78));
+                voidSlashHitFx.at(build.x, build.y, b.rotation(), fromSov ? COL_VOID_BRIGHT : snap.glowColor, { rad: slashRad });
+            }
+
+            var bldgCurDmg = build.health * snap.currentHpPct * opts.curHpMult * (isCoreBuild(build) ? 0.35 : 0.60);
             if (bldgCurDmg > 0) {
-                build.damage(bldgCurDmg);
+                if (fromSov) {
+                    dealVoidTrueDamageToBuilding(build, bldgCurDmg * 0.5, snap.sourceBuild);
+                    if (!build.dead && build.isValid()) build.damage(bldgCurDmg * 0.5);
+                } else {
+                    build.damage(bldgCurDmg);
+                }
+            }
+            if (build.dead || !build.isValid()) return;
+
+            var bdot = applyVoidToBuilding(build, snap, opts.dotMult, opts.execBonus, opts.dotDuration, fromSov ? 2 : 1);
+
+            if (snap.arcTargets > 0) {
+                triggerVoidArc(build, b.team, snap, opts.dotMult, opts.execBonus);
+            }
+            if (bdot) {
+                tryExecuteBuilding(build, bdot.execPct, snap.sourceBuild, 0);
             }
         }
     });
@@ -3121,6 +3398,22 @@ var solarLanceBullet = extend(BasicBulletType, {
             addHitStacks(b.owner, 2);
             siphonSovereign(b.owner, 650, 900, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.55);
         }
+    },
+
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (!direct || b == null || build == null || build.team === b.team) return;
+        if (!build.dead && build.isValid()) {
+            dealVoidTrueDamageToBuilding(build, isCoreBuild(build) ? 260 : 480, b.owner);
+            if (!Vars.headless) {
+                var solRad = Math.max(24, Math.min(110, getBuildSize(build) * 0.8));
+                solarShieldBreakFx.at(build.x, build.y, b.rotation(), COL_ANCIENT_GOLD, { rad: solRad, shielded: false, gate: canPlayPylonGate() });
+            }
+        }
+        if (isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 2);
+            siphonSovereign(b.owner, 550, 750, build.x, build.y, 0.5);
+        }
     }
 });
 solarLanceBullet.speed = 15.5;
@@ -3146,6 +3439,7 @@ solarLanceBullet.hitShake = 4.5;
 solarLanceBullet.despawnShake = 2.5;
 solarLanceBullet.pierce = true;
 solarLanceBullet.pierceArmor = true;
+solarLanceBullet.pierceBuilding = true;
 solarLanceBullet.pierceCap = 4;
 solarLanceBullet.pierceDamageFactor = 0.15;
 solarLanceBullet.lightning = 3;
@@ -3198,6 +3492,24 @@ var chronoSwarmMissile = extend(BasicBulletType, {
                 if (dot) tryExecuteUnit(entity, dot.execPct, b.owner, 0);
             }
         }
+    },
+
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (!direct || b == null || build == null || build.team === b.team) return;
+        if (isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 1);
+            siphonSovereign(b.owner, 160, 220, build.x, build.y, 0.25);
+            if (!build.dead && build.isValid()) {
+                if (!Vars.headless) {
+                    var cRad = Math.max(18, Math.min(90, getBuildSize(build) * 0.72));
+                    chronoLockHitFx.at(build.x, build.y, 0, COL_ANCIENT_ORANGE, { rad: cRad });
+                }
+                var snap = computeScalingStats(getTurretState(b.owner), b.owner);
+                var bdot = applyVoidToBuilding(build, snap, 0.9, 0.01, 240, 1);
+                if (bdot) tryExecuteBuilding(build, bdot.execPct, b.owner, 0);
+            }
+        }
     }
 });
 chronoSwarmMissile.speed = 9.4;
@@ -3228,7 +3540,46 @@ chronoSwarmMissile.hitSound = swarmHitSfx;
 chronoSwarmMissile.hitSoundVolume = 0.55;
 chronoSwarmMissile.hitShake = 2.4;
 
-// Weapon 4 Bullet: Instant Piercing Ion-Disruptor Rail Beam (Electric Cage + Forked Chain-Lightning Arcs!)
+// Weapon 4 Bullet: Instant Piercing Ion-Disruptor Rail Beam (Electric Cage + Forked Chain-Lightning Arcs to Units & Buildings!)
+function triggerIonChainFrom(b, ox, oy, skipId, originIsBuild) {
+    if (b == null || b.team == null) return;
+    var chained = [];
+    Units.nearbyEnemies(b.team, ox, oy, 145, cons(function(other) {
+        if (other != null && !other.dead && (originIsBuild || other.id !== skipId) && chained.length < 2) {
+            chained.push({ ent: other, isBuild: false });
+        }
+    }));
+    if (chained.length < 2 && Vars.indexer != null) {
+        Vars.indexer.eachBlock(null, ox, oy, 145, boolf(function(bl) {
+            return bl != null && bl.team !== b.team && !bl.dead && bl.isValid() && (!originIsBuild || bl.id !== skipId);
+        }), cons(function(bl) {
+            if (chained.length < 2) {
+                chained.push({ ent: bl, isBuild: true });
+            }
+        }));
+    }
+    for (var ci = 0; ci < chained.length; ci++) {
+        var entry = chained[ci];
+        var target = entry.ent;
+        if (target == null || target.dead) continue;
+        if (!Vars.headless) {
+            ionChainArcFx.at(ox, oy, 0, COL_ION_CYAN, { x: target.x, y: target.y });
+        }
+        if (!entry.isBuild) {
+            if (isSovereignUnit(b.owner)) markSovereignVictim(target, b.owner);
+            if (target.shield > 0) {
+                target.shield = Math.max(0, target.shield - 240);
+                target.shieldAlpha = 1.0;
+            }
+            target.damage(120);
+            checkSovereignKillSteal(target, b.owner);
+            target.apply(StatusEffects.shocked, 45);
+        } else if (target.isValid()) {
+            dealVoidTrueDamageToBuilding(target, 140, b.owner);
+        }
+    }
+}
+
 var ionDisruptorBeam = extend(RailBulletType, {
     hitEntity: function(b, entity, health) {
         if (entity instanceof Unit && b != null && isSovereignUnit(b.owner)) {
@@ -3247,34 +3598,27 @@ var ionDisruptorBeam = extend(RailBulletType, {
                 var iRad = Math.max(22, Math.min(110, (entity.hitSize || 22) * 0.68));
                 ionCageHitFx.at(entity.x, entity.y, 0, COL_ION_CYAN, { rad: iRad });
             }
-            // Forked Ion Chain-Lightning to up to 2 nearby enemies!
-            if (b != null && b.team != null) {
-                var chained = [];
-                Units.nearbyEnemies(b.team, entity.x, entity.y, 145, cons(function(other) {
-                    if (other != null && !other.dead && other.id !== entity.id && chained.length < 2) {
-                        chained.push(other);
-                    }
-                }));
-                for (var ci = 0; ci < chained.length; ci++) {
-                    var target = chained[ci];
-                    if (target.dead) continue;
-                    if (isSovereignUnit(b.owner)) markSovereignVictim(target, b.owner);
-                    if (!Vars.headless) {
-                        ionChainArcFx.at(entity.x, entity.y, 0, COL_ION_CYAN, { x: target.x, y: target.y });
-                    }
-                    if (target.shield > 0) {
-                        target.shield = Math.max(0, target.shield - 240);
-                        target.shieldAlpha = 1.0;
-                    }
-                    target.damage(120);
-                    checkSovereignKillSteal(target, b.owner);
-                    target.apply(StatusEffects.shocked, 45);
-                }
-            }
+            triggerIonChainFrom(b, entity.x, entity.y, entity.id, false);
         }
         if (b != null && isSovereignUnit(b.owner)) {
             addHitStacks(b.owner, 1);
             siphonSovereign(b.owner, 160, 240, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
+        }
+    },
+
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (!direct || b == null || build == null || build.team === b.team) return;
+        if (!build.dead && build.isValid()) {
+            if (!Vars.headless) {
+                var iRad = Math.max(18, Math.min(90, getBuildSize(build) * 0.72));
+                ionCageHitFx.at(build.x, build.y, 0, COL_ION_CYAN, { rad: iRad });
+            }
+            triggerIonChainFrom(b, build.x, build.y, build.id, true);
+        }
+        if (isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 1);
+            siphonSovereign(b.owner, 140, 200, build.x, build.y, 0.25);
         }
     }
 });
@@ -3888,6 +4232,20 @@ var prowSpinalBullet = extend(BasicBulletType, {
                 if (dot) tryExecuteUnit(entity, dot.execPct, b.owner, 0);
             }
         }
+    },
+
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (!direct || b == null || build == null || build.team === b.team) return;
+        if (isSovereignUnit(b.owner)) {
+            addHitStacks(b.owner, 2);
+            siphonSovereign(b.owner, 800, 1050, build.x, build.y, 0.65);
+            if (!build.dead && build.isValid()) {
+                var snap = computeScalingStats(getTurretState(b.owner), b.owner);
+                var bdot = applyVoidToBuilding(build, snap, 1.35, 0.025, 280, 2);
+                if (bdot) tryExecuteBuilding(build, bdot.execPct, b.owner, 0);
+            }
+        }
     }
 });
 prowSpinalBullet.speed = 28.0;
@@ -4055,7 +4413,26 @@ function triggerSternDisruptPulse(b) {
         }
     }));
 
-    // 2) Intercept up to 3 incoming enemy projectiles within 64 wu!
+    // 2) Disrupt & deal armor-piercing EMP pulse damage to enemy buildings inside 68 wu!
+    if (Vars.indexer != null) {
+        var bHits = [];
+        Vars.indexer.eachBlock(null, bx, by, 68, boolf(function(bl) {
+            return bl != null && bl.team !== team && !bl.dead && bl.isValid();
+        }), cons(function(bl) {
+            if (bHits.length < 10) bHits.push(bl);
+        }));
+        for (var bi = 0; bi < bHits.length; bi++) {
+            var bld = bHits[bi];
+            if (bld.dead || !bld.isValid()) continue;
+            dealVoidTrueDamageToBuilding(bld, 220, b.owner);
+            // Overload ForceProjector shields if struck!
+            if (typeof bld.buildup === "number" && bld.block != null && typeof bld.block.shieldHealth === "number") {
+                bld.buildup = Math.min(bld.block.shieldHealth, bld.buildup + 450);
+            }
+        }
+    }
+
+    // 3) Intercept up to 3 incoming enemy projectiles within 64 wu!
     var intercepted = 0;
     Groups.bullet.intersect(bx - 64, by - 64, 128, 128, cons(function(eb) {
         if (intercepted >= 3) return;
@@ -4098,6 +4475,11 @@ var sternDisruptorBolt = extend(BasicBulletType, {
         this.super$hitEntity(b, entity, health);
         if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
         triggerSternDisruptPulse(b);
+    },
+
+    hitTile: function(b, build, x, y, initialHealth, direct) {
+        this.super$hitTile(b, build, x, y, initialHealth, direct);
+        if (direct) triggerSternDisruptPulse(b);
     },
 
     despawned: function(b) {
@@ -4611,8 +4993,33 @@ ancientSovereign.constructor = prov(function() {
                             if (vdot) tryExecuteUnit(v, vdot.execPct, this, 0);
                         }
                     }
-                    if (caught.length > 0) {
-                        addHitStacks(this, Math.min(4, caught.length));
+                    // Also blast, corrode, and execute enemy buildings inside 460 wu!
+                    var caughtBuilds = [];
+                    if (Vars.indexer != null) {
+                        var myTeam = this.team;
+                        Vars.indexer.eachBlock(null, sx, sy, pulseRad, boolf(function(bl) {
+                            return bl != null && bl.team !== myTeam && !bl.dead && bl.isValid();
+                        }), cons(function(bl) {
+                            if (caughtBuilds.length < 24) caughtBuilds.push(bl);
+                        }));
+                    }
+                    for (var bi = 0; bi < caughtBuilds.length; bi++) {
+                        var bv = caughtBuilds[bi];
+                        if (bv.dead || !bv.isValid()) continue;
+                        var bMult = isCoreBuild(bv) ? 0.35 : 1.0;
+                        dealVoidTrueDamageToBuilding(bv, 1800 * dmgScale * bMult, this);
+                        if (!bv.dead && bv.isValid()) {
+                            bv.damage(2200 * dmgScale * bMult);
+                        }
+                        if (!bv.dead && bv.isValid()) {
+                            var bvdot = applyVoidToBuilding(bv, snap, 1.15, 0.02, 260, 2);
+                            if (bvdot) tryExecuteBuilding(bv, bvdot.execPct, this, 0);
+                        }
+                    }
+
+                    var totalCaught = caught.length + caughtBuilds.length;
+                    if (totalCaught > 0) {
+                        addHitStacks(this, Math.min(4, totalCaught));
                         siphonSovereign(this, 4200, 6200);
                     }
                 }
@@ -4626,6 +5033,14 @@ ancientSovereign.constructor = prov(function() {
                             foundEnemy = true;
                         }
                     }));
+                    if (!foundEnemy && Vars.indexer != null) {
+                        var myTeam2 = this.team;
+                        Vars.indexer.eachBlock(null, this.x, this.y, 480, boolf(function(bl) {
+                            return bl != null && bl.team !== myTeam2 && !bl.dead && bl.isValid();
+                        }), cons(function(bl) {
+                            foundEnemy = true;
+                        }));
+                    }
                     if (foundEnemy) {
                         ps.charging = 36; // 36-tick gravitational pull-in charge-up!
                         var r2 = this.rotation - 90;
