@@ -1,4 +1,4 @@
-// Apex Reaper v2.24.0 - Balanced-to-OP Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.24.1 - Balanced-to-OP Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -5457,12 +5457,12 @@ var GATE_BATCH_STAGGER = 24;           // Stagger between ships in a multi-ship 
 var GATE_MAX_BATCH = 8;                // Max ships per single queued batch
 
 var SOVEREIGN_SUMMON_COST = [
-    { item: Items.silicon,     amount: 10000 },
-    { item: Items.titanium,    amount: 8000 },
-    { item: Items.thorium,     amount: 8000 },
-    { item: Items.plastanium,  amount: 5000 },
-    { item: Items.phaseFabric, amount: 4000 },
-    { item: Items.surgeAlloy,  amount: 5000 }
+    { item: Items.silicon,     amount: 8000 },
+    { item: Items.titanium,    amount: 6500 },
+    { item: Items.thorium,     amount: 6000 },
+    { item: Items.plastanium,  amount: 4000 },
+    { item: Items.phaseFabric, amount: 3200 },
+    { item: Items.surgeAlloy,  amount: 4000 }
 ];
 
 function getGateState(build) {
@@ -5932,11 +5932,58 @@ function gateIsConsuming(build) {
     return (st.charging && Units.canCreate(build.team, ancientSovereign)) || st.cooling || st.queue.length > 0;
 }
 
+function gateHasPower(build) {
+    if (build == null) return false;
+    if (build.power == null) return true;
+    if (build.power.status >= 0.45) return true;
+    // Also check if connected power graph is producing power (handles first tick after idle conditional power!)
+    if (build.power.graph != null && build.power.graph.getSatisfaction() >= 0.45 &&
+        (build.power.graph.getLastPowerProduced() > 0 || build.power.graph.getBatteryStored() > 60)) {
+        return true;
+    }
+    return false;
+}
+
+function gateStatusText(build) {
+    if (build == null || !build.isValid()) return "[scarlet]Offline";
+    var st = getGateState(build);
+    if (!st) return "Standby";
+    if (st.cooling) {
+        return (st.releasing ? "[#a9d8ff]Releasing: " : "[#a9d8ff]Venting: ") + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
+    }
+    if (st.charging) {
+        if (!gateHasPower(build)) return "[scarlet]No Power (60/t)!";
+        if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]Unit Cap Full!";
+        var tot = getGateBatchTime(st.batchCount);
+        var remSec = (tot - st.buildProgress) / (60 * getGateBuildSpeed(build.team));
+        return "[#f2e878]Warp x" + st.batchCount + ": " + formatSecondsMMSS(remSec);
+    }
+    if (st.queue.length > 0) {
+        var nextN = Math.max(1, st.queue[0].count || 1);
+        if (!gateHasPower(build)) return "[scarlet]Queued x" + nextN + " — Need Power!";
+        if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]Queued x" + nextN + " — Unit Cap!";
+        if (!gateHasResources(build, nextN)) return "[scarlet]Queued x" + nextN + " — Need Items!";
+        return "[#f2e878]Starting x" + nextN + "...";
+    }
+    if (!gateHasPower(build)) return "[scarlet]No Power (60/t)";
+    return "[stat]Standby — Ready";
+}
+
+function showGateToast(msg) {
+    if (!Vars.headless && Vars.ui != null && typeof Vars.ui.showInfoFade === "function") {
+        try {
+            Vars.ui.showInfoFade(msg);
+        } catch (err) {
+            // Safe ignore
+        }
+    }
+}
+
 function gateTryStartNext(build) {
     if (build == null || !build.isValid()) return false;
     var st = getGateState(build);
     if (!st || st.charging || st.cooling || st.queue.length === 0) return false;
-    if (build.power != null && build.power.status < 0.5) return false;
+    if (!gateHasPower(build)) return false;
 
     var head = st.queue[0];
     if (!head) {
@@ -5961,252 +6008,249 @@ function gateTryStartNext(build) {
     return true;
 }
 
-// Authentic New Horizon Hyper Jump Gate Split-Pane Console (Core Resources + Live Build Queue + Batch Summoner!)
+// Authentic New Horizon Hyper Jump Gate Console — Responsive for BOTH Portrait Mobile & Landscape Desktop!
 function openAncientGateConsole(build) {
     if (Vars.headless || build == null || !build.isValid()) return;
+    try {
     var dialog = new BaseDialog("Ancient Hyper Jump Gate");
     dialog.addCloseButton();
 
     var selCount = 1;
     var selLoop = false;
+    var portrait = Core.graphics != null && (Core.graphics.getWidth() < 760 || Core.graphics.getWidth() < Core.graphics.getHeight());
+    var colW = portrait ? Math.min(350, Math.max(290, Core.graphics.getWidth() - 40)) : 330;
 
-    var cont = dialog.cont;
-    cont.margin(10);
+    var buildQueueSection = function(parent) {
+        return parent.table(Tex.pane, cons(function(qBox) {
+            qBox.top().left().margin(8);
+            qBox.add("[#f2e878]Summon Queue").left().padBottom(4).row();
+            qBox.label(prov(function() {
+                return gateStatusText(build);
+            })).left().padBottom(6).row();
 
-    cont.table(cons(function(main) {
-        main.top();
+            var qList = new Table();
+            qList.top().left();
+            var lastSig = "";
 
-        // === LEFT COLUMN: Core/Gate Resources + Live Build Queue (exact NH Hyper Jump Gate layout!) ===
-        main.table(cons(function(left) {
-            left.top();
+            var rebuildQueueUI = function() {
+                qList.clearChildren();
+                if (!build.isValid()) return;
+                var st = getGateState(build);
 
-            // 1) Core Resources Panel
-            left.table(Tex.pane, cons(function(resBox) {
-                resBox.top().left().margin(8);
-                resBox.add("[#f2e878]Core & Gate Resources").left().padBottom(6).row();
-                resBox.table(cons(function(grid) {
-                    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-                        (function(req, idx) {
-                            grid.table(cons(function(cell) {
-                                cell.left();
-                                cell.image(req.item.uiIcon).size(24).padRight(5);
-                                cell.label(prov(function() {
-                                    if (!build.isValid()) return "";
-                                    var have = getGateAvailableItem(build, req.item);
-                                    var need = Math.ceil(req.amount * getGateCostMultiplier(build.team) * selCount);
-                                    var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
-                                    return col + have;
-                                })).left();
-                            })).width(125).pad(3).left();
-                            if (idx % 2 === 1) grid.row();
-                        })(SOVEREIGN_SUMMON_COST[i], i);
-                    }
-                })).growX().left();
-            })).width(285).padBottom(8).row();
+                if (st.charging) {
+                    var activeBar = new Bar(
+                        prov(function() {
+                            if (!build.isValid()) return "";
+                            var s2 = getGateState(build);
+                            if (!gateHasPower(build)) return "[scarlet]NO POWER";
+                            if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]UNIT CAP";
+                            var tot = getGateBatchTime(s2.batchCount);
+                            var rem = Math.max(0, (tot - s2.buildProgress) / (60 * getGateBuildSpeed(build.team)));
+                            return "Sovereign x" + s2.batchCount + (s2.buildingLoop ? " (Loop)" : "") + " - " + formatSecondsMMSS(rem);
+                        }),
+                        prov(function() {
+                            if (!build.isValid()) return Pal.redderDust;
+                            return (gateHasPower(build) && Units.canCreate(build.team, ancientSovereign)) ? COL_ANCIENT_GOLD : Pal.redderDust;
+                        }),
+                        floatp(function() {
+                            if (!build.isValid()) return 0;
+                            var s2 = getGateState(build);
+                            return Mathf.clamp(s2.buildProgress / Math.max(1, getGateBatchTime(s2.batchCount)), 0, 1);
+                        })
+                    );
+                    qList.add(activeBar).growX().height(34).padBottom(4).row();
+                } else if (st.cooling) {
+                    var coolBar = new Bar(
+                        prov(function() {
+                            if (!build.isValid()) return "";
+                            var s2 = getGateState(build);
+                            return (s2.releasing ? "RELEASING... " : "VENTING... ") + Math.ceil((GATE_COOLDOWN_TIME - s2.cooldown) / 60) + "s";
+                        }),
+                        prov(function() { return Pal.lancerLaser; }),
+                        floatp(function() {
+                            if (!build.isValid()) return 0;
+                            var s2 = getGateState(build);
+                            return Mathf.clamp(s2.cooldown / GATE_COOLDOWN_TIME, 0, 1);
+                        })
+                    );
+                    qList.add(coolBar).growX().height(34).padBottom(4).row();
+                }
 
-            // 2) Live Build Queue Panel (Active Charging / Cyan Releasing + Waiting Queue + Clear)
-            left.table(Tex.pane, cons(function(qBox) {
-                qBox.top().left().margin(8);
-                qBox.add("[#f2e878]Summon Queue").left().padBottom(6).row();
+                for (var qi = 0; qi < st.queue.length; qi++) {
+                    (function(idx, entry) {
+                        qList.table(Tex.button, cons(function(row) {
+                            row.left().margin(4);
+                            row.image(ancientSovereign.uiIcon).size(24).scaling(Scaling.fit).padRight(6);
+                            row.add("[lightgray]Sovereign x" + entry.count + (entry.loop ? " [accent](Loop)" : "")).growX().left();
+                            if (idx > 0) {
+                                row.button(Icon.upOpen, Styles.cleari, run(function() {
+                                    if (build.isValid()) build.configure("moveq:" + idx + ":" + (idx - 1));
+                                })).size(30);
+                            }
+                            row.button(Icon.cancel, Styles.cleari, run(function() {
+                                if (build.isValid()) build.configure("remq:" + idx);
+                            })).size(30);
+                        })).growX().height(36).padBottom(3).row();
+                    })(qi, st.queue[qi]);
+                }
 
-                var qList = new Table();
-                qList.top().left();
-                var lastSig = "";
+                if (!st.charging && !st.cooling && st.queue.length === 0) {
+                    qList.add("[lightgray]Queue empty — tap Queue Summon").pad(10);
+                }
+            };
 
-                var rebuildQueueUI = function() {
-                    qList.clearChildren();
-                    if (!build.isValid()) return;
-                    var st = getGateState(build);
+            rebuildQueueUI();
 
-                    // Active Charging or Cyan Releasing Row
-                    if (st.charging) {
-                        qList.stack(
-                            new Bar(
-                                prov(function() { return ""; }),
-                                prov(function() {
-                                    return Units.canCreate(build.team, ancientSovereign) ? COL_ANCIENT_GOLD : Pal.redderDust;
-                                }),
-                                floatp(function() {
-                                    if (!build.isValid()) return 0;
-                                    var s2 = getGateState(build);
-                                    return Mathf.clamp(s2.buildProgress / Math.max(1, getGateBatchTime(s2.batchCount)), 0, 1);
-                                })
-                            ),
-                            new Table(cons(function(row) {
-                                row.left().marginLeft(6).marginRight(6);
-                                row.image(ancientSovereign.uiIcon).size(28).scaling(Scaling.fit).padRight(6);
-                                row.add("[white]Sovereign x" + st.batchCount + (st.buildingLoop ? " [accent](Loop)" : "")).growX().left();
-                                row.label(prov(function() {
-                                    if (!build.isValid()) return "";
-                                    var s2 = getGateState(build);
-                                    if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]CAP";
-                                    var tot = getGateBatchTime(s2.batchCount);
-                                    var rem = Math.max(0, (tot - s2.buildProgress) / (60 * getGateBuildSpeed(build.team)));
-                                    return "[accent]" + formatSecondsMMSS(rem);
-                                })).right();
-                            }))
-                        ).growX().height(38).padBottom(4).row();
-                    } else if (st.cooling) {
-                        qList.stack(
-                            new Bar(
-                                prov(function() { return ""; }),
-                                prov(function() { return Pal.lancerLaser; }),
-                                floatp(function() {
-                                    if (!build.isValid()) return 0;
-                                    var s2 = getGateState(build);
-                                    return Mathf.clamp(s2.cooldown / GATE_COOLDOWN_TIME, 0, 1);
-                                })
-                            ),
-                            new Table(cons(function(row) {
-                                row.center();
-                                row.label(prov(function() {
-                                    if (!build.isValid()) return "";
-                                    var s2 = getGateState(build);
-                                    var tag = s2.releasing ? "RELEASING..." : "COOLING...";
-                                    return "[white]" + tag + " " + Math.ceil((GATE_COOLDOWN_TIME - s2.cooldown) / 60) + "s";
-                                }));
-                            }))
-                        ).growX().height(38).padBottom(4).row();
-                    }
+            // NOTE: Cell.update takes Cons<T>, NOT Runnable!
+            qBox.pane(qList).growX().height(portrait ? 140 : 190).update(cons(function(sp) {
+                if (!build.isValid()) return;
+                var st = getGateState(build);
+                var sig = (st.charging ? "1" : "0") + "|" + (st.cooling ? "1" : "0") + "|" + (st.releasing ? "1" : "0") +
+                    "|" + st.batchCount + "|" + (st.buildingLoop ? "1" : "0") + "|" + st.queue.length;
+                for (var i = 0; i < st.queue.length; i++) {
+                    sig += "," + st.queue[i].count + ":" + (st.queue[i].loop ? 1 : 0);
+                }
+                if (sig !== lastSig) {
+                    lastSig = sig;
+                    rebuildQueueUI();
+                }
+            })).row();
 
-                    // Waiting Queue Entries
-                    for (var qi = 0; qi < st.queue.length; qi++) {
-                        (function(idx, entry) {
-                            qList.table(Tex.button, cons(function(row) {
-                                row.left().margin(4);
-                                row.image(ancientSovereign.uiIcon).size(24).scaling(Scaling.fit).padRight(5);
-                                row.add("[lightgray]x" + entry.count + (entry.loop ? " [accent]Loop" : "")).growX().left();
-                                if (idx > 0) {
-                                    row.button(Icon.upOpen, Styles.cleari, run(function() {
-                                        if (build.isValid()) build.configure("moveq:" + idx + ":" + (idx - 1));
-                                    })).size(28);
-                                }
-                                row.button(Icon.cancel, Styles.cleari, run(function() {
-                                    if (build.isValid()) build.configure("remq:" + idx);
-                                })).size(28);
-                            })).growX().height(36).padBottom(3).row();
-                        })(qi, st.queue[qi]);
-                    }
+            qBox.button("Clear Waiting Queue", Icon.cancel, run(function() {
+                if (build.isValid()) build.configure("clearq");
+            })).growX().height(40).padTop(6);
+        })).width(colW);
+    };
 
-                    if (!st.charging && !st.cooling && st.queue.length === 0) {
-                        qList.add("[lightgray]Queue empty — Standby").pad(12);
-                    }
-                };
+    var buildResourcesSection = function(parent) {
+        return parent.table(Tex.pane, cons(function(resBox) {
+            resBox.top().left().margin(8);
+            resBox.add("[#f2e878]Core & Gate Stock").left().padBottom(6).row();
+            resBox.table(cons(function(grid) {
+                for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
+                    (function(req, idx) {
+                        grid.table(cons(function(cell) {
+                            cell.left();
+                            cell.image(req.item.uiIcon).size(22).padRight(5);
+                            cell.label(prov(function() {
+                                if (!build.isValid()) return "";
+                                var have = getGateAvailableItem(build, req.item);
+                                var need = Math.ceil(req.amount * getGateCostMultiplier(build.team) * selCount);
+                                var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
+                                return col + have + "[lightgray]/" + need;
+                            })).left();
+                        })).width(Math.floor((colW - 24) / 2)).pad(3).left();
+                        if (idx % 2 === 1) grid.row();
+                    })(SOVEREIGN_SUMMON_COST[i], i);
+                }
+            })).growX().left();
+        })).width(colW);
+    };
 
-                qBox.pane(qList).width(268).height(210).update(run(function() {
-                    if (!build.isValid()) return;
-                    var st = getGateState(build);
-                    var sig = (st.charging ? "1" : "0") + "|" + (st.cooling ? "1" : "0") + "|" + (st.releasing ? "1" : "0") +
-                        "|" + st.batchCount + "|" + (st.buildingLoop ? "1" : "0") + "|" + st.queue.length;
-                    for (var i = 0; i < st.queue.length; i++) {
-                        sig += "," + st.queue[i].count + ":" + (st.queue[i].loop ? 1 : 0);
-                    }
-                    if (sig !== lastSig) {
-                        lastSig = sig;
-                        rebuildQueueUI();
-                    }
-                })).row();
+    var buildControlsSection = function(parent) {
+        return parent.table(Tex.pane, cons(function(right) {
+            right.top().left().margin(8);
 
-                qBox.button("Clear Waiting Queue", Icon.cancel, run(function() {
-                    if (build.isValid()) build.configure("clearq");
-                })).growX().height(38).padTop(6);
-            })).width(285);
-        })).top().padRight(10);
-
-        // === RIGHT COLUMN: Ancient Sovereign Card, Batch x1..x8 Selector, Cost Breakdown & Queue Controls ===
-        main.table(Tex.pane, cons(function(right) {
-            right.top().left().margin(10);
-
-            // Sovereign Unit Header
             right.table(cons(function(hdr) {
                 hdr.left();
-                hdr.image(ancientSovereign.fullIcon).size(74).scaling(Scaling.fit).padRight(12);
+                hdr.image(ancientSovereign.fullIcon).size(62).scaling(Scaling.fit).padRight(10);
                 hdr.table(cons(function(info) {
                     info.left();
                     info.add("[#f2e878]" + ancientSovereign.localizedName).left().row();
                     info.label(prov(function() {
                         var bSec = Math.round(getGateBatchTime(selCount) / (60 * getGateBuildSpeed(build.team)));
-                        return "[lightgray]Batch Time: [accent]" + bSec + "s (" + formatSecondsMMSS(bSec) + ")";
-                    })).left().padTop(4).row();
-                    info.add("[lightgray]Drop Range: [accent]40 tiles | Spread: 12 tiles").left().padTop(2).row();
+                        return "[lightgray]Time: [accent]" + bSec + "s (" + formatSecondsMMSS(bSec) + ")";
+                    })).left().padTop(3).row();
+                    info.add("[lightgray]Power: [accent]60/t | [lightgray]Range: [accent]40 tiles").left().padTop(2).row();
                 })).left();
-            })).growX().padBottom(10).row();
-
-            // Batch Quantity Controls (NH Hyper Jump Gate multi-ship drop!)
-            right.table(cons(function(batchRow) {
-                batchRow.left();
-                batchRow.add("[lightgray]Batch Size: ").padRight(6);
-                batchRow.button("-", run(function() {
-                    selCount = Math.max(1, selCount - 1);
-                })).size(36).padRight(4);
-                batchRow.label(prov(function() {
-                    return "[#f2e878]x" + selCount;
-                })).width(44).get().setAlignment(Align.center);
-                batchRow.button("+", run(function() {
-                    selCount = Math.min(GATE_MAX_BATCH, selCount + 1);
-                })).size(36).padLeft(4).padRight(10);
-                batchRow.button("x1", run(function() { selCount = 1; })).size(42, 36).padRight(3);
-                batchRow.button("x2", run(function() { selCount = 2; })).size(42, 36).padRight(3);
-                batchRow.button("x4", run(function() { selCount = 4; })).size(42, 36);
             })).growX().padBottom(8).row();
 
-            // Live Batch Resource Requirement Grid (scales with selCount!)
-            right.add("[accent]Required for x" + " Batch (Core or Gate):").left().padBottom(4).row();
-            right.table(cons(function(costGrid) {
-                for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-                    (function(req, idx) {
-                        costGrid.table(cons(function(cell) {
-                            cell.left();
-                            cell.image(req.item.uiIcon).size(24).padRight(5);
-                            cell.label(prov(function() {
-                                if (!build.isValid()) return "";
-                                var need = Math.ceil(req.amount * getGateCostMultiplier(build.team) * selCount);
-                                var have = getGateAvailableItem(build, req.item);
-                                var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
-                                return col + need;
-                            })).left();
-                        })).width(115).pad(3).left();
-                        if (idx % 3 === 2) costGrid.row();
-                    })(SOVEREIGN_SUMMON_COST[i], i);
-                }
-            })).growX().padBottom(12).row();
+            // Batch Quantity Controls (x1..x8)
+            right.table(cons(function(batchRow) {
+                batchRow.left();
+                batchRow.add("[lightgray]Batch: ").padRight(4);
+                batchRow.button("-", run(function() {
+                    selCount = Math.max(1, selCount - 1);
+                })).size(36).padRight(3);
+                var cntLbl = batchRow.label(prov(function() {
+                    return "[#f2e878]x" + selCount;
+                })).width(38).get();
+                cntLbl.setAlignment(Align.center);
+                batchRow.button("+", run(function() {
+                    selCount = Math.min(GATE_MAX_BATCH, selCount + 1);
+                })).size(36).padLeft(3).padRight(8);
+                batchRow.button("x1", run(function() { selCount = 1; })).size(38, 36).padRight(3);
+                batchRow.button("x2", run(function() { selCount = 2; })).size(38, 36).padRight(3);
+                batchRow.button("x4", run(function() { selCount = 4; })).size(38, 36);
+            })).growX().padBottom(8).row();
 
-            // Action Buttons (Add to Queue, Loop toggle, Cancel & Refund, Reset Drop Zone)
+            // Action Buttons (fit cleanly in 2x2 grid!)
+            var btnW = Math.floor((colW - 28) / 2);
             right.table(cons(function(btns) {
-                btns.defaults().height(46).pad(4);
+                btns.defaults().height(46).pad(3);
 
                 btns.button("Queue Summon", Icon.play, run(function() {
-                    if (build.isValid()) {
-                        build.configure("enqueue:" + selCount + ":" + (selLoop ? "1" : "0"));
+                    if (!build.isValid()) return;
+                    build.configure("enqueue:" + selCount + ":" + (selLoop ? "1" : "0"));
+                    if (!gateHasPower(build)) {
+                        showGateToast("Queued x" + selCount + " — Connect 60 power/t to start!");
+                    } else if (!gateHasResources(build, selCount)) {
+                        showGateToast("Queued x" + selCount + " — Waiting for Core/Gate items!");
+                    } else if (!Units.canCreate(build.team, ancientSovereign)) {
+                        showGateToast("Queued x" + selCount + " — Unit cap reached!");
+                    } else {
+                        showGateToast("Hyper Warp Lock Engaged: Sovereign x" + selCount);
                     }
-                })).width(185);
+                })).width(btnW);
 
-                var loopToggle = btns.button("Loop Batch", Icon.refresh, Styles.togglet, run(function() {
+                btns.button("Loop Batch", Icon.refresh, Styles.togglet, run(function() {
                     selLoop = !selLoop;
-                })).width(160).get();
-                loopToggle.update(run(function() {
-                    loopToggle.setChecked(selLoop);
+                })).width(btnW).checked(boolf(function(b) {
+                    return selLoop;
                 }));
 
                 btns.row();
 
-                var cancelBtn = btns.button("Cancel Active", Icon.cancel, run(function() {
+                btns.button("Cancel Active", Icon.cancel, run(function() {
                     if (build.isValid()) build.configure("cancel");
-                })).width(185).get();
-                cancelBtn.setDisabled(boolp(function() {
+                })).width(btnW).disabled(boolf(function(b) {
                     return !build.isValid() || !getGateState(build).charging;
                 }));
 
-                btns.button("Reset Drop Zone", Icon.units, run(function() {
-                    if (build.isValid()) build.configure("reset");
-                })).width(160);
-            })).row();
+                btns.button("Reset Drop", Icon.units, run(function() {
+                    if (build.isValid()) {
+                        build.configure("reset");
+                        showGateToast("Drop Zone reset to Jump Gate");
+                    }
+                })).width(btnW);
+            })).growX().row();
 
-            right.add("[lightgray]Tip: Select the gate and tap any tile within 40 tiles to move the Hyperspace Drop Zone. Batching ships speeds up total charge via sqrt(count).").padTop(10).wrap().width(355);
-        })).top().width(385);
-    })).row();
+            right.add("[lightgray]How to aim Drop Zone: Close this menu while the gate is selected, then tap any tile within 40 tiles.").padTop(8).wrap().width(colW - 18);
+        })).width(colW);
+    };
 
+    var body = new Table();
+    body.top().margin(6);
+    if (portrait) {
+        buildControlsSection(body).padBottom(6).row();
+        buildResourcesSection(body).padBottom(6).row();
+        buildQueueSection(body);
+    } else {
+        body.table(cons(function(left) {
+            left.top();
+            buildResourcesSection(left).padBottom(8).row();
+            buildQueueSection(left);
+        })).top().padRight(10);
+        buildControlsSection(body);
+    }
+
+    dialog.cont.pane(body).grow();
     dialog.show();
+    } catch (uiErr) {
+        if (Vars.ui != null && typeof Vars.ui.showInfoFade === "function") {
+            Vars.ui.showInfoFade("Gate Console Error: " + String(uiErr));
+        }
+    }
 }
 
 // --- Ancient Hyper Jump Gate 8x8 Block Definition ---
@@ -6216,16 +6260,13 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
         this.addBar("warp-progress", func(function(entity) {
             return new Bar(
                 prov(function() {
-                    var st = getGateState(entity);
-                    if (!st || !st.charging) return st && st.queue.length > 0 ? "Queued: " + st.queue.length : "Standby";
-                    if (!Units.canCreate(entity.team, ancientSovereign)) return "[scarlet]Unit Cap Full";
-                    var tot = getGateBatchTime(st.batchCount);
-                    var remSec = (tot - st.buildProgress) / (60 * getGateBuildSpeed(entity.team));
-                    return "Warp x" + st.batchCount + ": " + formatSecondsMMSS(remSec);
+                    return gateStatusText(entity);
                 }),
                 prov(function() {
                     var st = getGateState(entity);
+                    if (!gateHasPower(entity)) return Pal.redderDust;
                     if (st && st.charging && !Units.canCreate(entity.team, ancientSovereign)) return Pal.redderDust;
+                    if (st && st.queue.length > 0 && !st.charging && !gateHasResources(entity, st.queue[0].count)) return Pal.redderDust;
                     return COL_ANCIENT_GOLD;
                 }),
                 floatp(function() {
@@ -6440,12 +6481,21 @@ ancientJumpGate.buildType = function() {
 
             table.button(Icon.play, Styles.cleari, run(function() {
                 self.configure("enqueue:1:0");
+                if (!gateHasPower(self)) {
+                    showGateToast("Queued x1 — Connect 60 power/t to start!");
+                } else if (!gateHasResources(self, 1)) {
+                    showGateToast("Queued x1 — Need items in Core or Gate!");
+                } else if (!Units.canCreate(self.team, ancientSovereign)) {
+                    showGateToast("Queued x1 — Unit cap reached!");
+                } else {
+                    showGateToast("Hyper Warp Lock Engaged: Sovereign x1");
+                }
             })).size(48).tooltip("Quick-Queue x1 Ancient Sovereign");
 
-            var cancelBtn = table.button(Icon.cancel, Styles.cleari, run(function() {
+            table.button(Icon.cancel, Styles.cleari, run(function() {
                 self.configure("cancel");
-            })).size(48).tooltip("Cancel Active Summon (Refund)").get();
-            cancelBtn.setDisabled(boolp(function() {
+                showGateToast("Summon canceled — remaining resources refunded");
+            })).size(48).tooltip("Cancel Active Summon (Refund)").disabled(boolf(function(b) {
                 var st = getGateState(self);
                 return !st || !st.charging;
             }));
@@ -6455,21 +6505,22 @@ ancientJumpGate.buildType = function() {
             var st = getGateState(this);
             if (!st) return;
             var dt = this.delta();
-            var powOk = this.efficiency > 0 && (this.power == null || this.power.status > 0.5);
+            var powOk = gateHasPower(this);
+            var activeEff = this.power != null ? Math.max(this.efficiency, this.power.status) : this.efficiency;
 
-            // Smooth Hyper Jump Gate warmup physics
+            // Smooth Hyper Jump Gate warmup physics (warms up immediately whenever powered so animations always shine!)
             if (powOk) {
-                st.warmup = Mathf.equal(st.warmup, 1, 0.002) ? 1 : Mathf.lerpDelta(st.warmup, 1, 0.012);
+                st.warmup = Mathf.equal(st.warmup, 1, 0.002) ? 1 : Mathf.lerpDelta(st.warmup, 1, 0.02);
             } else {
                 st.warmup = Mathf.equal(st.warmup, 0, 0.002) ? 0 : Mathf.lerpDelta(st.warmup, 0, 0.03);
             }
 
-            st.totalProgress += (this.efficiency + st.warmup * (st.charging ? 1.85 : 0.72)) * dt;
+            st.totalProgress += (activeEff + st.warmup * (st.charging ? 1.85 : 0.72)) * dt;
 
             // Active Hyper Warp Charge Sequence (1000s * sqrt(batchCount))
-            if (!st.cooling && st.charging && Units.canCreate(this.team, ancientSovereign)) {
+            if (!st.cooling && st.charging && powOk && Units.canCreate(this.team, ancientSovereign)) {
                 var totTime = getGateBatchTime(st.batchCount);
-                st.buildProgress += this.efficiency * getGateBuildSpeed(this.team) * dt * Math.max(0.15, st.warmup);
+                st.buildProgress += Math.max(0.1, activeEff) * getGateBuildSpeed(this.team) * dt * Math.max(0.25, st.warmup);
 
                 if (!Vars.headless && st.warmup > 0.4) {
                     st.sparkTimer += dt;
