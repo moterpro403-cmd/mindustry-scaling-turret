@@ -1,4 +1,4 @@
-// Apex Reaper v2.21.0 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
+// Apex Reaper v2.22.0 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -73,6 +73,7 @@ var unitDots = {};
 var buildingDots = {};
 var sovereignAegis = {};
 var sovereignPulse = {};
+var sovereignTrails = {};
 var sovereignStolen = {};
 var lastSovereignHit = {};
 var stolenVictims = {};
@@ -201,6 +202,7 @@ Events.on(ResetEvent, cons(function() {
     clearMap(buildingDots);
     clearMap(sovereignAegis);
     clearMap(sovereignPulse);
+    clearMap(sovereignTrails);
     clearMap(sovereignStolen);
     clearMap(lastSovereignHit);
     clearMap(stolenVictims);
@@ -231,6 +233,7 @@ Events.on(UnitDestroyEvent, cons(function(ev) {
         delete turretStates["u_" + uid];
         delete sovereignAegis[uid];
         delete sovereignPulse[uid];
+        delete sovereignTrails[uid];
         delete sovereignStolen[uid];
         delete lastSovereignHit[uid];
         delete stolenVictims[uid];
@@ -4636,16 +4639,157 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         var scale = unit.elevation;
         var activeCol = s.frenzy ? COL_CRIMSON : s.glowColor;
 
-        // 1. Pester-Style Black-Hole Singularity Engine in the open octagonal aft bay (0, -151.9)
+        // 0. 3-Bank Recessed Ancient Singularity Thrusters (Nucleoid-grade additive Fill.light manifolds + sculpted plumes + Trails!)
         if (scale > 0.01) {
+            var maxSpd = Math.max(0.05, this.speed);
+            var spdFrac = Mathf.clamp(unit.vel.len2() / (maxSpd * maxSpd), 0, 1);
+            var spdRoot = Math.sqrt(spdFrac);
+            var throttle = (0.62 + 0.38 * spdRoot) * scale * (s.frenzy ? 1.14 : 1.0);
+            var alphaBoost = (0.68 + 0.32 * spdRoot) * scale;
+            var backAng = unit.rotation + 180;
+            var engLayer = Layer.flyingUnitLow - 0.015;
+
+            // Helper: Nucleoid AncientEngine-style smooth additive radial plasma bloom
+            var drawBloom = function(bx, by, rad, col, alpha, phase) {
+                if (rad < 0.5 || alpha <= 0.01) return;
+                var pulseR = rad * (0.94 + Mathf.absin(t + phase, 0.85, 0.24));
+                var pulseA = Mathf.clamp(alpha * (0.88 + Mathf.absin(t * 1.25 - phase, 0.85, 0.14)), 0, 1);
+                var verts = Lines.circleVertices(pulseR);
+                Draw.blend(Blending.additive);
+                Tmp.c2.set(col);
+                Tmp.c2.a = pulseA;
+                Fill.light(bx, by, verts, pulseR, Tmp.c2, Color.clear);
+                Tmp.c1.set(col).lerp(Color.white, 0.55 + Mathf.absin(t * 1.1 + phase, 0.95, 0.25));
+                Tmp.c1.a = pulseA * 0.52;
+                Fill.light(bx, by, verts, pulseR * 0.58, Tmp.c1, Color.clear);
+                Draw.blend();
+            };
+
+            // Draw smooth moving thruster slipstream Trail ribbons underneath the hull
+            var trSet = sovereignTrails[String(unit.id)];
+            if (trSet) {
+                Draw.z(engLayer - 0.002);
+                var trAlpha = Mathf.clamp(spdFrac * 1.6, 0, 1);
+                if (trAlpha > 0.02) {
+                    Tmp.c1.set(COL_ANCIENT_GOLD);
+                    Tmp.c1.a = 0.42 * trAlpha;
+                    Tmp.c2.set(COL_VOID_BRIGHT);
+                    Tmp.c2.a = 0.34 * trAlpha;
+                    trSet.prongL.draw(Tmp.c1, 6.2 * scale);
+                    trSet.prongR.draw(Tmp.c1, 6.2 * scale);
+                    trSet.center.draw(Tmp.c1, 8.5 * scale);
+                    trSet.nacelleL.draw(Tmp.c2, 3.8 * scale);
+                    trSet.nacelleR.draw(Tmp.c2, 3.8 * scale);
+                }
+            }
+
+            Draw.z(engLayer);
+
+            // Bank A: Central Recessed Plasma Exhaust Manifold (-18 to +18 at y = -219.5) — Nucleoid continuous glow bar!
+            for (var mi = -18; mi <= 18; mi += 4.5) {
+                var mx = unit.x + Angles.trnsx(rot, mi, -219.5);
+                var my = unit.y + Angles.trnsy(rot, mi, -219.5);
+                drawBloom(mx, my, 6.2 * throttle, COL_ANCIENT_GOLD, 0.76 * alphaBoost, mi * 0.13);
+            }
+            for (var mh = -12; mh <= 12; mh += 12) {
+                var hx = unit.x + Angles.trnsx(rot, mh, -221.5);
+                var hy = unit.y + Angles.trnsy(rot, mh, -221.5);
+                drawBloom(hx, hy, 22.0 * throttle, COL_ANCIENT_GOLD, 0.36 * alphaBoost, mh * 0.21);
+            }
+            // Central sculpted plasma jet + thin dark singularity slipstream core
+            var cx = unit.x + Angles.trnsx(rot, 0, -219.0);
+            var cy = unit.y + Angles.trnsy(rot, 0, -219.0);
+            var cLen = (26 + 26 * spdRoot + Mathf.absin(t, 2.2, 4.2)) * throttle;
+            var cWid = (9.8 + 2.8 * spdRoot) * throttle;
+            Draw.blend(Blending.additive);
+            Draw.color(COL_VOID_BRIGHT, 0.30 * alphaBoost);
+            Drawf.tri(cx, cy, cWid * 1.15, cLen * 1.15, backAng);
+            Draw.color(COL_ANCIENT_GOLD, 0.80 * alphaBoost);
+            Drawf.tri(cx, cy, cWid * 0.82, cLen, backAng);
+            Draw.color(Color.white, 0.94 * alphaBoost);
+            Drawf.tri(cx, cy, cWid * 0.42, cLen * 0.66, backAng);
+            Draw.blend();
+            Draw.color(Color.black, 0.86 * alphaBoost);
+            Drawf.tri(cx, cy, cWid * 0.16, cLen * 0.44, backAng);
+            Drawf.light(cx, cy, 48 * throttle, COL_ANCIENT_GOLD, 0.62 * alphaBoost);
+
+            // Bank B: Twin Primary Stern Prong Drives (+/-31.5, -229.0) — seated cleanly inside the beveled stern tips!
+            for (var side = -1; side <= 1; side += 2) {
+                var tx = unit.x + Angles.trnsx(rot, side * 31.5, -229.0);
+                var ty = unit.y + Angles.trnsy(rot, side * 31.5, -229.0);
+                var ph = side * 1.7;
+
+                // Soft wide additive Ancient bloom halo + hot nozzle bloom core (Nucleoid AncientEngine aesthetic)
+                drawBloom(tx, ty, 23.0 * throttle, COL_ANCIENT_GOLD, 0.42 * alphaBoost, ph);
+                drawBloom(tx, ty, 8.2 * throttle, Color.white, 0.78 * alphaBoost, ph + 0.9);
+
+                // Layered tapered plasma jet (tucked neatly within the 12 wu nozzle width — zero corner overhang!)
+                var jLen = (28 + 32 * spdRoot + Mathf.absin(t + ph, 2.0, 4.5)) * throttle;
+                var jWid = (6.6 + 2.2 * spdRoot) * throttle;
+                Draw.blend(Blending.additive);
+                Draw.color(COL_VOID_BRIGHT, 0.36 * alphaBoost);
+                Drawf.tri(tx, ty, jWid * 1.28, jLen * 1.18, backAng);
+                Draw.color(COL_ANCIENT_GOLD, 0.88 * alphaBoost);
+                Drawf.tri(tx, ty, jWid * 0.90, jLen, backAng);
+                Draw.color(Color.white, 0.96 * alphaBoost);
+                Drawf.tri(tx, ty, jWid * 0.46, jLen * 0.64, backAng);
+                Draw.blend();
+                Draw.color(Color.black, 0.88 * alphaBoost);
+                Drawf.tri(tx, ty, jWid * 0.17, jLen * 0.42, backAng);
+
+                // Traveling exhaust shock-diamond pulsing aft along the plasma jet
+                var shockProg = ((t * (0.042 + spdRoot * 0.048) + (side > 0 ? 0.5 : 0)) % 1.0);
+                var sDist = 4.5 + shockProg * jLen * 0.60;
+                var sx = tx + Angles.trnsx(backAng, sDist);
+                var sy = ty + Angles.trnsy(backAng, sDist);
+                var sAlpha = (1.0 - shockProg) * 0.75 * alphaBoost;
+                if (sAlpha > 0.05) {
+                    Draw.color(Color.white, COL_ANCIENT_GOLD, shockProg);
+                    Draw.alpha(sAlpha);
+                    Lines.stroke(1.25 * (1.0 - shockProg * 0.5));
+                    Lines.poly(sx, sy, 4, (2.2 + 3.0 * (1.0 - shockProg)) * throttle, unit.rotation + 45);
+                }
+
+                Drawf.light(tx, ty, 44 * throttle, COL_ANCIENT_GOLD, 0.58 * alphaBoost);
+
+                if (!Vars.headless && spdFrac > 0.04 && Mathf.chanceDelta(0.24)) {
+                    warpWakeFx.at(tx + Mathf.range(3.0), ty + Mathf.range(3.0), backAng, COL_ANCIENT_GOLD);
+                }
+            }
+
+            // Bank C: Twin Recessed Outer Wing-Nacelle Vernier Thrusters (+/-53.5, -213.5)
+            for (var nSide = -1; nSide <= 1; nSide += 2) {
+                var nx = unit.x + Angles.trnsx(rot, nSide * 53.5, -213.5);
+                var ny = unit.y + Angles.trnsy(rot, nSide * 53.5, -213.5);
+                var nPh = nSide * 2.9;
+
+                drawBloom(nx, ny, 15.5 * throttle, COL_VOID_BRIGHT, 0.34 * alphaBoost, nPh);
+                drawBloom(nx, ny, 5.8 * throttle, COL_ANCIENT_GOLD, 0.78 * alphaBoost, nPh + 1.1);
+
+                var nLen = (16 + 21 * spdRoot + Mathf.absin(t + nPh, 1.8, 3.0)) * throttle;
+                var nWid = (4.2 + 1.4 * spdRoot) * throttle;
+                Draw.blend(Blending.additive);
+                Draw.color(COL_VOID_BRIGHT, 0.44 * alphaBoost);
+                Drawf.tri(nx, ny, nWid * 1.25, nLen * 1.12, backAng);
+                Draw.color(COL_ANCIENT_GOLD, 0.86 * alphaBoost);
+                Drawf.tri(nx, ny, nWid * 0.82, nLen, backAng);
+                Draw.color(Color.white, 0.94 * alphaBoost);
+                Drawf.tri(nx, ny, nWid * 0.38, nLen * 0.60, backAng);
+                Draw.blend();
+                Drawf.light(nx, ny, 28 * throttle, COL_VOID_BRIGHT, 0.40 * alphaBoost);
+            }
+
+            // 1. Pester-Style Black-Hole Singularity Engine in the open octagonal aft bay (0, -151.9)
             var ex = unit.x + Angles.trnsx(rot, 0, -151.9);
             var ey = unit.y + Angles.trnsy(rot, 0, -151.9);
             var rad = (21.7 + Mathf.absin(t, 4.0, 4.2)) * scale;
 
-            Draw.z(Layer.flyingUnit + 0.05);
-            Draw.color(COL_ANCIENT_GOLD, 0.20);
-            Fill.circle(ex, ey, rad * 1.45);
+            // Soft additive accretion corona lighting the octagonal reactor well
+            Draw.z(Layer.flyingUnit + 0.04);
+            drawBloom(ex, ey, rad * 2.35, COL_ANCIENT_GOLD, 0.34, 0.0);
+            drawBloom(ex, ey, rad * 1.75, activeCol, 0.24, 1.6);
 
+            Draw.z(Layer.flyingUnit + 0.05);
             // 4 spinning Ancient Pale-Gold energy spires
             Draw.color(COL_ANCIENT_GOLD, 0.94);
             var ang1 = t * 1.5;
@@ -4667,20 +4811,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             Fill.circle(ex, ey, rad * 0.78);
             Draw.color(Color.black);
             Fill.circle(ex, ey, rad * 0.64);
-
-            // Twin rear Ancient sub-thrusters at (+/-38.5, -236.25) + ambient warp-wake sparks
-            for (var side = -1; side <= 1; side += 2) {
-                var tx = unit.x + Angles.trnsx(rot, side * 38.5, -236.25);
-                var ty = unit.y + Angles.trnsy(rot, side * 38.5, -236.25);
-                var tr = (7.7 + Mathf.absin(t, 3.0, 1.9)) * scale;
-                Draw.color(COL_ANCIENT_GOLD, 0.84);
-                Drawf.tri(tx, ty, tr * 1.15, tr * 3.8, unit.rotation + 180);
-                Draw.color(Color.white, 0.92);
-                Fill.circle(tx, ty, tr * 0.58);
-                if (!Vars.headless && unit.vel.len2() > 0.01 && Mathf.chanceDelta(0.28)) {
-                    warpWakeFx.at(tx + Mathf.range(4.2), ty + Mathf.range(4.2), unit.rotation + 180, COL_ANCIENT_GOLD);
-                }
-            }
+            Drawf.light(ex, ey, rad * 2.8, COL_ANCIENT_GOLD, 0.55);
 
             // Live Spine Power Conduit: pulsing energy stream from Aft Singularity Engine -> Dorsal Apex Reaper!
             var spStartX = unit.x + Angles.trnsx(rot, 0, -122.5);
@@ -4802,6 +4933,37 @@ ancientSovereign.constructor = prov(function() {
         update: function() {
             this.super$update();
             var k = String(this.id);
+
+            // Update smooth native Mindustry Trail ribbons for the 5 recessed stern thruster nozzles
+            if (!Vars.headless) {
+                var trSet = sovereignTrails[k];
+                if (!trSet) {
+                    trSet = {
+                        center: new Trail(22),
+                        prongL: new Trail(28),
+                        prongR: new Trail(28),
+                        nacelleL: new Trail(18),
+                        nacelleR: new Trail(18)
+                    };
+                    sovereignTrails[k] = trSet;
+                }
+                var tRot = this.rotation - 90;
+                var maxSpd2 = Math.max(0.05, this.type.speed);
+                var spdW = Mathf.clamp(Math.sqrt(this.vel.len2()) / maxSpd2, 0, 1) * this.elevation;
+                if (spdW > 0.08) {
+                    trSet.center.update(this.x + Angles.trnsx(tRot, 0, -222.0), this.y + Angles.trnsy(tRot, 0, -222.0), spdW);
+                    trSet.prongL.update(this.x + Angles.trnsx(tRot, -31.5, -231.5), this.y + Angles.trnsy(tRot, -31.5, -231.5), spdW);
+                    trSet.prongR.update(this.x + Angles.trnsx(tRot, 31.5, -231.5), this.y + Angles.trnsy(tRot, 31.5, -231.5), spdW);
+                    trSet.nacelleL.update(this.x + Angles.trnsx(tRot, -53.5, -215.5), this.y + Angles.trnsy(tRot, -53.5, -215.5), spdW);
+                    trSet.nacelleR.update(this.x + Angles.trnsx(tRot, 53.5, -215.5), this.y + Angles.trnsy(tRot, 53.5, -215.5), spdW);
+                } else {
+                    trSet.center.shorten();
+                    trSet.prongL.shorten();
+                    trSet.prongR.shorten();
+                    trSet.nacelleL.shorten();
+                    trSet.nacelleR.shorten();
+                }
+            }
 
             // Apply live Stolen Stats (HP, Armor, Damage, Fire Rate, Speed, Bonus Shield Regen!)
             var stolen = getStolenStats(this);
@@ -5049,10 +5211,10 @@ var sovereignEscapeJumpFx = new Effect(135, 5000, cons(function(e) {
         }
     }));
 
-    // 2B) Twin Stern Warp-Thruster Cones (+/-36, -205) — blazing Pale-Gold -> White hyper-jump trails!
+    // 2B) Twin Stern Warp-Thruster Cones (+/-31.5, -230) — blazing Pale-Gold -> White hyper-jump trails!
     for (var ts = -1; ts <= 1; ts += 2) {
-        var engX = e.x + rx * (36 * ts) + ux * (-205);
-        var engY = e.y + ry * (36 * ts) + uy * (-205);
+        var engX = e.x + rx * (31.5 * ts) + ux * (-230);
+        var engY = e.y + ry * (31.5 * ts) + uy * (-230);
         var engEndX = engX + ux * jumpDist;
         var engEndY = engY + uy * jumpDist;
 
