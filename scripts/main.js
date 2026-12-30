@@ -1,4 +1,4 @@
-// Apex Reaper v2.6.0 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
+// Apex Reaper v2.21.0 - Balanced-to-OP Scaling Turret & Ancient Sovereign Capital Ship Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -77,32 +77,42 @@ var sovereignStolen = {};
 var lastSovereignHit = {};
 var stolenVictims = {};
 var bossTrueBudget = {};
-var vfxCooldowns = { cleave: -999, pylon: -999, execBldg: -999, nova: -999 };
+var vfxCooldowns = {
+    cleave: -999,
+    pylon: -999,
+    execBldg: -999,
+    nova: -999,
+    slash: -999,
+    chrono: -999,
+    ionCage: -999,
+    ionArc: -999,
+    siphon: -999,
+    voidArc: -999
+};
 var MAX_BUILDING_DOTS = 10;
 var modRefs = { sovereign: null };
 
-function canPlayBigCleave() {
-    if (Time.time - vfxCooldowns.cleave < 90) return false;
-    vfxCooldowns.cleave = Time.time;
+function canPlayVfx(key, minTicks) {
+    var last = vfxCooldowns[key];
+    if (last != null && (Time.time - last) < minTicks) return false;
+    vfxCooldowns[key] = Time.time;
     return true;
+}
+
+function canPlayBigCleave() {
+    return canPlayVfx("cleave", 90);
 }
 
 function canPlayPylonGate() {
-    if (Time.time - vfxCooldowns.pylon < 65) return false;
-    vfxCooldowns.pylon = Time.time;
-    return true;
+    return canPlayVfx("pylon", 65);
 }
 
 function canPlayBldgExecVfx() {
-    if (Time.time - vfxCooldowns.execBldg < 10) return false;
-    vfxCooldowns.execBldg = Time.time;
-    return true;
+    return canPlayVfx("execBldg", 10);
 }
 
 function canTriggerNova() {
-    if (Time.time - vfxCooldowns.nova < 12) return false;
-    vfxCooldowns.nova = Time.time;
-    return true;
+    return canPlayVfx("nova", 12);
 }
 
 var SOVEREIGN_BASE_HP = 320000;
@@ -195,10 +205,19 @@ Events.on(ResetEvent, cons(function() {
     clearMap(lastSovereignHit);
     clearMap(stolenVictims);
     clearMap(bossTrueBudget);
-    vfxCooldowns.cleave = -999;
-    vfxCooldowns.pylon = -999;
-    vfxCooldowns.execBldg = -999;
-    vfxCooldowns.nova = -999;
+    for (var vk in vfxCooldowns) {
+        if (Object.prototype.hasOwnProperty.call(vfxCooldowns, vk)) {
+            vfxCooldowns[vk] = -999;
+        }
+    }
+}));
+
+Events.on(BlockDestroyEvent, cons(function(ev) {
+    if (ev != null && ev.tile != null && ev.tile.build != null) {
+        var bid = String(ev.tile.build.id);
+        delete buildingDots[bid];
+        delete turretStates["b_" + bid];
+    }
 }));
 
 Events.on(UnitDestroyEvent, cons(function(ev) {
@@ -1241,7 +1260,7 @@ function siphonSovereign(sourceBuild, hullHeal, shieldHeal, fromX, fromY, chance
     if (shieldHeal > 0) {
         sourceBuild.shield = Math.min(shieldCap, sourceBuild.shield + shieldHeal);
     }
-    if (!Vars.headless && fromX != null && fromY != null && Mathf.chance(chance != null ? chance : 0.65)) {
+    if (!Vars.headless && fromX != null && fromY != null && Mathf.chance(chance != null ? chance : 0.65) && canPlayVfx("siphon", 6)) {
         var rot = sourceBuild.rotation - 90;
         var coreX = sourceBuild.x + Angles.trnsx(rot, 0, -40.25);
         var coreY = sourceBuild.y + Angles.trnsy(rot, 0, -40.25);
@@ -1540,7 +1559,8 @@ function triggerVoidArc(origin, ownerTeam, snap, dotMult, execBonus) {
         }));
     }
     var count = Math.min(snap.arcTargets, nearby.length);
-    if (count > 0 && !Vars.headless && Mathf.chance(0.45)) {
+    var showArcVfx = count > 0 && !Vars.headless && canPlayVfx("voidArc", 3);
+    if (showArcVfx && Mathf.chance(0.45)) {
         arcSfx.at(ox, oy, Mathf.random(1.0, 1.25), 0.35);
     }
     for (var i = 0; i < count; i++) {
@@ -1549,7 +1569,7 @@ function triggerVoidArc(origin, ownerTeam, snap, dotMult, execBonus) {
         if (target == null || target.dead) continue;
         if (!entry.isBuild) {
             if (isSovereignUnit(snap.sourceBuild)) markSovereignVictim(target, snap.sourceBuild);
-            if (!Vars.headless) {
+            if (showArcVfx) {
                 voidArcEffect.at(ox, oy, 0, COL_VOID_BRIGHT, { x: target.x, y: target.y });
             }
             var arcDmg = capBossCurrentHpDamage(target, target.health * snap.currentHpPct * 0.45, snap.sourceBuild) * (target.maxHealth > 40000 ? 0.5 : 1.0);
@@ -1563,7 +1583,7 @@ function triggerVoidArc(origin, ownerTeam, snap, dotMult, execBonus) {
             }
         } else {
             if (!target.isValid()) continue;
-            if (!Vars.headless) {
+            if (showArcVfx) {
                 voidArcEffect.at(ox, oy, 0, COL_VOID_BRIGHT, { x: target.x, y: target.y });
             }
             var bArcDmg = target.health * snap.currentHpPct * 0.40 * (isCoreBuild(target) ? 0.45 : 1.0);
@@ -1658,13 +1678,22 @@ Events.run(Trigger.update, function() {
     var dt = Time.delta;
     if (dt <= 0) return;
 
-    // Refill per-boss Void True Damage DPS budgets smoothly every frame
+    // Refill per-boss Void True Damage DPS budgets smoothly every frame & prune stale full entries
+    var budgetDelete = [];
     for (var bk in bossTrueBudget) {
         if (!Object.prototype.hasOwnProperty.call(bossTrueBudget, bk)) continue;
         var bdot = unitDots[bk];
         var sDmg = (bdot && isSovereignUnit(bdot.sourceBuild)) ? getStolenStats(bdot.sourceBuild).dmgBonus : 0;
         var cap = 28000 * (1.0 + sDmg * 0.75);
-        bossTrueBudget[bk] = Math.min(cap, bossTrueBudget[bk] + (cap / 60) * dt);
+        var nextVal = Math.min(cap, bossTrueBudget[bk] + (cap / 60) * dt);
+        if (!bdot && nextVal >= cap) {
+            budgetDelete.push(bk);
+        } else {
+            bossTrueBudget[bk] = nextVal;
+        }
+    }
+    for (var bdIdx = 0; bdIdx < budgetDelete.length; bdIdx++) {
+        delete bossTrueBudget[budgetDelete[bdIdx]];
     }
 
     var toDelete = [];
@@ -2299,7 +2328,7 @@ function makeScalingBullet(opts) {
                 }
 
                 // Special On-Hit Animation: Void Dimension-Slash tearing right across the struck enemy!
-                if (!Vars.headless) {
+                if (!Vars.headless && canPlayVfx("slash", 3)) {
                     var slashRad = Math.max(22, Math.min(125, (unit.hitSize || 20) * 0.68));
                     voidSlashHitFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, fromSov ? COL_VOID_BRIGHT : snap.glowColor, { rad: slashRad });
                 }
@@ -2355,7 +2384,7 @@ function makeScalingBullet(opts) {
                 siphonSovereign(snap.sourceBuild, 650, 850, build.x, build.y, 0.65);
             }
 
-            if (!Vars.headless) {
+            if (!Vars.headless && canPlayVfx("slash", 3)) {
                 var slashRad = Math.max(20, Math.min(100, getBuildSize(build) * 0.78));
                 voidSlashHitFx.at(build.x, build.y, b.rotation(), fromSov ? COL_VOID_BRIGHT : snap.glowColor, { rad: slashRad });
             }
@@ -3500,7 +3529,7 @@ var chronoSwarmMissile = extend(BasicBulletType, {
             addHitStacks(b.owner, 1);
             siphonSovereign(b.owner, 180, 260, entity != null ? entity.x : b.x, entity != null ? entity.y : b.y, 0.25);
             if (entity instanceof Unit && !entity.dead) {
-                if (!Vars.headless) {
+                if (!Vars.headless && canPlayVfx("chrono", 4)) {
                     var cRad = Math.max(20, Math.min(105, (entity.hitSize || 20) * 0.65));
                     chronoLockHitFx.at(entity.x, entity.y, 0, COL_ANCIENT_ORANGE, { rad: cRad });
                 }
@@ -3519,7 +3548,7 @@ var chronoSwarmMissile = extend(BasicBulletType, {
             addHitStacks(b.owner, 1);
             siphonSovereign(b.owner, 160, 220, build.x, build.y, 0.25);
             if (!build.dead && build.isValid()) {
-                if (!Vars.headless) {
+                if (!Vars.headless && canPlayVfx("chrono", 4)) {
                     var cRad = Math.max(18, Math.min(90, getBuildSize(build) * 0.72));
                     chronoLockHitFx.at(build.x, build.y, 0, COL_ANCIENT_ORANGE, { rad: cRad });
                 }
@@ -3576,11 +3605,12 @@ function triggerIonChainFrom(b, ox, oy, skipId, originIsBuild) {
             }
         }));
     }
+    var showIonArc = chained.length > 0 && !Vars.headless && canPlayVfx("ionArc", 3);
     for (var ci = 0; ci < chained.length; ci++) {
         var entry = chained[ci];
         var target = entry.ent;
         if (target == null || target.dead) continue;
-        if (!Vars.headless) {
+        if (showIonArc) {
             ionChainArcFx.at(ox, oy, 0, COL_ION_CYAN, { x: target.x, y: target.y });
         }
         if (!entry.isBuild) {
@@ -3612,7 +3642,7 @@ var ionDisruptorBeam = extend(RailBulletType, {
                 entity.shield -= sh;
                 entity.shieldAlpha = 1.0;
             }
-            if (!Vars.headless) {
+            if (!Vars.headless && canPlayVfx("ionCage", 4)) {
                 var iRad = Math.max(22, Math.min(110, (entity.hitSize || 22) * 0.68));
                 ionCageHitFx.at(entity.x, entity.y, 0, COL_ION_CYAN, { rad: iRad });
             }
@@ -3628,7 +3658,7 @@ var ionDisruptorBeam = extend(RailBulletType, {
         this.super$hitTile(b, build, x, y, initialHealth, direct);
         if (!direct || b == null || build == null || build.team === b.team) return;
         if (!build.dead && build.isValid()) {
-            if (!Vars.headless) {
+            if (!Vars.headless && canPlayVfx("ionCage", 4)) {
                 var iRad = Math.max(18, Math.min(90, getBuildSize(build) * 0.72));
                 ionCageHitFx.at(build.x, build.y, 0, COL_ION_CYAN, { rad: iRad });
             }
@@ -4108,6 +4138,8 @@ aegisPrismPD.reload = 2.5;
 aegisPrismPD.targetInterval = 3;
 aegisPrismPD.targetSwitchInterval = 3;
 aegisPrismPD.shadow = 8;
+aegisPrismPD.cooldownTime = 18;
+aegisPrismPD.heatColor = COL_ANCIENT_GOLD;
 aegisPrismPD.color = COL_ANCIENT_GOLD;
 aegisPrismPD.shootSound = prismShootSfx;
 aegisPrismPD.shootSoundVolume = 0.55;
@@ -4307,7 +4339,7 @@ prowSpinalCannon.reload = 135;
 prowSpinalCannon.cooldownTime = 70;
 prowSpinalCannon.shootWarmupSpeed = 0.06;
 prowSpinalCannon.minWarmup = 0.55;
-prowSpinalCannon.shootCone = 9; // Strictly only fires when target is lined up at the bow!
+prowSpinalCannon.shootCone = 15; // Strictly bow-only arc, reliable for slow flagship forward runs!
 prowSpinalCannon.shake = 7.0;
 prowSpinalCannon.parentizeEffects = true;
 prowSpinalCannon.chargeSound = lanceChargeSfx;
@@ -4492,17 +4524,24 @@ var sternDisruptorBolt = extend(BasicBulletType, {
         }
         this.super$hitEntity(b, entity, health);
         if (entity instanceof Unit && b != null) checkSovereignKillSteal(entity, b.owner);
+        if (b != null) b.data = true;
         triggerSternDisruptPulse(b);
     },
 
     hitTile: function(b, build, x, y, initialHealth, direct) {
         this.super$hitTile(b, build, x, y, initialHealth, direct);
-        if (direct) triggerSternDisruptPulse(b);
+        if (direct) {
+            if (b != null) b.data = true;
+            triggerSternDisruptPulse(b);
+        }
     },
 
     despawned: function(b) {
         this.super$despawned(b);
-        triggerSternDisruptPulse(b);
+        if (b != null && !b.absorbed && !b.data) {
+            b.data = true;
+            triggerSternDisruptPulse(b);
+        }
     }
 });
 sternDisruptorBolt.speed = 11.5;
@@ -4583,194 +4622,6 @@ sternProngHalo.color = COL_ANCIENT_GOLD;
 sternProngHalo.colorTo = Color.white;
 sternProngHalo.layer = Layer.effect;
 sternDisruptorWeapon.parts.add(sternProngHalo);
-
-// ============================================================================
-// NEW HORIZON ANCIENT-CLASS SIGNATURE ATTACK ANIMATIONS (v2.9.0)
-// Faithfully modeled after Nucleoid, Pester, and Laugra combat visuals!
-// ============================================================================
-
-// 1. NH Pester / Nucleoid Black-Core "Shuttle" Space-Rift Slash (FxBuilder.shuttleTrail(true))
-var nhShuttleSlashFx = new Effect(62, 600, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var len = (e.data && typeof e.data === "number") ? e.data : ((e.data && e.data.len) ? e.data.len : 85);
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    var swing = Interp.swingOut.apply(Mathf.curve(fin, 0, 0.7)) * e.fout(0.2);
-    var wobble = 1.0 + Mathf.absin(Time.time, 0.8, 0.08);
-    var bladeW = (len / 14.0) * fout * wobble;
-    var bladeL = len * 2.35 * swing * wobble;
-
-    // Radial energy spark streaks scattering out of the space rift
-    Draw.z(Layer.effect);
-    Draw.color(col, Color.white, fout * 0.35);
-    Lines.stroke(fout * 2.2);
-    var sparks = Math.max(8, Math.min(26, Math.round(len / 5)));
-    Angles.randLenVectors(e.id, sparks, e.finpow() * len * 1.1, e.rotation, 360, new Floatc2({
-        get: function(x, y) {
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), fout * len * 0.18 + 3.0);
-        }
-    }));
-
-    // Outer luminous pale-gold / void rift blade snapping outward in both directions
-    drawAdditiveGlow(e.x, e.y, len * 0.9 * fout, col, fout * 0.45);
-    Draw.color(col, Color.white, fout * 0.45);
-    Drawf.tri(e.x, e.y, bladeW, bladeL, e.rotation);
-    Drawf.tri(e.x, e.y, bladeW, bladeL, e.rotation + 180);
-
-    // Signature NH pitch-black inner void core slicing space open!
-    Draw.z(Layer.effect + 0.05);
-    Draw.color(Color.black);
-    Drawf.tri(e.x, e.y, bladeW * 0.62, bladeL * 0.68, e.rotation);
-    Drawf.tri(e.x, e.y, bladeW * 0.62, bladeL * 0.68, e.rotation + 180);
-
-    Drawf.light(e.x, e.y, len * 1.4 * fout, col, 0.75);
-    Draw.reset();
-}));
-
-// 2. NH Nucleoid Executor instShoot Double-Chevron Railgun Muzzle Flash
-var nhInstShootFx = new Effect(24, 240, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    drawAdditiveGlow(e.x, e.y, 44 * fout, col, fout * 0.65);
-
-    Draw.color(col);
-    for (var s = -1; s <= 1; s += 2) {
-        Drawf.tri(e.x, e.y, 11 * fout, 54 * fout, e.rotation + s * 42);
-        Drawf.tri(e.x, e.y, 7 * fout, 34 * fout, e.rotation + s * 88);
-    }
-    Drawf.tri(e.x, e.y, 14 * fout, 82 * fout, e.rotation);
-    Draw.color(Color.white);
-    Drawf.tri(e.x, e.y, 6.5 * fout, 52 * fout, e.rotation);
-    Lines.stroke(fout * 2.6);
-    Lines.circle(e.x, e.y, 8 + e.fin(Interp.pow3Out) * 34);
-    Drawf.light(e.x, e.y, 70 * fout, col, 0.8);
-    Draw.reset();
-}));
-
-// 3. NH Nucleoid Executor instHit + sharpBlast + square45 + lineCircleOut Impact!
-var nhInstHitFx = new Effect(42, 340, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.pow3Out);
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    var sz = (e.data && typeof e.data === "number") ? e.data : 72;
-
-    drawAdditiveGlow(e.x, e.y, sz * 1.15 * fout, col, fout * 0.58);
-
-    // Multi-spike instHit diamond blades
-    Mathf.rand.setSeed(e.id);
-    for (var j = 0; j < 4; j++) {
-        var r = e.rotation + Mathf.rand.range(75);
-        var len = sz * (0.75 + Mathf.rand.random(0.55));
-        Draw.color(col);
-        Drawf.tri(e.x, e.y, 13 * fout, len, r);
-        Drawf.tri(e.x, e.y, 13 * fout, sz * 0.32, r + 180);
-        Draw.color(Color.white);
-        Drawf.tri(e.x, e.y, 6 * fout, len * 0.58, r);
-        Drawf.tri(e.x, e.y, 6 * fout, sz * 0.18, r + 180);
-    }
-
-    // sharpBlast radial razor petals
-    Draw.color(col, Color.white, fout * 0.35);
-    Angles.randLenVectors(e.id + 7, 14, sz * 0.18 + finOut * sz * 1.15, new Floatc2({
-        get: function(x, y) {
-            var a = Mathf.angle(x, y);
-            Drawf.tri(e.x + x, e.y + y, 5.5 * fout, 22 * fout, a);
-            Drawf.tri(e.x + x, e.y + y, 5.5 * fout, 9 * fout, a + 180);
-        }
-    }));
-
-    // lineCircleOut + rotating square45 diamond frame
-    Draw.color(col, Color.white, fout * 0.5);
-    Lines.stroke(fout * 3.0);
-    Lines.circle(e.x, e.y, finOut * sz * 1.1);
-    Lines.stroke(fout * 2.2);
-    Lines.poly(e.x, e.y, 4, 12 + finOut * sz * 0.85, 45 + fin * 35);
-    Drawf.light(e.x, e.y, sz * 1.5 * fout, col, 0.85);
-    Draw.reset();
-}));
-
-// 4. NH Nucleoid Ancient Ball (Star-Mine) Tri-Beam Detonation Effect
-var nhStarMineDetonateFx = new Effect(66, 420, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.pow3Out);
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-
-    drawAdditiveGlow(e.x, e.y, 130 * fout, col, fout * 0.65);
-
-    // Collapsing bright star-core + dual shockwave rings
-    Draw.color(col, Color.white, fout * 0.65);
-    Fill.circle(e.x, e.y, fout * 22);
-    Lines.stroke(fout * 3.4);
-    Lines.circle(e.x, e.y, finOut * 95);
-    Lines.stroke(fout * 2.2);
-    Lines.circle(e.x, e.y, fin * 62);
-    Lines.stroke(fout * 2.0);
-    Lines.poly(e.x, e.y, 4, finOut * 78, 45 - fin * 45);
-
-    // 24 radiant golden needle sparks
-    Angles.randLenVectors(e.id, 24, 16 + finOut * 105, new Floatc2({
-        get: function(x, y) {
-            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), e.fslope() * 14 + 4);
-        }
-    }));
-
-    Draw.color(Color.white);
-    Fill.circle(e.x, e.y, fout * 13);
-    Drawf.light(e.x, e.y, 140 * fout, col, 0.85);
-    Draw.reset();
-}));
-
-// 5. NH Laugra Veil-Lance Geometric Cross-Blast + Square45 Impact
-var nhVeilCrossBlastFx = new Effect(32, 240, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var finOut = e.fin(Interp.pow2Out);
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-
-    drawAdditiveGlow(e.x, e.y, 58 * fout, col, fout * 0.5);
-
-    // 4-arm sharp geometric crossBlast
-    Draw.color(col);
-    for (var i = 0; i < 4; i++) {
-        var ang = e.rotation + i * 90 + 45;
-        Drawf.tri(e.x, e.y, 8.5 * fout, 46 * fout, ang);
-    }
-    Draw.color(Color.white);
-    for (var j = 0; j < 4; j++) {
-        var ang2 = e.rotation + j * 90 + 45;
-        Drawf.tri(e.x, e.y, 4.0 * fout, 26 * fout, ang2);
-    }
-
-    // Crisp square45 diamond ring
-    Draw.color(COL_ION_CYAN, col, fin);
-    Lines.stroke(fout * 2.2);
-    Lines.poly(e.x, e.y, 4, 8 + finOut * 38, 45);
-    Drawf.light(e.x, e.y, 65 * fout, col, 0.72);
-    Draw.reset();
-}));
-
-// 6. NH Executor Charge Sightline Anticipation Effect
-var nhExecutorChargeFx = new Effect(22, 260, cons(function(e) {
-    var fin = e.fin();
-    var fout = e.fout();
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    drawAdditiveGlow(e.x, e.y, 26 * fin, col, fin * 0.55);
-
-    // Converging diamond star & twin rail charge lines
-    Draw.color(col, Color.white, fin * 0.75);
-    Lines.stroke(fin * 2.4);
-    Lines.poly(e.x, e.y, 4, 34 * fout + 4, 45 + fin * 90);
-    for (var s = -1; s <= 1; s += 2) {
-        Drawf.tri(e.x, e.y, 4.5 * fin, 36 * fin, e.rotation + s * 90);
-    }
-    Draw.color(Color.white);
-    Fill.circle(e.x, e.y, 5.5 * fin);
-    Draw.reset();
-}));
-
 
 // --- Ancient Sovereign Endgame Boss Dreadnought UnitType ---
 var ancientSovereign = extend(UnitType, "ancient-sovereign", {
@@ -4923,6 +4774,24 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
                 return Mathf.clamp(st.dmgBonus / 1.5, 0.04, 1);
             })
         )).growX().height(18).padTop(2);
+        table.row();
+        table.add(new Bar(
+            prov(function() {
+                var ts = getTurretState(unit);
+                var s = computeScalingStats(ts, unit);
+                return "T" + s.tier + " " + s.tierName + " | " + s.power + " Hits | Exec " + Math.round(s.executePct * 100) + "%";
+            }),
+            prov(function() {
+                var ts = getTurretState(unit);
+                var s = computeScalingStats(ts, unit);
+                return s.frenzy ? COL_CRIMSON : s.glowColor;
+            }),
+            floatp(function() {
+                var ts = getTurretState(unit);
+                var s = computeScalingStats(ts, unit);
+                return Mathf.clamp(s.power / 1000, 0.06, 1);
+            })
+        )).growX().height(18).padTop(2);
     }
 });
 
@@ -5053,7 +4922,7 @@ ancientSovereign.constructor = prov(function() {
                     if (!foundEnemy && Vars.indexer != null) {
                         var myTeam2 = this.team;
                         Vars.indexer.eachBlock(null, this.x, this.y, 480, boolf(function(bl) {
-                            return bl != null && bl.team !== myTeam2 && !bl.dead && bl.isValid();
+                            return bl != null && bl.team !== myTeam2 && !bl.dead && bl.isValid() && bl.maxHealth >= 300;
                         }), cons(function(bl) {
                             foundEnemy = true;
                         }));
