@@ -8,5 +8,5 @@ Adds the [accent]Apex Reaper[] turret and the [gold]Ancient Sovereign[] flagship
 The Apex Reaper starts weak, then ramps up permanently the more targets it hits.
 The Ancient Sovereign is a heavy relic capital ship summoned through the Ancient Jump Gate. Every enemy it sinks makes the ship stronger.
 '''
-version: "2.23.0"
+version: "2.24.0"
 minGameVersion: "136"

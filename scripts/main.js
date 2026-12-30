@@ -1,4 +1,4 @@
-// Apex Reaper v2.23.0 - Balanced-to-OP Scaling Turret, Ancient Sovereign & Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.24.0 - Balanced-to-OP Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -5439,27 +5439,30 @@ if (ancientDock.shownPlanets != null) {
 
 
 // ============================================================================
-// ANCIENT JUMP GATE — Custom 6x6 New Horizon-Style Capital-Ship Warp Summoner
-// - 1000-second (16m 40s) warp charge time + heavy build & summon resource costs
-// - Pulls from Core inventory or belt-fed gate buffer; proportional refund on cancel
-// - Click-to-link drop zone (40-tile range), Rally Command waypoint, Auto-Loop toggle
-// - Full NH JumpGate + Spawner animations: counter-rotating squares, orbiting chevrons,
-//   inward charging streams, live progress arc, thermal venting cooldown, 3.5s spiral-trail
-//   arrival beacon with runway arrows & countdown, and 2,400 wu hyper-jump entry trails!
+// ANCIENT HYPER JUMP GATE — 8x8 New Horizon Hyper Jump Gate Equivalent
+// - 8x8 colossal chassis (80,000 HP, 20 Armor, 60 conditional power/tick)
+// - 1000-second base charge time per Ancient Sovereign; batch speed scales via sqrt(count)
+// - Full Hyper Jump Gate Build Queue (batch x1..x8, per-entry Loop, Up/Down reorder,
+//   remove entry, Clear Queue, Cancel & Proportional Refund, cyan Releasing thermal vent)
+// - Authentic split-pane Hyper Console (Core Resources + Live Build Queue + Batch Summoner)
+// - Click-to-link Drop Zone (40-tile range), Rally Command, staggered multi-beacon warp drops!
 // ============================================================================
 
-var SOVEREIGN_SUMMON_TIME = 1000 * 60; // Exactly 1000 seconds (60,000 ticks)
-var GATE_COOLDOWN_TIME = 300;          // 5-second thermal venting cycle after summon/cancel
-var GATE_MAX_RANGE = 320;              // 40-tile drop-zone targeting radius
+var SOVEREIGN_SUMMON_TIME = 1000 * 60; // 1000 seconds base (60,000 ticks)
+var GATE_COOLDOWN_TIME = 300;          // 5-second thermal venting / releasing phase
+var GATE_MAX_RANGE = 320;              // 40-tile drop-zone link range (NH jumpGateHyper = 320f)
+var GATE_SPAWN_RANGE = 96;             // 12-tile drop dispersion radius for multi-ship batches
 var GATE_SPAWNER_DELAY = 210;          // 3.5-second hyperspace arrival beacon countdown
+var GATE_BATCH_STAGGER = 24;           // Stagger between ships in a multi-ship drop
+var GATE_MAX_BATCH = 8;                // Max ships per single queued batch
 
 var SOVEREIGN_SUMMON_COST = [
-    { item: Items.silicon,     amount: 6000 },
-    { item: Items.titanium,    amount: 5000 },
-    { item: Items.thorium,     amount: 4500 },
-    { item: Items.plastanium,  amount: 3000 },
-    { item: Items.phaseFabric, amount: 2400 },
-    { item: Items.surgeAlloy,  amount: 3200 }
+    { item: Items.silicon,     amount: 10000 },
+    { item: Items.titanium,    amount: 8000 },
+    { item: Items.thorium,     amount: 8000 },
+    { item: Items.plastanium,  amount: 5000 },
+    { item: Items.phaseFabric, amount: 4000 },
+    { item: Items.surgeAlloy,  amount: 5000 }
 ];
 
 function getGateState(build) {
@@ -5473,17 +5476,27 @@ function getGateState(build) {
             totalProgress: 0,
             warmup: 0,
             cooling: false,
+            releasing: false,
             cooldown: 0,
-            looping: false,
+            batchCount: 1,
+            buildingLoop: false,
+            queue: [], // Array of { count: int, loop: bool }
             linkX: -1,
             linkY: -1,
             commandPos: null,
             smokeTimer: 0,
-            sparkTimer: 0
+            sparkTimer: 0,
+            queueTimer: 0
         };
         jumpGateStates[k] = st;
     }
     return st;
+}
+
+// NH JumpGate batch time formula: craftTime * sqrt(num) (e.g. x1=1000s, x2=1414s, x4=2000s)
+function getGateBatchTime(count) {
+    var n = Math.max(1, count || 1);
+    return SOVEREIGN_SUMMON_TIME * Math.sqrt(n);
 }
 
 function formatSecondsMMSS(sec) {
@@ -5493,7 +5506,7 @@ function formatSecondsMMSS(sec) {
     return (m > 0 ? (m + "m " + (r < 10 ? "0" : "") + r + "s") : (r + "s"));
 }
 
-// Procedural New Horizon-style split-chevron directional arrow (clean vector geometry, zero missing textures)
+// Procedural New Horizon-style split-chevron directional arrow
 function drawNhArrow(x, y, ang, scl, col, alpha) {
     if (scl <= 0.04 || alpha <= 0.02) return;
     var back = ang + 180;
@@ -5521,7 +5534,7 @@ function drawNhPointer(x, y, ang, scl, col, alpha) {
 function drawCirclePercent(x, y, rad, pct, startAng, col, strokeW) {
     var clamped = Mathf.clamp(pct, 0, 1);
     if (clamped <= 0.002 || rad <= 1) return;
-    var segs = Math.max(8, Math.floor(56 * clamped));
+    var segs = Math.max(8, Math.floor(64 * clamped));
     Draw.color(col);
     Lines.stroke(strokeW);
     Lines.beginLine();
@@ -5532,59 +5545,59 @@ function drawCirclePercent(x, y, rad, pct, startAng, col, strokeW) {
     Lines.endLine();
 }
 
-// 1) Jump Gate Release Burst (port of NH FxPresets.spawn — 3 staggered chevron waves + shock rings!)
-var gateReleaseFx = new Effect(96, 620, cons(function(e) {
+// 1) Hyper Jump Gate Release Burst (port of NH FxPresets.spawn — 3 staggered chevron waves + shock rings!)
+var gateReleaseFx = new Effect(102, 720, cons(function(e) {
     var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    var rad = Math.max(48, e.rotation || 90);
+    var rad = Math.max(64, e.rotation || 120);
     var fin = e.fin();
     var fout = e.fout();
 
     Draw.z(Layer.effect + 0.04);
     Draw.color(col, Color.white, fout * 0.45);
-    Lines.stroke(5.5 * fout);
-    Lines.circle(e.x, e.y, 18 + Interp.pow3Out.apply(fin) * rad * 1.9);
-    Lines.stroke(2.8 * fout);
-    Lines.square(e.x, e.y, 14 + Interp.pow2Out.apply(fin) * rad * 1.45, 45 + fin * 45);
+    Lines.stroke(6.5 * fout);
+    Lines.circle(e.x, e.y, 24 + Interp.pow3Out.apply(fin) * rad * 2.0);
+    Lines.stroke(3.2 * fout);
+    Lines.square(e.x, e.y, 18 + Interp.pow2Out.apply(fin) * rad * 1.5, 45 + fin * 45);
 
     for (var w = 1; w <= 3; w++) {
         (function(wave) {
-            e.scaled(28 * wave, cons(function(k) {
+            e.scaled(30 * wave, cons(function(k) {
                 var kfin = k.finpow();
                 var kfout = k.fout();
-                var dist = (rad * 0.45 + rad * 1.35 * kfin);
+                var dist = (rad * 0.48 + rad * 1.45 * kfin);
                 for (var i = 0; i < 4; i++) {
                     var ang = i * 90 + (wave === 2 ? 45 : 0);
                     var px = e.x + Angles.trnsx(ang, dist);
                     var py = e.y + Angles.trnsy(ang, dist);
-                    drawNhPointer(px, py, ang, 1.35 * kfout, wave % 2 === 1 ? col : COL_VOID_BRIGHT, kfout);
+                    drawNhPointer(px, py, ang, 1.65 * kfout, wave % 2 === 1 ? col : COL_VOID_BRIGHT, kfout);
                 }
             }));
         })(w);
     }
 
-    Drawf.light(e.x, e.y, rad * 2.4 * fout, col, 0.85);
+    Drawf.light(e.x, e.y, rad * 2.6 * fout, col, 0.9);
     Draw.reset();
 }));
 
 // 2) Gate Charging Inward Data/Energy Transport Spark (port of NH FxPresets.dataTransport)
-var gateDataSparkFx = new Effect(42, 240, cons(function(e) {
+var gateDataSparkFx = new Effect(44, 280, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
     fxRand.setSeed(e.id);
     var ang = fxRand.random(360);
-    var dist = (28 + fxRand.random(54)) * Interp.pow2In.apply(fout);
+    var dist = (38 + fxRand.random(68)) * Interp.pow2In.apply(fout);
     var sx = e.x + Angles.trnsx(ang, dist);
     var sy = e.y + Angles.trnsy(ang, dist);
     Draw.z(Layer.effect + 0.02);
     Draw.color(col, Color.white, fin * 0.55);
-    Lines.stroke(1.4 * e.fslope());
-    Lines.lineAngle(sx, sy, ang + 180, 7 + 10 * e.fslope());
-    Fill.poly(sx, sy, 4, 2.2 * e.fslope(), ang + 45);
+    Lines.stroke(1.6 * e.fslope());
+    Lines.lineAngle(sx, sy, ang + 180, 9 + 12 * e.fslope());
+    Fill.poly(sx, sy, 4, 2.6 * e.fslope(), ang + 45);
     Draw.reset();
 }));
 
-// 3) Ancient Sovereign Relativistic Hyper-Jump Entry Effect (port of NH FxPresets.jumpTrail tailored to Sovereign's 5 stern nozzles!)
+// 3) Ancient Sovereign Relativistic Hyper-Jump Entry Effect (5-Nozzle 2,300 wu Entry Trails + Hull Flash!)
 var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
@@ -5596,7 +5609,6 @@ var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
     var trailLen = 2300;
     fxRand.setSeed(e.id);
 
-    // Arrival cross-flash + expanding golden-violet entry shockwave
     e.scaled(24, cons(function(f) {
         drawEndFlash(f.x, f.y, 1.95, COL_ANCIENT_GOLD, f.fin(), f.fout());
     }));
@@ -5609,7 +5621,6 @@ var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
     Lines.stroke(4.5 * fout);
     Lines.square(e.x, e.y, 28 + Interp.pow3Out.apply(fin) * 240, rot + 45);
 
-    // 5-Nozzle Reverse Hyper-Jump Entry Trails streaming behind the arriving Ancient Sovereign!
     var trailLayer = Layer.flyingUnitLow - 0.002;
     var nozzles = [
         { ox: 0,     oy: -220, w: 36, col: COL_ANCIENT_GOLD, coreBlack: true },
@@ -5649,7 +5660,6 @@ var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
         })(nozzles[ni], ni);
     }
 
-    // Translucent golden-white hull warp-materialization flash scaling down cleanly onto the Sovereign!
     if (e.data != null && e.data.fullIcon != null) {
         var reg = e.data.fullIcon;
         if (reg.found && reg.found() && reg.width > 0 && reg.height > 0) {
@@ -5669,8 +5679,8 @@ var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
     Draw.reset();
 }));
 
-// Spawn a 3.5-second Hyperspace Arrival Beacon (NH Spawner.java faithful JS implementation!)
-function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos) {
+// Spawn a Hyperspace Arrival Beacon (NH Spawner.java faithful implementation, supports staggered batch drops!)
+function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos, delayTicks) {
     var beacon = {
         gate: gateBuild,
         team: team,
@@ -5678,7 +5688,7 @@ function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos) {
         y: ty,
         rotation: angle,
         time: 0,
-        lifetime: GATE_SPAWNER_DELAY,
+        lifetime: delayTicks || GATE_SPAWNER_DELAY,
         surviveTime: 0,
         surviveLifetime: 3000,
         drawSize: ancientSovereign.hitSize || 210,
@@ -5733,7 +5743,6 @@ function updateGateSpawners(dt) {
         }
 
         if (sp.time >= sp.lifetime) {
-            // Materialize the Ancient Sovereign at the Drop Zone!
             var spawned = ancientSovereign.create(sp.team);
             spawned.set(sp.x, sp.y);
             spawned.rotation = sp.rotation;
@@ -5747,7 +5756,7 @@ function updateGateSpawners(dt) {
                     cmdAi.commandPosition(sp.commandPos);
                     spawned.controller(cmdAi);
                 } catch (cmdErr) {
-                    // Fallback cleanly if CommandAI differs
+                    // Safe fallback
                 }
             }
             Events.fire(new UnitCreateEvent(spawned, isEntityAlive(sp.gate) ? sp.gate : null));
@@ -5781,7 +5790,6 @@ function drawGateSpawners() {
         Drawf.light(sp.x, sp.y, 340 * fout + 120, baseCol, 0.75);
         Draw.z(Layer.effect - 0.5);
 
-        // 1) NH Spawner Runway Arrows streaming forward along arrival heading!
         for (var r = -4; r <= 4; r++) {
             if (r === 0) continue;
             var rx = sp.x + Angles.trnsx(sp.rotation, r * 26);
@@ -5790,7 +5798,6 @@ function drawGateSpawners() {
             drawNhArrow(rx, ry, sp.rotation, 1.45 * rf, r % 2 === 0 ? COL_VOID_BRIGHT : baseCol, 0.85 * rf);
         }
 
-        // 2) Collapsing Hyperspace Aperture Rings & Central Growing Singularity Rift
         var ringR = (sp.drawSize * 0.55) * (0.28 + 0.72 * Interp.pow2Out.apply(fout));
         Draw.color(baseCol, 0.88);
         Lines.stroke(3.2 * (0.5 + 0.5 * fin));
@@ -5800,7 +5807,6 @@ function drawGateSpawners() {
         Lines.square(sp.x, sp.y, ringR * 0.78, t * 1.4 + sp.rotation);
         Lines.square(sp.x, sp.y, ringR * 0.56, -t * 2.0 + sp.rotation + 45);
 
-        // Growing black-hole warp aperture right at center
         var coreR = 8 + Interp.pow3In.apply(fin) * 44;
         Draw.color(COL_ANCIENT_GOLD, 0.85);
         Fill.circle(sp.x, sp.y, coreR * 1.25);
@@ -5810,7 +5816,6 @@ function drawGateSpawners() {
         Fill.circle(sp.x, sp.y, coreR * 0.78);
 
         if (canCreate) {
-            // 3) 3 Orbiting Spiral Trail Ribbons converging onto the drop zone!
             if (sp.trails != null) {
                 for (var ti = 0; ti < sp.trails.length; ti++) {
                     var tCol = ti === 1 ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD;
@@ -5818,7 +5823,6 @@ function drawGateSpawners() {
                     sp.trails[ti].draw(tCol, 4.0);
                 }
             }
-            // 4) Live Tech Countdown Number ("3", "2", "1")
             var secLeft = String(Math.max(1, Math.ceil((sp.lifetime - sp.time) / 60)));
             var font = (typeof Fonts !== "undefined" && Fonts.tech != null) ? Fonts.tech : Fonts.outline;
             if (font != null) {
@@ -5837,7 +5841,7 @@ function drawGateSpawners() {
     }
 }
 
-// Helper: Get active item inventory for a Jump Gate (prefers Core items if team has a Core, else internal gate items)
+// --- Hyper Jump Gate Resource & Queue Helpers ---
 function getGateItemSource(build) {
     if (build == null) return null;
     if (build.team != null && build.team.data() != null && build.team.data().hasCore() && build.team.core() != null) {
@@ -5860,30 +5864,35 @@ function getGateBuildSpeed(team) {
     return 1.0;
 }
 
-function gateHasResources(build) {
+function getGateAvailableItem(build, item) {
+    if (build == null || item == null) return 0;
+    var coreItems = getGateItemSource(build);
+    return (coreItems != null ? coreItems.get(item) : 0) +
+        ((build.items != null && build.items !== coreItems) ? build.items.get(item) : 0);
+}
+
+function gateHasResources(build, count) {
     if (build == null) return false;
     if (Vars.state != null && Vars.state.rules != null && Vars.state.rules.infiniteResources) return true;
-    var coreItems = getGateItemSource(build);
-    var mult = getGateCostMultiplier(build.team);
+    var n = Math.max(1, count || 1);
+    var mult = getGateCostMultiplier(build.team) * n;
     for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
         var req = SOVEREIGN_SUMMON_COST[i];
         var need = Math.ceil(req.amount * mult);
-        var have = (coreItems != null ? coreItems.get(req.item) : 0) +
-            ((build.items != null && build.items !== coreItems) ? build.items.get(req.item) : 0);
-        if (have < need) return false;
+        if (getGateAvailableItem(build, req.item) < need) return false;
     }
     return true;
 }
 
-function gateConsumeResources(build) {
+function gateConsumeResources(build, count) {
     if (build == null) return;
     if (Vars.state != null && Vars.state.rules != null && Vars.state.rules.infiniteResources) return;
+    var n = Math.max(1, count || 1);
     var coreItems = getGateItemSource(build);
-    var mult = getGateCostMultiplier(build.team);
+    var mult = getGateCostMultiplier(build.team) * n;
     for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
         var req = SOVEREIGN_SUMMON_COST[i];
         var need = Math.ceil(req.amount * mult);
-        // Pull from internal gate buffer first, remainder from Core!
         if (build.items != null && build.items !== coreItems) {
             var fromGate = Math.min(need, build.items.get(req.item));
             if (fromGate > 0) {
@@ -5897,16 +5906,17 @@ function gateConsumeResources(build) {
     }
 }
 
-function gateRefundResources(build, remainFrac) {
+function gateRefundResources(build, count, remainFrac) {
     if (build == null || remainFrac <= 0.01) return;
     if (Vars.state != null && Vars.state.rules != null && Vars.state.rules.infiniteResources) return;
+    var n = Math.max(1, count || 1);
     var target = (build.team != null && build.team.data() != null && build.team.data().hasCore() && build.team.core() != null)
         ? build.team.core()
         : build;
-    var mult = getGateCostMultiplier(build.team);
+    var mult = getGateCostMultiplier(build.team) * n * remainFrac;
     for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
         var req = SOVEREIGN_SUMMON_COST[i];
-        var back = Math.floor(req.amount * mult * remainFrac);
+        var back = Math.floor(req.amount * mult);
         if (back > 0 && target.items != null) {
             var cap = target.getMaximumAccepted(req.item);
             var addAmt = Math.min(back, Math.max(0, cap - target.items.get(req.item)));
@@ -5915,137 +5925,291 @@ function gateRefundResources(build, remainFrac) {
     }
 }
 
+function gateIsConsuming(build) {
+    if (build == null) return false;
+    var st = getGateState(build);
+    if (!st) return false;
+    return (st.charging && Units.canCreate(build.team, ancientSovereign)) || st.cooling || st.queue.length > 0;
+}
+
+function gateTryStartNext(build) {
+    if (build == null || !build.isValid()) return false;
+    var st = getGateState(build);
+    if (!st || st.charging || st.cooling || st.queue.length === 0) return false;
+    if (build.power != null && build.power.status < 0.5) return false;
+
+    var head = st.queue[0];
+    if (!head) {
+        st.queue.shift();
+        return false;
+    }
+    var n = Math.max(1, Math.min(GATE_MAX_BATCH, head.count || 1));
+    if (!gateHasResources(build, n) || !Units.canCreate(build.team, ancientSovereign)) {
+        return false;
+    }
+
+    st.queue.shift();
+    gateConsumeResources(build, n);
+    st.charging = true;
+    st.releasing = false;
+    st.buildProgress = 1;
+    st.batchCount = n;
+    st.buildingLoop = !!head.loop;
+    if (!Vars.headless) {
+        playLayeredSfx(build.x, build.y, lanceChargeSfx, 0.70, 0.9, null, 1, 0);
+    }
+    return true;
+}
+
+// Authentic New Horizon Hyper Jump Gate Split-Pane Console (Core Resources + Live Build Queue + Batch Summoner!)
 function openAncientGateConsole(build) {
     if (Vars.headless || build == null || !build.isValid()) return;
-    var dialog = new BaseDialog("Ancient Jump Gate");
+    var dialog = new BaseDialog("Ancient Hyper Jump Gate");
     dialog.addCloseButton();
 
+    var selCount = 1;
+    var selLoop = false;
+
     var cont = dialog.cont;
-    cont.margin(12);
+    cont.margin(10);
 
-    // Top Sovereign header card
-    cont.table(Tex.pane, cons(function(top) {
-        top.margin(10);
-        top.image(ancientSovereign.fullIcon).size(72).scaling(Scaling.fit).padRight(14);
-        top.table(cons(function(info) {
-            info.left();
-            info.add("[#f2e878]" + ancientSovereign.localizedName).left().row();
-            info.add("[lightgray]Warp Charge Time: [accent]1000s (16m 40s)").left().padTop(3).row();
-            info.label(prov(function() {
-                if (!build.isValid()) return "[scarlet]Offline";
-                var st = getGateState(build);
-                if (st.cooling) {
-                    return "[#a9d8ff]Venting Cooldown: " + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
+    cont.table(cons(function(main) {
+        main.top();
+
+        // === LEFT COLUMN: Core/Gate Resources + Live Build Queue (exact NH Hyper Jump Gate layout!) ===
+        main.table(cons(function(left) {
+            left.top();
+
+            // 1) Core Resources Panel
+            left.table(Tex.pane, cons(function(resBox) {
+                resBox.top().left().margin(8);
+                resBox.add("[#f2e878]Core & Gate Resources").left().padBottom(6).row();
+                resBox.table(cons(function(grid) {
+                    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
+                        (function(req, idx) {
+                            grid.table(cons(function(cell) {
+                                cell.left();
+                                cell.image(req.item.uiIcon).size(24).padRight(5);
+                                cell.label(prov(function() {
+                                    if (!build.isValid()) return "";
+                                    var have = getGateAvailableItem(build, req.item);
+                                    var need = Math.ceil(req.amount * getGateCostMultiplier(build.team) * selCount);
+                                    var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
+                                    return col + have;
+                                })).left();
+                            })).width(125).pad(3).left();
+                            if (idx % 2 === 1) grid.row();
+                        })(SOVEREIGN_SUMMON_COST[i], i);
+                    }
+                })).growX().left();
+            })).width(285).padBottom(8).row();
+
+            // 2) Live Build Queue Panel (Active Charging / Cyan Releasing + Waiting Queue + Clear)
+            left.table(Tex.pane, cons(function(qBox) {
+                qBox.top().left().margin(8);
+                qBox.add("[#f2e878]Summon Queue").left().padBottom(6).row();
+
+                var qList = new Table();
+                qList.top().left();
+                var lastSig = "";
+
+                var rebuildQueueUI = function() {
+                    qList.clearChildren();
+                    if (!build.isValid()) return;
+                    var st = getGateState(build);
+
+                    // Active Charging or Cyan Releasing Row
+                    if (st.charging) {
+                        qList.stack(
+                            new Bar(
+                                prov(function() { return ""; }),
+                                prov(function() {
+                                    return Units.canCreate(build.team, ancientSovereign) ? COL_ANCIENT_GOLD : Pal.redderDust;
+                                }),
+                                floatp(function() {
+                                    if (!build.isValid()) return 0;
+                                    var s2 = getGateState(build);
+                                    return Mathf.clamp(s2.buildProgress / Math.max(1, getGateBatchTime(s2.batchCount)), 0, 1);
+                                })
+                            ),
+                            new Table(cons(function(row) {
+                                row.left().marginLeft(6).marginRight(6);
+                                row.image(ancientSovereign.uiIcon).size(28).scaling(Scaling.fit).padRight(6);
+                                row.add("[white]Sovereign x" + st.batchCount + (st.buildingLoop ? " [accent](Loop)" : "")).growX().left();
+                                row.label(prov(function() {
+                                    if (!build.isValid()) return "";
+                                    var s2 = getGateState(build);
+                                    if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]CAP";
+                                    var tot = getGateBatchTime(s2.batchCount);
+                                    var rem = Math.max(0, (tot - s2.buildProgress) / (60 * getGateBuildSpeed(build.team)));
+                                    return "[accent]" + formatSecondsMMSS(rem);
+                                })).right();
+                            }))
+                        ).growX().height(38).padBottom(4).row();
+                    } else if (st.cooling) {
+                        qList.stack(
+                            new Bar(
+                                prov(function() { return ""; }),
+                                prov(function() { return Pal.lancerLaser; }),
+                                floatp(function() {
+                                    if (!build.isValid()) return 0;
+                                    var s2 = getGateState(build);
+                                    return Mathf.clamp(s2.cooldown / GATE_COOLDOWN_TIME, 0, 1);
+                                })
+                            ),
+                            new Table(cons(function(row) {
+                                row.center();
+                                row.label(prov(function() {
+                                    if (!build.isValid()) return "";
+                                    var s2 = getGateState(build);
+                                    var tag = s2.releasing ? "RELEASING..." : "COOLING...";
+                                    return "[white]" + tag + " " + Math.ceil((GATE_COOLDOWN_TIME - s2.cooldown) / 60) + "s";
+                                }));
+                            }))
+                        ).growX().height(38).padBottom(4).row();
+                    }
+
+                    // Waiting Queue Entries
+                    for (var qi = 0; qi < st.queue.length; qi++) {
+                        (function(idx, entry) {
+                            qList.table(Tex.button, cons(function(row) {
+                                row.left().margin(4);
+                                row.image(ancientSovereign.uiIcon).size(24).scaling(Scaling.fit).padRight(5);
+                                row.add("[lightgray]x" + entry.count + (entry.loop ? " [accent]Loop" : "")).growX().left();
+                                if (idx > 0) {
+                                    row.button(Icon.upOpen, Styles.cleari, run(function() {
+                                        if (build.isValid()) build.configure("moveq:" + idx + ":" + (idx - 1));
+                                    })).size(28);
+                                }
+                                row.button(Icon.cancel, Styles.cleari, run(function() {
+                                    if (build.isValid()) build.configure("remq:" + idx);
+                                })).size(28);
+                            })).growX().height(36).padBottom(3).row();
+                        })(qi, st.queue[qi]);
+                    }
+
+                    if (!st.charging && !st.cooling && st.queue.length === 0) {
+                        qList.add("[lightgray]Queue empty — Standby").pad(12);
+                    }
+                };
+
+                qBox.pane(qList).width(268).height(210).update(run(function() {
+                    if (!build.isValid()) return;
+                    var st = getGateState(build);
+                    var sig = (st.charging ? "1" : "0") + "|" + (st.cooling ? "1" : "0") + "|" + (st.releasing ? "1" : "0") +
+                        "|" + st.batchCount + "|" + (st.buildingLoop ? "1" : "0") + "|" + st.queue.length;
+                    for (var i = 0; i < st.queue.length; i++) {
+                        sig += "," + st.queue[i].count + ":" + (st.queue[i].loop ? 1 : 0);
+                    }
+                    if (sig !== lastSig) {
+                        lastSig = sig;
+                        rebuildQueueUI();
+                    }
+                })).row();
+
+                qBox.button("Clear Waiting Queue", Icon.cancel, run(function() {
+                    if (build.isValid()) build.configure("clearq");
+                })).growX().height(38).padTop(6);
+            })).width(285);
+        })).top().padRight(10);
+
+        // === RIGHT COLUMN: Ancient Sovereign Card, Batch x1..x8 Selector, Cost Breakdown & Queue Controls ===
+        main.table(Tex.pane, cons(function(right) {
+            right.top().left().margin(10);
+
+            // Sovereign Unit Header
+            right.table(cons(function(hdr) {
+                hdr.left();
+                hdr.image(ancientSovereign.fullIcon).size(74).scaling(Scaling.fit).padRight(12);
+                hdr.table(cons(function(info) {
+                    info.left();
+                    info.add("[#f2e878]" + ancientSovereign.localizedName).left().row();
+                    info.label(prov(function() {
+                        var bSec = Math.round(getGateBatchTime(selCount) / (60 * getGateBuildSpeed(build.team)));
+                        return "[lightgray]Batch Time: [accent]" + bSec + "s (" + formatSecondsMMSS(bSec) + ")";
+                    })).left().padTop(4).row();
+                    info.add("[lightgray]Drop Range: [accent]40 tiles | Spread: 12 tiles").left().padTop(2).row();
+                })).left();
+            })).growX().padBottom(10).row();
+
+            // Batch Quantity Controls (NH Hyper Jump Gate multi-ship drop!)
+            right.table(cons(function(batchRow) {
+                batchRow.left();
+                batchRow.add("[lightgray]Batch Size: ").padRight(6);
+                batchRow.button("-", run(function() {
+                    selCount = Math.max(1, selCount - 1);
+                })).size(36).padRight(4);
+                batchRow.label(prov(function() {
+                    return "[#f2e878]x" + selCount;
+                })).width(44).get().setAlignment(Align.center);
+                batchRow.button("+", run(function() {
+                    selCount = Math.min(GATE_MAX_BATCH, selCount + 1);
+                })).size(36).padLeft(4).padRight(10);
+                batchRow.button("x1", run(function() { selCount = 1; })).size(42, 36).padRight(3);
+                batchRow.button("x2", run(function() { selCount = 2; })).size(42, 36).padRight(3);
+                batchRow.button("x4", run(function() { selCount = 4; })).size(42, 36);
+            })).growX().padBottom(8).row();
+
+            // Live Batch Resource Requirement Grid (scales with selCount!)
+            right.add("[accent]Required for x" + " Batch (Core or Gate):").left().padBottom(4).row();
+            right.table(cons(function(costGrid) {
+                for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
+                    (function(req, idx) {
+                        costGrid.table(cons(function(cell) {
+                            cell.left();
+                            cell.image(req.item.uiIcon).size(24).padRight(5);
+                            cell.label(prov(function() {
+                                if (!build.isValid()) return "";
+                                var need = Math.ceil(req.amount * getGateCostMultiplier(build.team) * selCount);
+                                var have = getGateAvailableItem(build, req.item);
+                                var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
+                                return col + need;
+                            })).left();
+                        })).width(115).pad(3).left();
+                        if (idx % 3 === 2) costGrid.row();
+                    })(SOVEREIGN_SUMMON_COST[i], i);
                 }
-                if (st.charging) {
-                    var remSec = (SOVEREIGN_SUMMON_TIME - st.buildProgress) / (60 * getGateBuildSpeed(build.team));
-                    var capWarn = !Units.canCreate(build.team, ancientSovereign) ? " [scarlet](Unit Cap Reached)" : "";
-                    return "[#f2e878]Charging Warp Lock: " + formatSecondsMMSS(remSec) + capWarn;
-                }
-                return "[lightgray]Status: [stat]Standby — Ready to Summon";
-            })).left().padTop(4).row();
-        })).growX().left();
-    })).growX().padBottom(10).row();
+            })).growX().padBottom(12).row();
 
-    // Live Summon Resource Checklist
-    cont.table(Tex.pane, cons(function(resBox) {
-        resBox.margin(10);
-        resBox.add("[accent]Summon Cost (pulled from Core or Gate):").left().padBottom(8).row();
-        resBox.table(cons(function(grid) {
-            var mult = getGateCostMultiplier(build.team);
-            for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-                (function(req, idx) {
-                    var need = Math.ceil(req.amount * mult);
-                    grid.table(cons(function(cell) {
-                        cell.left();
-                        cell.image(req.item.uiIcon).size(26).padRight(6);
-                        cell.label(prov(function() {
-                            if (!build.isValid()) return "";
-                            var coreItems = getGateItemSource(build);
-                            var have = (coreItems != null ? coreItems.get(req.item) : 0) +
-                                ((build.items != null && build.items !== coreItems) ? build.items.get(req.item) : 0);
-                            var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
-                            return col + have + " [lightgray]/ " + need;
-                        })).left();
-                    })).width(195).pad(4).left();
-                    if (idx % 2 === 1) grid.row();
-                })(SOVEREIGN_SUMMON_COST[i], i);
-            }
-        })).growX().left();
-    })).growX().padBottom(10).row();
+            // Action Buttons (Add to Queue, Loop toggle, Cancel & Refund, Reset Drop Zone)
+            right.table(cons(function(btns) {
+                btns.defaults().height(46).pad(4);
 
-    // Live Progress Bar
-    cont.add(new Bar(
-        prov(function() {
-            if (!build.isValid()) return "Offline";
-            var st = getGateState(build);
-            if (st.cooling) return "Venting: " + Math.round((st.cooldown / GATE_COOLDOWN_TIME) * 100) + "%";
-            if (st.charging) return "Warp Charge: " + Math.round((st.buildProgress / SOVEREIGN_SUMMON_TIME) * 100) + "%";
-            return "Standby";
-        }),
-        prov(function() {
-            var st = getGateState(build);
-            if (st.cooling) return Pal.lancerLaser;
-            if (st.charging && !Units.canCreate(build.team, ancientSovereign)) return Pal.redderDust;
-            return COL_ANCIENT_GOLD;
-        }),
-        floatp(function() {
-            if (!build.isValid()) return 0;
-            var st = getGateState(build);
-            if (st.cooling) return Mathf.clamp(st.cooldown / GATE_COOLDOWN_TIME, 0, 1);
-            if (st.charging) return Mathf.clamp(st.buildProgress / SOVEREIGN_SUMMON_TIME, 0, 1);
-            return 0;
-        })
-    )).growX().height(24).padBottom(10).row();
+                btns.button("Queue Summon", Icon.play, run(function() {
+                    if (build.isValid()) {
+                        build.configure("enqueue:" + selCount + ":" + (selLoop ? "1" : "0"));
+                    }
+                })).width(185);
 
-    // Action Buttons Row
-    cont.table(cons(function(btns) {
-        btns.defaults().height(48).pad(4);
+                var loopToggle = btns.button("Loop Batch", Icon.refresh, Styles.togglet, run(function() {
+                    selLoop = !selLoop;
+                })).width(160).get();
+                loopToggle.update(run(function() {
+                    loopToggle.setChecked(selLoop);
+                }));
 
-        var summonBtn = btns.button("Summon Sovereign", Icon.play, run(function() {
-            if (build.isValid()) {
-                build.configure("summon");
-            }
-        })).width(220).get();
-        summonBtn.setDisabled(boolp(function() {
-            if (!build.isValid()) return true;
-            var st = getGateState(build);
-            return st.charging || st.cooling || !gateHasResources(build) || !Units.canCreate(build.team, ancientSovereign);
-        }));
+                btns.row();
 
-        var cancelBtn = btns.button("Cancel & Refund", Icon.cancel, run(function() {
-            if (build.isValid()) {
-                build.configure("cancel");
-            }
-        })).width(195).get();
-        cancelBtn.setDisabled(boolp(function() {
-            if (!build.isValid()) return true;
-            return !getGateState(build).charging;
-        }));
+                var cancelBtn = btns.button("Cancel Active", Icon.cancel, run(function() {
+                    if (build.isValid()) build.configure("cancel");
+                })).width(185).get();
+                cancelBtn.setDisabled(boolp(function() {
+                    return !build.isValid() || !getGateState(build).charging;
+                }));
 
-        btns.row();
+                btns.button("Reset Drop Zone", Icon.units, run(function() {
+                    if (build.isValid()) build.configure("reset");
+                })).width(160);
+            })).row();
 
-        var loopBtn = btns.button("Auto-Loop", Icon.refresh, Styles.togglet, run(function() {
-            if (build.isValid()) {
-                build.configure("loop");
-            }
-        })).width(220).get();
-        loopBtn.update(run(function() {
-            if (build.isValid()) loopBtn.setChecked(getGateState(build).looping);
-        }));
-
-        btns.button("Reset Drop Zone", Icon.units, run(function() {
-            if (build.isValid()) {
-                build.configure("reset");
-            }
-        })).width(195);
+            right.add("[lightgray]Tip: Select the gate and tap any tile within 40 tiles to move the Hyperspace Drop Zone. Batching ships speeds up total charge via sqrt(count).").padTop(10).wrap().width(355);
+        })).top().width(385);
     })).row();
 
-    cont.add("[lightgray]Tip: While the gate is selected, click any tile within 40 tiles to set the Hyperspace Drop Zone.").padTop(8).wrap().width(420);
     dialog.show();
 }
 
-// --- Ancient Jump Gate 6x6 Block Definition ---
+// --- Ancient Hyper Jump Gate 8x8 Block Definition ---
 var ancientJumpGate = extend(Block, "ancient-jump-gate", {
     setBars: function() {
         this.super$setBars();
@@ -6053,10 +6217,11 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
             return new Bar(
                 prov(function() {
                     var st = getGateState(entity);
-                    if (!st || !st.charging) return "Standby";
+                    if (!st || !st.charging) return st && st.queue.length > 0 ? "Queued: " + st.queue.length : "Standby";
                     if (!Units.canCreate(entity.team, ancientSovereign)) return "[scarlet]Unit Cap Full";
-                    var remSec = (SOVEREIGN_SUMMON_TIME - st.buildProgress) / (60 * getGateBuildSpeed(entity.team));
-                    return "Warp Charge: " + formatSecondsMMSS(remSec);
+                    var tot = getGateBatchTime(st.batchCount);
+                    var remSec = (tot - st.buildProgress) / (60 * getGateBuildSpeed(entity.team));
+                    return "Warp x" + st.batchCount + ": " + formatSecondsMMSS(remSec);
                 }),
                 prov(function() {
                     var st = getGateState(entity);
@@ -6065,7 +6230,7 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
                 }),
                 floatp(function() {
                     var st = getGateState(entity);
-                    return (st && st.charging) ? Mathf.clamp(st.buildProgress / SOVEREIGN_SUMMON_TIME, 0, 1) : 0;
+                    return (st && st.charging) ? Mathf.clamp(st.buildProgress / Math.max(1, getGateBatchTime(st.batchCount)), 0, 1) : 0;
                 })
             );
         }));
@@ -6073,8 +6238,8 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
             return new Bar(
                 prov(function() {
                     var st = getGateState(entity);
-                    if (!st || !st.cooling) return "Thermal Core: Ready";
-                    return "Venting: " + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
+                    if (!st || !st.cooling) return "Hyper Core: Ready";
+                    return (st.releasing ? "Releasing: " : "Venting: ") + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
                 }),
                 prov(function() {
                     return Pal.lancerLaser;
@@ -6099,8 +6264,8 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
     }
 });
 
-ancientJumpGate.size = 6;
-ancientJumpGate.health = 24000;
+ancientJumpGate.size = 8;
+ancientJumpGate.health = 80000;
 ancientJumpGate.armor = 20;
 ancientJumpGate.solid = true;
 ancientJumpGate.update = true;
@@ -6114,25 +6279,27 @@ ancientJumpGate.hasPower = true;
 ancientJumpGate.hasItems = true;
 ancientJumpGate.acceptsItems = true;
 ancientJumpGate.separateItemCapacity = true;
-ancientJumpGate.itemCapacity = 6000;
-ancientJumpGate.clipSize = 440;
+ancientJumpGate.itemCapacity = 10000;
+ancientJumpGate.clipSize = 540;
 ancientJumpGate.category = Category.units;
 ancientJumpGate.buildVisibility = BuildVisibility.shown;
 ancientJumpGate.alwaysUnlocked = true;
 ancientJumpGate.envEnabled = Env.any;
-ancientJumpGate.consumePower(60);
+ancientJumpGate.consumePowerCond(60, boolf(function(b) {
+    return gateIsConsuming(b);
+}));
 ancientJumpGate.requirements = ItemStack.with(
-    Items.copper, 2500,
-    Items.lead, 2200,
-    Items.silicon, 2400,
-    Items.titanium, 1800,
-    Items.thorium, 1600,
-    Items.plastanium, 1200,
-    Items.phaseFabric, 900,
-    Items.surgeAlloy, 1200
+    Items.copper, 4000,
+    Items.lead, 3500,
+    Items.silicon, 4000,
+    Items.titanium, 3200,
+    Items.thorium, 2800,
+    Items.plastanium, 2200,
+    Items.phaseFabric, 1800,
+    Items.surgeAlloy, 2400
 );
 
-// Config handlers: Integer action codes (1=Summon, 2=Cancel+Refund, 3=Toggle Loop, 4=Reset Drop Zone) & Point2 drop-zone link
+// Multiplayer-safe String & Point2 config handlers (never unboxed by Rhino!)
 ancientJumpGate.config(java.lang.Class.forName("java.lang.String"), new Cons2({ get: function(tile, action) {
     if (tile == null || action == null) return;
     var cmd = String(action);
@@ -6140,25 +6307,44 @@ ancientJumpGate.config(java.lang.Class.forName("java.lang.String"), new Cons2({ 
     if (!st) return;
 
     if (cmd === "summon") {
-        if (!st.charging && !st.cooling && gateHasResources(tile) && Units.canCreate(tile.team, ancientSovereign)) {
-            gateConsumeResources(tile);
-            st.charging = true;
-            st.buildProgress = 1;
-            if (!Vars.headless) {
-                playLayeredSfx(tile.x, tile.y, lanceChargeSfx, 0.72, 0.9, null, 1, 0);
-            }
+        // Legacy/quick single summon shortcut
+        st.queue.push({ count: 1, loop: false });
+        gateTryStartNext(tile);
+    } else if (cmd.indexOf("enqueue:") === 0) {
+        var parts = cmd.split(":");
+        var cnt = Math.max(1, Math.min(GATE_MAX_BATCH, parseInt(parts[1], 10) || 1));
+        var lp = parts[2] === "1";
+        if (st.queue.length < 16) {
+            st.queue.push({ count: cnt, loop: lp });
         }
+        gateTryStartNext(tile);
     } else if (cmd === "cancel") {
         if (st.charging) {
-            var remainFrac = Mathf.clamp((SOVEREIGN_SUMMON_TIME - st.buildProgress) / SOVEREIGN_SUMMON_TIME, 0, 1);
-            gateRefundResources(tile, remainFrac);
+            var tot = Math.max(1, getGateBatchTime(st.batchCount));
+            var remainFrac = Mathf.clamp((tot - st.buildProgress) / tot, 0, 1);
+            gateRefundResources(tile, st.batchCount, remainFrac);
             st.charging = false;
+            st.releasing = false;
             st.buildProgress = 0;
+            st.buildingLoop = false;
             st.cooling = true;
             st.cooldown = 0;
         }
-    } else if (cmd === "loop") {
-        st.looping = !st.looping;
+    } else if (cmd === "clearq") {
+        st.queue.length = 0;
+    } else if (cmd.indexOf("remq:") === 0) {
+        var rIdx = parseInt(cmd.split(":")[1], 10);
+        if (!isNaN(rIdx) && rIdx >= 0 && rIdx < st.queue.length) {
+            st.queue.splice(rIdx, 1);
+        }
+    } else if (cmd.indexOf("moveq:") === 0) {
+        var mp = cmd.split(":");
+        var fromI = parseInt(mp[1], 10);
+        var toI = parseInt(mp[2], 10);
+        if (!isNaN(fromI) && !isNaN(toI) && fromI >= 0 && fromI < st.queue.length && toI >= 0 && toI < st.queue.length) {
+            var item = st.queue.splice(fromI, 1)[0];
+            st.queue.splice(toI, 0, item);
+        }
     } else if (cmd === "reset") {
         st.linkX = -1;
         st.linkY = -1;
@@ -6199,7 +6385,6 @@ function getGateDropPos(build) {
 
 ancientJumpGate.buildType = function() {
     return extend(Building, {
-
         acceptItem: function(source, item) {
             for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
                 if (SOVEREIGN_SUMMON_COST[i].item === item) {
@@ -6251,27 +6436,18 @@ ancientJumpGate.buildType = function() {
             var self = this;
             table.button(Icon.units, Styles.cleari, run(function() {
                 openAncientGateConsole(self);
-            })).size(48).tooltip("Open Jump Gate Console");
+            })).size(48).tooltip("Open Hyper Jump Gate Console");
 
-            var actBtn = table.button(Icon.play, Styles.cleari, run(function() {
-                var st = getGateState(self);
-                if (st && st.charging) {
-                    self.configure("cancel");
-                } else {
-                    self.configure("summon");
-                }
-            })).size(48).tooltip("Summon / Cancel Ancient Sovereign").get();
-            actBtn.update(run(function() {
-                var st = getGateState(self);
-                actBtn.getStyle().imageUp = (st && st.charging) ? Icon.cancel : Icon.play;
-            }));
+            table.button(Icon.play, Styles.cleari, run(function() {
+                self.configure("enqueue:1:0");
+            })).size(48).tooltip("Quick-Queue x1 Ancient Sovereign");
 
-            var loopBtn = table.button(Icon.refresh, Styles.clearTogglei, run(function() {
-                self.configure("loop");
-            })).size(48).tooltip("Toggle Auto-Loop").get();
-            loopBtn.update(run(function() {
+            var cancelBtn = table.button(Icon.cancel, Styles.cleari, run(function() {
+                self.configure("cancel");
+            })).size(48).tooltip("Cancel Active Summon (Refund)").get();
+            cancelBtn.setDisabled(boolp(function() {
                 var st = getGateState(self);
-                loopBtn.setChecked(st ? st.looping : false);
+                return !st || !st.charging;
             }));
         },
 
@@ -6281,79 +6457,102 @@ ancientJumpGate.buildType = function() {
             var dt = this.delta();
             var powOk = this.efficiency > 0 && (this.power == null || this.power.status > 0.5);
 
-            // Smooth warmup ramp (NH JumpGate warmup physics)
+            // Smooth Hyper Jump Gate warmup physics
             if (powOk) {
-                st.warmup = Mathf.equal(st.warmup, 1, 0.002) ? 1 : Mathf.lerpDelta(st.warmup, 1, 0.014);
+                st.warmup = Mathf.equal(st.warmup, 1, 0.002) ? 1 : Mathf.lerpDelta(st.warmup, 1, 0.012);
             } else {
                 st.warmup = Mathf.equal(st.warmup, 0, 0.002) ? 0 : Mathf.lerpDelta(st.warmup, 0, 0.03);
             }
 
-            st.totalProgress += (this.efficiency + st.warmup * (st.charging ? 1.85 : 0.7)) * dt;
+            st.totalProgress += (this.efficiency + st.warmup * (st.charging ? 1.85 : 0.72)) * dt;
 
-            // Active 1000-second warp charge sequence
+            // Active Hyper Warp Charge Sequence (1000s * sqrt(batchCount))
             if (!st.cooling && st.charging && Units.canCreate(this.team, ancientSovereign)) {
+                var totTime = getGateBatchTime(st.batchCount);
                 st.buildProgress += this.efficiency * getGateBuildSpeed(this.team) * dt * Math.max(0.15, st.warmup);
 
-                // Ambient inward energy data sparks while charging!
                 if (!Vars.headless && st.warmup > 0.4) {
                     st.sparkTimer += dt;
-                    if (st.sparkTimer >= 16) {
+                    if (st.sparkTimer >= 14) {
                         st.sparkTimer = 0;
                         gateDataSparkFx.at(this.x, this.y, 0, Mathf.chance(0.55) ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
                     }
                 }
 
-                if (st.buildProgress >= SOVEREIGN_SUMMON_TIME) {
-                    // Launch the 3.5-second Hyperspace Arrival Beacon at the Drop Zone!
+                if (st.buildProgress >= totTime) {
                     var drop = getGateDropPos(this);
-                    var dropX = drop.x;
-                    var dropY = drop.y;
-                    var heading = Mathf.dst(this.x, this.y, dropX, dropY) > 6
-                        ? Angles.angle(this.x, this.y, dropX, dropY)
+                    var baseX = drop.x;
+                    var baseY = drop.y;
+                    var heading = Mathf.dst(this.x, this.y, baseX, baseY) > 6
+                        ? Angles.angle(this.x, this.y, baseX, baseY)
                         : 90;
+                    var count = Math.max(1, st.batchCount);
 
                     if (!Vars.headless) {
-                        gateReleaseFx.at(this.x, this.y, 96, COL_ANCIENT_GOLD);
-                        Effect.shake(10, 26, this.x, this.y);
-                        playLayeredSfx(this.x, this.y, voidPulseSfx, 1.05, 1.0, null, 1, 0);
+                        gateReleaseFx.at(this.x, this.y, 128, COL_ANCIENT_GOLD);
+                        Effect.shake(12, 30, this.x, this.y);
+                        playLayeredSfx(this.x, this.y, voidPulseSfx, 1.02, 1.05, null, 1, 0);
                     }
-                    spawnGateBeacon(this, this.team, dropX, dropY, heading, st.commandPos);
+
+                    // Launch staggered Hyperspace Arrival Beacons spread around drop zone (NH spawnRange = 96 wu!)
+                    for (var bi = 0; bi < count; bi++) {
+                        var px = baseX;
+                        var py = baseY;
+                        if (count > 1) {
+                            var spreadAng = heading + (bi * (360 / count)) + Mathf.range(18);
+                            var spreadDst = Math.min(GATE_SPAWN_RANGE * 0.85, 36 + bi * 14);
+                            px = Mathf.clamp(baseX + Angles.trnsx(spreadAng, spreadDst), 0, Vars.world.unitWidth());
+                            py = Mathf.clamp(baseY + Angles.trnsy(spreadAng, spreadDst), 0, Vars.world.unitHeight());
+                        }
+                        spawnGateBeacon(this, this.team, px, py, heading, st.commandPos, GATE_SPAWNER_DELAY + bi * GATE_BATCH_STAGGER);
+                    }
+
+                    var wasLoop = st.buildingLoop;
+                    var loopCount = count;
 
                     st.charging = false;
                     st.buildProgress = 0;
+                    st.buildingLoop = false;
                     st.cooling = true;
+                    st.releasing = true;
                     st.cooldown = 0;
+
+                    // NH JumpGate loop behavior: re-insert looped batch at front of queue!
+                    if (wasLoop) {
+                        st.queue.unshift({ count: loopCount, loop: true });
+                    }
                 }
             }
 
-            // Thermal Venting Cooldown Phase (NH JumpGate smoke jets out of all 4 cardinal vents!)
+            // Thermal Venting / Releasing Cooldown Phase (NH JumpGate 4-vent smoke jets!)
             if (st.cooling) {
                 if (!Vars.headless) {
                     if (Mathf.chanceDelta(0.24)) {
-                        Fx.reactorsmoke.at(this.x + Mathf.range(24), this.y + Mathf.range(24));
+                        Fx.reactorsmoke.at(this.x + Mathf.range(32), this.y + Mathf.range(32));
                     }
                     st.smokeTimer += dt;
-                    if (st.smokeTimer >= 5) {
+                    if (st.smokeTimer >= 4) {
                         st.smokeTimer = 0;
                         for (var si = 0; si < 4; si++) {
                             var sa = si * 90;
-                            Fx.shootSmallSmoke.at(this.x + Angles.trnsx(sa, 22), this.y + Angles.trnsy(sa, 22), sa);
+                            Fx.shootSmallSmoke.at(this.x + Angles.trnsx(sa, 30), this.y + Angles.trnsy(sa, 30), sa);
                         }
                     }
                 }
                 st.cooldown += Math.max(0.35, st.warmup) * dt;
                 if (st.cooldown >= GATE_COOLDOWN_TIME) {
                     st.cooling = false;
+                    st.releasing = false;
                     st.cooldown = 0;
+                    gateTryStartNext(this);
                 }
             }
 
-            // Auto-loop: automatically begin next summon after cooldown if resources & cap allow
-            if (st.looping && !st.charging && !st.cooling && powOk &&
-                gateHasResources(this) && Units.canCreate(this.team, ancientSovereign)) {
-                gateConsumeResources(this);
-                st.charging = true;
-                st.buildProgress = 1;
+            // Periodic queue check (every 20 ticks, just like NH JumpGate.updateTile timer(1, 20)!)
+            st.queueTimer += dt;
+            if (st.queueTimer >= 20) {
+                st.queueTimer = 0;
+                gateTryStartNext(this);
             }
         },
 
@@ -6363,17 +6562,17 @@ ancientJumpGate.buildType = function() {
             if (!st) return;
 
             var warm = st.warmup;
-            var prog = st.charging ? Mathf.clamp(st.buildProgress / SOVEREIGN_SUMMON_TIME, 0, 1) : 0;
+            var totTime = Math.max(1, getGateBatchTime(st.batchCount));
+            var prog = st.charging ? Mathf.clamp(st.buildProgress / totTime, 0, 1) : 0;
             var rot = st.totalProgress;
             var t = Time.time;
 
-            // Heat overlay on the 4 corner pylons & cardinal conduits
             if (warm > 0.02) {
                 var heatReg = Core.atlas.find("scaling-turret-ancient-jump-gate-heat");
                 if (heatReg != null && heatReg.found()) {
                     Draw.blend(Blending.additive);
                     var hCol = st.cooling ? Pal.lancerLaser : (st.charging ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
-                    Draw.color(hCol, warm * (st.charging ? (0.45 + 0.55 * prog) : 0.38));
+                    Draw.color(hCol, warm * (st.charging ? (0.45 + 0.55 * prog) : 0.36));
                     Draw.rect(heatReg, this.x, this.y);
                     Draw.blend();
                 }
@@ -6389,18 +6588,19 @@ ancientJumpGate.buildType = function() {
                     ? Tmp.c1.set(COL_ANCIENT_GOLD).lerp(Pal.ammo, Mathf.absin(t, 8, 0.45) + 0.15)
                     : COL_ANCIENT_GOLD);
 
-            var sizeWu = this.block.size * Vars.tilesize; // 48 wu
-            var halfWu = sizeWu * 0.5;                    // 24 wu
-            var circleR = sizeWu / 1.15;                  // ~41.7 wu
+            var sizeWu = this.block.size * Vars.tilesize; // 64 wu (8x8!)
+            var halfWu = sizeWu * 0.5;                    // 32 wu
+            var sizeScl = this.block.size / 5.0;          // 1.6x exact NH Hyper scale!
+            var circleR = sizeWu / 1.15;                  // ~55.7 wu
 
             Draw.z(Layer.bullet);
 
-            // 1) Central Pit Growing Singularity Core (soft additive Fill.light + black hole expanding with charge!)
-            var pitRad = (4.5 + prog * 11.0 + Mathf.absin(t, 3.5, 1.4)) * warm;
+            // 1) Colossal Central Singularity Pit Glow + Growing Black Hole
+            var pitRad = (6.0 + prog * 14.5 + Mathf.absin(t, 3.5, 1.8)) * warm;
             Draw.blend(Blending.additive);
             Tmp.c2.set(st.charging ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
-            Tmp.c2.a = (0.35 + 0.45 * prog) * warm;
-            Fill.light(this.x, this.y, Lines.circleVertices(pitRad * 2.4), pitRad * 2.4, Tmp.c2, Color.clear);
+            Tmp.c2.a = (0.36 + 0.46 * prog) * warm;
+            Fill.light(this.x, this.y, Lines.circleVertices(pitRad * 2.5), pitRad * 2.5, Tmp.c2, Color.clear);
             Draw.blend();
             if (st.charging) {
                 Draw.color(COL_ANCIENT_GOLD, 0.92 * warm);
@@ -6411,26 +6611,26 @@ ancientJumpGate.buildType = function() {
                 Fill.circle(this.x, this.y, pitRad * 0.56);
             }
 
-            // 2) Counter-Rotating NH Geometric Warp Squares
+            // 2) Counter-Rotating NH Hyper Geometric Warp Squares
             Draw.color(mainCol, 0.9 * warm);
-            Lines.stroke(2.2 * warm);
-            Lines.square(this.x, this.y, sizeWu / 2.5, -rot * 0.75);
-            Lines.square(this.x, this.y, halfWu, rot * 0.75);
+            Lines.stroke(2.0 * sizeScl * warm);
+            Lines.square(this.x, this.y, sizeWu / 2.5, -rot * 0.72);
+            Lines.square(this.x, this.y, halfWu, rot * 0.72);
 
-            // 3) 4 Orbiting Directional Arrows + 4 Breathing Cardinal Lock-On Pointers (NH JumpGate blockDrawer!)
-            var sin = Mathf.absin(rot, 16, 8.5);
-            var signSize = (0.78 + Mathf.absin(rot + 8, 8, 0.16)) * warm;
+            // 3) 4 Orbiting Directional Arrows + 4 Breathing Cardinal Lock-On Pointers (scaled 1.6x for 8x8 Hyper Gate!)
+            var sin = Mathf.absin(rot, 16, 8.0 * sizeScl);
+            var signSize = (0.76 + Mathf.absin(rot + 8, 8, 0.16)) * sizeScl * warm;
             for (var i = 0; i < 4; i++) {
                 var baseA = i * 90;
-                var orbitA = baseA + rot * 0.75;
-                var ax = this.x + Angles.trnsx(orbitA, -(halfWu + 9.5));
-                var ay = this.y + Angles.trnsy(orbitA, -(halfWu + 9.5));
-                drawNhArrow(ax, ay, orbitA + 90, 0.95 * warm, mainCol, 0.9 * warm);
+                var orbitA = baseA + rot * 0.72;
+                var ax = this.x + Angles.trnsx(orbitA, -(halfWu + 8.0 * sizeScl));
+                var ay = this.y + Angles.trnsy(orbitA, -(halfWu + 8.0 * sizeScl));
+                drawNhArrow(ax, ay, orbitA + 90, 0.88 * sizeScl * warm, mainCol, 0.9 * warm);
 
-                var pDist = circleR + 9.0 + sin;
+                var pDist = circleR + 10.0 * sizeScl + sin;
                 var px = this.x + Angles.trnsx(baseA, -pDist);
                 var py = this.y + Angles.trnsy(baseA, -pDist);
-                drawNhPointer(px, py, baseA, signSize, st.charging ? COL_VOID_BRIGHT : mainCol, 0.92 * warm);
+                drawNhPointer(px, py, baseA, signSize * 0.82, st.charging ? COL_VOID_BRIGHT : mainCol, 0.92 * warm);
             }
 
             // 4) Charging-Only NH Diagonal Inward Chevron Streams + Live Circular Progress Arc!
@@ -6438,21 +6638,20 @@ ancientJumpGate.buildType = function() {
                 for (var l = 0; l < 4; l++) {
                     var diagAng = 45 + 90 * l;
                     for (var c = 0; c < 4; c++) {
-                        var dist = (4 - c) * 17.5;
+                        var dist = (4 - c) * 16.0 * sizeScl;
                         var f = (100 - (((rot * 1.4 - 25 * c) % 100) + 100) % 100) / 100;
                         var cx = this.x + Angles.trnsx(diagAng, -dist);
                         var cy = this.y + Angles.trnsy(diagAng, -dist);
-                        drawNhArrow(cx, cy, diagAng, 0.95 * f * warm, c % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, 0.88 * f * warm);
+                        drawNhArrow(cx, cy, diagAng, 0.88 * sizeScl * f * warm, c % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, 0.88 * f * warm);
                     }
                 }
-                // Live Circular Warp Progress Arc (0% -> 100% over 1000s!)
-                drawCirclePercent(this.x, this.y, circleR, prog, 90, mainCol, 3.0 * warm);
+                drawCirclePercent(this.x, this.y, circleR, prog, 90, mainCol, 3.4 * warm);
             } else if (st.cooling) {
                 var coolProg = 1.0 - Mathf.clamp(st.cooldown / GATE_COOLDOWN_TIME, 0, 1);
-                drawCirclePercent(this.x, this.y, circleR, coolProg, 90, Pal.lancerLaser, 2.6 * warm);
+                drawCirclePercent(this.x, this.y, circleR, coolProg, 90, Pal.lancerLaser, 3.0 * warm);
             }
 
-            Drawf.light(this.x, this.y, sizeWu * 3.8 * warm, mainCol, 0.85);
+            Drawf.light(this.x, this.y, sizeWu * 4.0 * warm, mainCol, 0.9);
             Draw.reset();
         },
 
@@ -6462,10 +6661,11 @@ ancientJumpGate.buildType = function() {
             var drop = getGateDropPos(this);
             if (Mathf.dst(this.x, this.y, drop.x, drop.y) > 4) {
                 Drawf.dashLine(COL_ANCIENT_GOLD, this.x, this.y, drop.x, drop.y);
+                Drawf.dashCircle(drop.x, drop.y, GATE_SPAWN_RANGE, COL_VOID_BRIGHT);
                 Draw.color(COL_ANCIENT_GOLD, 0.85);
-                Lines.stroke(2.0);
-                Lines.circle(drop.x, drop.y, 26 + Mathf.absin(Time.time, 6, 4));
-                Lines.square(drop.x, drop.y, 18, Time.time * 1.2);
+                Lines.stroke(2.2);
+                Lines.circle(drop.x, drop.y, 28 + Mathf.absin(Time.time, 6, 4));
+                Lines.square(drop.x, drop.y, 20, Time.time * 1.2);
                 Draw.reset();
             }
         },
@@ -6475,14 +6675,15 @@ ancientJumpGate.buildType = function() {
             Drawf.dashCircle(this.x, this.y, GATE_MAX_RANGE, COL_ANCIENT_GOLD);
             var drop = getGateDropPos(this);
             Drawf.dashLine(COL_VOID_BRIGHT, this.x, this.y, drop.x, drop.y);
+            Drawf.dashCircle(drop.x, drop.y, GATE_SPAWN_RANGE, COL_VOID_BRIGHT);
             Draw.z(Layer.effect);
             Draw.color(COL_ANCIENT_GOLD, 0.92);
-            Lines.stroke(2.2);
-            Lines.circle(drop.x, drop.y, 32 + Mathf.absin(Time.time, 5, 5));
-            Lines.square(drop.x, drop.y, 22, -Time.time * 1.5);
+            Lines.stroke(2.4);
+            Lines.circle(drop.x, drop.y, 34 + Mathf.absin(Time.time, 5, 5));
+            Lines.square(drop.x, drop.y, 24, -Time.time * 1.5);
             for (var i = 0; i < 4; i++) {
                 var a = i * 90 + 45;
-                drawNhPointer(drop.x + Angles.trnsx(a, -40), drop.y + Angles.trnsy(a, -40), a, 0.9, COL_VOID_BRIGHT, 0.9);
+                drawNhPointer(drop.x + Angles.trnsx(a, -44), drop.y + Angles.trnsy(a, -44), a, 1.0, COL_VOID_BRIGHT, 0.9);
             }
             Draw.reset();
         },
@@ -6493,7 +6694,7 @@ ancientJumpGate.buildType = function() {
         },
 
         version: function() {
-            return 1;
+            return 2;
         },
 
         write: function(write) {
@@ -6503,8 +6704,15 @@ ancientJumpGate.buildType = function() {
             write.f(st.buildProgress);
             write.f(st.warmup);
             write.bool(st.cooling);
+            write.bool(st.releasing);
             write.f(st.cooldown);
-            write.bool(st.looping);
+            write.i(st.batchCount);
+            write.bool(st.buildingLoop);
+            write.i(st.queue.length);
+            for (var i = 0; i < st.queue.length; i++) {
+                write.i(st.queue[i].count);
+                write.bool(st.queue[i].loop);
+            }
             write.f(st.linkX);
             write.f(st.linkY);
             write.bool(st.commandPos != null);
@@ -6517,13 +6725,37 @@ ancientJumpGate.buildType = function() {
         read: function(read, revision) {
             this.super$read(read, revision);
             var st = getGateState(this);
-            if (revision >= 1) {
+            if (revision >= 2) {
                 st.charging = read.bool();
                 st.buildProgress = read.f();
                 st.warmup = read.f();
                 st.cooling = read.bool();
+                st.releasing = read.bool();
                 st.cooldown = read.f();
-                st.looping = read.bool();
+                st.batchCount = Math.max(1, read.i());
+                st.buildingLoop = read.bool();
+                st.queue.length = 0;
+                var qLen = read.i();
+                for (var i = 0; i < qLen; i++) {
+                    st.queue.push({ count: Math.max(1, read.i()), loop: read.bool() });
+                }
+                st.linkX = read.f();
+                st.linkY = read.f();
+                if (read.bool()) {
+                    st.commandPos = new Vec2(read.f(), read.f());
+                } else {
+                    st.commandPos = null;
+                }
+            } else if (revision === 1) {
+                st.charging = read.bool();
+                st.buildProgress = read.f();
+                st.warmup = read.f();
+                st.cooling = read.bool();
+                st.releasing = false;
+                st.cooldown = read.f();
+                st.batchCount = 1;
+                st.buildingLoop = read.bool();
+                st.queue.length = 0;
                 st.linkX = read.f();
                 st.linkY = read.f();
                 if (read.bool()) {
