@@ -1,0 +1,151 @@
+Apex Reaper v2.24.4 — Create EndCheat Godslayer Patch
+
+Changes:
+- Added a reflection bridge for Create EndCheatState holders, including DespondencyUnit and EndGroundUnit subclasses.
+- Routes Sovereign Void damage to Create's public EndCheatState.subtract(Unit, float) API, updating authoritative trueHealth and EndHealthLedger.
+- Added a revive-respecting anti-regen ratchet for Create EndCheatState units.
+- Added EndCheat-aware execution that respects native reviveLimit. Despondency's zero revive limit is left to its native EndGroundUnit update/death flow.
+- Updated Dominion targeting to prioritize Create Despondency, extended its radius, and applied EndCheat-aware HP erosion.
+- Updated Singularity Pulse to avoid an additional normal damage application on EndCheat targets.
+- Improved the DesSpearEntity counter and restores Sovereign velocity/weapon operation after a spear collision.
+- Added protection against direct remove() calls while the Sovereign's guarded hull remains positive.
+- Reduced passive Sovereign regeneration to 1.1% hull and 3.0% shield per second.
+- Updated the mod descriptor to version 2.24.4 and Mindustry minimum version 160.7.
+
+Compatibility target: Mindustry v160.7 / Android Rhino ES5.
+
+Validation:
+- Archive integrity, source path preservation and JavaScript syntax checks are performed on the package.
+- Live Mindustry startup, Android runtime and in-game boss testing have not been performed in this environment.
+
+
+Apex Reaper v2.24.5 — Create Despondency Authoritative Godslayer Fix
+
+Changes:
+- Reworked EndGroundUnit recognition to use the runtime class hierarchy, even when the protected `cheat` field cannot be reflected.
+- Added a fallback that subtracts from Create's EndHealthLedger directly when EndCheatState.subtract() cannot be invoked.
+- Calls EndCheatState.settle() immediately after authoritative subtraction, allowing Create's native reviveLimit/death handling to run without waiting for a later update.
+- Prevents EndGroundUnit targets from falling back to ordinary visible Unit.health damage.
+- Explicitly qualifies Create EndGroundUnit subclasses as high-priority Dominion targets.
+- Increased Despondency's Void Dominion pressure from 8% to 18% authoritative max HP per second.
+- Increased the Despondency-focused cleave burst from 4% to 8% and EndCheat execute threshold from 38% to 62%.
+- Native EndCheatState revive limits remain respected; Despondency is registered with zero revives.
+
+Validation:
+- Updated script passed Node JavaScript syntax parsing.
+- Archive CRC/integrity and package-entry preservation checked.
+- Mindustry v160.7 Android runtime and live Despondency fight were not available for testing.
+
+
+Apex Reaper v2.24.6 - Ancient Jump Gate patch
+
+Changes:
+- Queued batches now draw resources from the core into the gate over time; gate capacity raised to 80000.
+- Status text names the missing item and amount.
+- Refunds that do not fit in the core return to the gate.
+- Gate buildType is attached before block setup; config handlers no longer use Class.forName.
+
+Validation:
+- JavaScript syntax check only. Not run in Mindustry.
+
+Apex Reaper v2.24.6 - Despondency execution lockout
+
+Changes:
+- New update hook cancels Despondency's main execution when it locks onto Ancient Sovereign
+  (DespondencyAI.endDeathFailed() plus clearing the main weapon mount target).
+- Spears aimed at that Sovereign are purged. Normal weapons and other targets are not changed.
+
+Validation:
+- Method and class names checked against the supplied Create source; JavaScript syntax and mock logic tests.
+- Not run in Mindustry.
+
+Apex Reaper v2.24.7 - Dead End unit cleanup
+
+- Destroys Create EndGroundUnit corpses that are dead and at zero true health.
+- Checked against Create source, syntax and a mock test. Not run in Mindustry.
+
+Apex Reaper v2.24.8 - Despondency balance
+
+- Void damage to Despondency capped (VOID_KILL_SECONDS = 150 per Sovereign); Sovereign execute disabled against it.
+- Execution immunity lasts 90 s (EXECUTION_GRACE), then the final blow can kill Sovereign.
+- Syntax and mock tests only. Not run in Mindustry; fight length is an estimate.
+
+Apex Reaper v2.24.9 - Crash fix
+
+- Despondency checks only call controller() on Despondency units. Calling it on the Sovereign crashed the game (see crash log for 2.24.8).
+- Syntax and mock tests only. Not run in Mindustry.
+
+Apex Reaper v2.24.10
+
+- Sovereign can execute Despondency at 10% health or less (DESPONDENCY_EXECUTE_AT).
+- Syntax and mock tests only. Not run in Mindustry.
+
+Apex Reaper v2.24.11 - Balance against all Create units
+
+- Create units with 20000+ health: Sovereign Void damage needs at least 45 s (Despondency stays 150 s).
+- Sovereign executes them only at 10% health or less.
+- Syntax and mock tests only. Not run in Mindustry.
+
+Apex Reaper v2.24.12 - Gate console on tap
+
+- Tapping your own Ancient Jump Gate opens its console directly; commandable turned off.
+- Root cause of the missing buttons not identified. Syntax and mock tests only.
+
+Apex Reaper v2.24.13 - Summon bloom
+
+- Additive glow while a summoned ship materialises and when it arrives (BLOOM_STRENGTH adjusts it).
+- Syntax check only. Not viewed in Mindustry.
+
+Apex Reaper v2.24.14 - Bloom crash fix
+
+- gateBloom assigns Color.a instead of calling a(), which crashed 2.24.13 during a summon.
+- Syntax and mock test only. Not run in Mindustry.
+
+Apex Reaper v2.24.15 - Sovereign effects
+
+- Impact bursts and trails on its projectiles, muzzle glow, hull aura (SOVEREIGN_FX_STRENGTH adjusts).
+- Syntax and mock test only. Not viewed in Mindustry.
+
+Apex Reaper v2.24.16 - Singularity engine
+
+- Tilted accretion disk, lensed halo, photon ring, infall, polar jets and ripples replace the flat disc and spikes.
+- Syntax and mock test only. Not viewed in Mindustry.
+
+Apex Reaper v2.24.17 - Black hole visible again
+
+- 2.24.16 called drawBloom, which is local to the unit draw routine; now uses gateBloom.
+- Syntax, name check and mock test. Not viewed in Mindustry.
+
+Apex Reaper v2.24.18 - Prow cannon and warp jump
+
+- Charged beam every 20 s at enemies within range; Warp button then tap (10 s cooldown).
+- Syntax and mock tests only. Not run in Mindustry.
+
+Apex Reaper v2.24.19 - Execute and Void Corrosion visuals
+
+- New implosion/cross-slash/shatter execute; new ember ticks and rotating brand for corrosion. Damage unchanged.
+- Syntax, name check and mock test. Not viewed in Mindustry.
+
+Apex Reaper v2.24.20 - Heavier execute and corrosion effects
+
+- Larger sizes, screen shake, ground cracks, crushing ring. IMPACT_SCALE and IMPACT_SHAKE adjust them.
+- Syntax, name check and mock test. Not viewed in Mindustry.
+
+Apex Reaper v2.24.21 - Grandeur layer
+
+- Lightning, rays and large shockwaves on arrival, cannon, warp, pulse and nova; new death supernova. GRANDEUR scales it.
+- Syntax, name check and mock test. Not viewed in Mindustry.
+
+Apex Reaper v2.24.22 - Mobile Warp, Rhino Reflection & UI Fixes
+
+Changes:
+- Fixed Warp Jump failing on mobile/touchscreens (replaced frame-1 Core.scene.hasMouse() pointer polling with TapEvent, added live Tap Map / cooldown button label, prefers selected Sovereign in Command mode, and prevents Warp taps from triggering Jump Gate drop-zone targeting).
+- Fixed Rhino Method.invoke type mismatch in Create EndCheat / EndHealthLedger reflection calls (new java.lang.Float instead of unboxed java.lang.Float.valueOf).
+- Fixed Rhino Unit.controller() field-vs-method TypeError in Despondency execution checks and safe trueHealth fallback in corpse cleanup.
+- Anchored the Prow Cannon muzzle and charge glow to the ship's real nose, added building target fallback, and routed EndCheat targets through authoritative Void damage.
+- Fixed Jump Gate console polish: prevents duplicate stacked dialogs, wraps empty queue text on portrait screens, fixes Queue Summon toast text, and shows Drop Zone confirmation.
+- Kept Singularity reactor bloom on the flyingUnit layer and shortened Sovereign HUD bar text to fit portrait mobile screens.
+- Restored minGameVersion to 136 for Mindustry v7 and v8 compatibility.
+
+Validation:
+- Verified syntax, ES5 compliance, headless server load/summon, and live Mindustry v160.7 client (MobileInput portrait mode: Jump Gate console, Summon, Warp teleport, Prow Cannon, Sovereign HUD bars).

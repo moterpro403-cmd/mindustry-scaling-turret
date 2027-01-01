@@ -1,4 +1,4 @@
-// Apex Reaper v2.24.1 - Balanced-to-OP Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.24.22 - Balanced-to-OP Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -118,9 +118,9 @@ function canTriggerNova() {
     return canPlayVfx("nova", 12);
 }
 
-var SOVEREIGN_BASE_HP = 320000;
-var SOVEREIGN_BASE_ARMOR = 135;
-var SOVEREIGN_BASE_SHIELD = 120000;
+var SOVEREIGN_BASE_HP = 2400000;
+var SOVEREIGN_BASE_ARMOR = 500;
+var SOVEREIGN_BASE_SHIELD = 1200000;
 
 function clearMap(obj) {
     for (var k in obj) {
@@ -3955,7 +3955,7 @@ dorsalReaperWeapon.top = true;
 dorsalReaperWeapon.x = 0;
 dorsalReaperWeapon.y = -40.25;
 dorsalReaperWeapon.shootY = 91.1;
-dorsalReaperWeapon.reload = 28;
+dorsalReaperWeapon.reload = 16;
 dorsalReaperWeapon.recoil = 3.5;
 dorsalReaperWeapon.recoils = 2;
 dorsalReaperWeapon.recoilTime = 20;
@@ -4180,8 +4180,8 @@ aegisPrismPD.parts.add(prismHalo);
 var pdBullet = new BulletType();
 pdBullet.shootEffect = prismShootFx;
 pdBullet.hitEffect = prismHitFx;
-pdBullet.maxRange = 480;
-pdBullet.damage = 550;
+pdBullet.maxRange = 640;
+pdBullet.damage = 1000000;
 aegisPrismPD.bullet = pdBullet;
 
 // --- 6. Built-In Starboard Prow Spinal Cannon (x = +38.8, y = +142.0, muzzle at +172.0 inside the twin bow prongs!) ---
@@ -4797,34 +4797,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             var ey = unit.y + Angles.trnsy(rot, 0, -151.9);
             var rad = (21.7 + Mathf.absin(t, 4.0, 4.2)) * scale;
 
-            // Soft additive accretion corona lighting the octagonal reactor well
-            Draw.z(Layer.flyingUnit + 0.04);
-            drawBloom(ex, ey, rad * 2.35, COL_ANCIENT_GOLD, 0.34, 0.0);
-            drawBloom(ex, ey, rad * 1.75, activeCol, 0.24, 1.6);
-
-            Draw.z(Layer.flyingUnit + 0.05);
-            // 4 spinning Ancient Pale-Gold energy spires
-            Draw.color(COL_ANCIENT_GOLD, 0.94);
-            var ang1 = t * 1.5;
-            for (var i = 0; i < 4; i++) {
-                Drawf.tri(ex, ey, rad * 0.34, rad * 2.4, ang1 + i * 90);
-            }
-
-            // 4 counter-spinning Void-Tier spires (reacting live to the mounted Apex Reaper tier!)
-            Draw.color(activeCol, 0.88);
-            var ang2 = -t * 2.15 + 45;
-            for (var j = 0; j < 4; j++) {
-                Drawf.tri(ex, ey, rad * 0.25, rad * 1.85, ang2 + j * 90);
-            }
-
-            // Crisp event-horizon rim & pitch-black singularity core
-            Draw.color(COL_ANCIENT_GOLD);
-            Fill.circle(ex, ey, rad);
-            Draw.color(Color.white);
-            Fill.circle(ex, ey, rad * 0.78);
-            Draw.color(Color.black);
-            Fill.circle(ex, ey, rad * 0.64);
-            Drawf.light(ex, ey, rad * 2.8, COL_ANCIENT_GOLD, 0.55);
+            drawSingularity(ex, ey, rad, t, activeCol);
 
             // Live Spine Power Conduit: pulsing energy stream from Aft Singularity Engine -> Dorsal Apex Reaper!
             var spStartX = unit.x + Angles.trnsx(rot, 0, -122.5);
@@ -4894,7 +4867,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             prov(function() {
                 var st = getStolenStats(unit);
                 var hpK = st.hp >= 1000 ? Strings.fixed(st.hp / 1000, 1) + "k" : Math.round(st.hp);
-                return "Slain: " + st.kills + " | +" + hpK + " HP | +" + Math.round(st.armor) + " Armor";
+                return "Kills " + st.kills + " | +" + hpK + " HP | +" + Math.round(st.armor) + " Arm";
             }),
             prov(function() {
                 return COL_APEX_GOLD;
@@ -4908,7 +4881,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         table.add(new Bar(
             prov(function() {
                 var st = getStolenStats(unit);
-                return "+" + Math.round(st.dmgBonus * 100) + "% Dmg | +" + Math.round(st.reloadBonus * 100) + "% Fire | +" + Math.round(st.speedBonus * 100) + "% Spd";
+                return "+" + Math.round(st.dmgBonus * 100) + "% Dmg | +" + Math.round(st.reloadBonus * 100) + "% Rld | +" + Math.round(st.speedBonus * 100) + "% Spd";
             }),
             prov(function() {
                 return COL_VOID_BRIGHT;
@@ -4923,7 +4896,7 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             prov(function() {
                 var ts = getTurretState(unit);
                 var s = computeScalingStats(ts, unit);
-                return "T" + s.tier + " " + s.tierName + " | " + s.power + " Hits | Exec " + Math.round(s.executePct * 100) + "%";
+                return "T" + s.tier + " | " + s.power + " Hits | Exec " + Math.round(s.executePct * 100) + "%";
             }),
             prov(function() {
                 var ts = getTurretState(unit);
@@ -5333,11 +5306,11 @@ ancientSovereign.faceTarget = false; // Colossal capital ship turns majestically
 ancientSovereign.health = SOVEREIGN_BASE_HP; // 320,000 base HP -> grows via Apex Stat-Steal!
 ancientSovereign.armor = SOVEREIGN_BASE_ARMOR; // 135 base armor -> grows via Apex Stat-Steal!
 ancientSovereign.hitSize = 210; // Colossal Super-Dreadnought (bigger than Nucleoid's 200!)
-ancientSovereign.speed = 0.30; // Heavy dreadnought cruise speed (weighted capital-ship mass)
+ancientSovereign.speed = 0.52; // Hybrid override: increased flagship cruise speed
 ancientSovereign.accel = 0.025;
 ancientSovereign.drag = 0.025;
-ancientSovereign.rotateSpeed = 0.28; // Authentic slow capital-ship turn rate (Nucleoid = 0.25)
-ancientSovereign.range = 680;
+ancientSovereign.rotateSpeed = 0.55; // Hybrid override: improved turn rate
+ancientSovereign.range = 1050;
 ancientSovereign.engineSize = 0; // custom Pester-style black-hole singularity engine + sub-thrusters
 ancientSovereign.engineOffset = 152;
 ancientSovereign.fogRadius = 130;
@@ -5546,6 +5519,24 @@ function drawCirclePercent(x, y, rad, pct, startAng, col, strokeW) {
 }
 
 // 1) Hyper Jump Gate Release Burst (port of NH FxPresets.spawn — 3 staggered chevron waves + shock rings!)
+// v2.24.13: soft additive glow on the bloom layer (also visible with bloom off)
+var BLOOM_STRENGTH = 1.0; // raise or lower to taste
+function gateBloom(x, y, radius, color, alpha, z) {
+    var a = Mathf.clamp(alpha * BLOOM_STRENGTH);
+    if (a <= 0 || radius <= 0) return;
+    Draw.z(z != null ? z : Layer.effect);
+    Draw.blend(Blending.additive);
+    Draw.color();
+    // Color.a is a field in Rhino: assign it, never call it
+    var inner = Tmp.c3, edge = Tmp.c4;
+    edge.set(color).a = 0;
+    inner.set(color).a = a;
+    Fill.light(x, y, 36, radius, inner, edge);
+    inner.set(Color.white).a = a * 0.8;
+    Fill.light(x, y, 24, radius * 0.4, inner, edge);
+    Draw.blend();
+}
+
 var gateReleaseFx = new Effect(102, 720, cons(function(e) {
     var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
     var rad = Math.max(64, e.rotation || 120);
@@ -5613,7 +5604,10 @@ var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
         drawEndFlash(f.x, f.y, 1.95, COL_ANCIENT_GOLD, f.fin(), f.fout());
     }));
 
-    Draw.z(Layer.effect + 0.03);
+    gateBloom(e.x, e.y, 180 + 260 * Interp.pow3Out.apply(fin), COL_ANCIENT_GOLD, fout * fout * 0.9);
+    gateBloom(e.x - ux * 220, e.y - uy * 220, 150, COL_VOID_BRIGHT, fout * 0.7);
+
+    Draw.z(Layer.effect);
     Draw.color(Color.white, COL_ANCIENT_GOLD, Math.min(1, fin * 1.25));
     Lines.stroke(9.5 * fout);
     Lines.circle(e.x, e.y, 34 + Interp.circleOut.apply(fin) * 320);
@@ -5788,6 +5782,7 @@ function drawGateSpawners() {
         var baseCol = canCreate ? COL_ANCIENT_GOLD : Tmp.c1.set(COL_ANCIENT_GOLD).lerp(Pal.ammo, Mathf.absin(t, 8, 0.45) + 0.15);
 
         Drawf.light(sp.x, sp.y, 340 * fout + 120, baseCol, 0.75);
+        gateBloom(sp.x, sp.y, 110 + 150 * fin + Mathf.absin(t, 4, 14), baseCol, 0.25 + 0.5 * fin);
         Draw.z(Layer.effect - 0.5);
 
         for (var r = -4; r <= 4; r++) {
@@ -5921,8 +5916,40 @@ function gateRefundResources(build, count, remainFrac) {
             var cap = target.getMaximumAccepted(req.item);
             var addAmt = Math.min(back, Math.max(0, cap - target.items.get(req.item)));
             if (addAmt > 0) target.items.add(req.item, addAmt);
+            if (target !== build && back > addAmt) build.items.add(req.item, back - addAmt);
         }
     }
+}
+
+// Bank core resources into the gate while a batch waits, so small cores can still afford it
+function gatePullFromCore(build) {
+    if (Vars.net.client() || Vars.state.rules.infiniteResources) return;
+    var st = getGateState(build);
+    if (st.charging || st.cooling || st.queue.length === 0) return;
+    if (!Units.canCreate(build.team, ancientSovereign) || gateHasResources(build, st.queue[0].count)) return;
+    var coreItems = getGateItemSource(build);
+    if (coreItems == null || coreItems === build.items) return;
+    var mult = getGateCostMultiplier(build.team) * Math.max(1, st.queue[0].count);
+    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
+        var item = SOVEREIGN_SUMMON_COST[i].item;
+        var want = Math.ceil(SOVEREIGN_SUMMON_COST[i].amount * mult) - build.items.get(item);
+        var take = Math.min(want, coreItems.get(item), build.getMaximumAccepted(item) - build.items.get(item));
+        if (take > 0) {
+            coreItems.remove(item, take);
+            build.items.add(item, take);
+        }
+    }
+}
+
+// "Need 2000 Silicon" for the first item the next batch is short of
+function gateMissingText(build, count) {
+    var mult = getGateCostMultiplier(build.team) * count;
+    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
+        var req = SOVEREIGN_SUMMON_COST[i];
+        var missing = Math.ceil(req.amount * mult) - getGateAvailableItem(build, req.item);
+        if (missing > 0) return "Need " + missing + " " + req.item.localizedName;
+    }
+    return "Need Items!";
 }
 
 function gateIsConsuming(build) {
@@ -5962,17 +5989,24 @@ function gateStatusText(build) {
         var nextN = Math.max(1, st.queue[0].count || 1);
         if (!gateHasPower(build)) return "[scarlet]Queued x" + nextN + " — Need Power!";
         if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]Queued x" + nextN + " — Unit Cap!";
-        if (!gateHasResources(build, nextN)) return "[scarlet]Queued x" + nextN + " — Need Items!";
+        if (!gateHasResources(build, nextN)) return "[scarlet]Queued x" + nextN + " — " + gateMissingText(build, nextN);
         return "[#f2e878]Starting x" + nextN + "...";
     }
     if (!gateHasPower(build)) return "[scarlet]No Power (60/t)";
     return "[stat]Standby — Ready";
 }
 
+var gateConsoleOpen = false;
+Events.on(ResetEvent, cons(function() { gateConsoleOpen = false; }));
+
 function showGateToast(msg) {
-    if (!Vars.headless && Vars.ui != null && typeof Vars.ui.showInfoFade === "function") {
+    if (!Vars.headless && Vars.ui != null) {
         try {
-            Vars.ui.showInfoFade(msg);
+            if (typeof Vars.ui.showInfoToast === "function") {
+                Vars.ui.showInfoToast(msg, 2.5);
+            } else if (typeof Vars.ui.showInfoFade === "function") {
+                Vars.ui.showInfoFade(msg);
+            }
         } catch (err) {
             // Safe ignore
         }
@@ -6010,9 +6044,11 @@ function gateTryStartNext(build) {
 
 // Authentic New Horizon Hyper Jump Gate Console — Responsive for BOTH Portrait Mobile & Landscape Desktop!
 function openAncientGateConsole(build) {
-    if (Vars.headless || build == null || !build.isValid()) return;
+    if (Vars.headless || build == null || !build.isValid() || gateConsoleOpen) return;
     try {
+    gateConsoleOpen = true;
     var dialog = new BaseDialog("Ancient Hyper Jump Gate");
+    dialog.hidden(run(function() { gateConsoleOpen = false; }));
     dialog.addCloseButton();
 
     var selCount = 1;
@@ -6095,7 +6131,7 @@ function openAncientGateConsole(build) {
                 }
 
                 if (!st.charging && !st.cooling && st.queue.length === 0) {
-                    qList.add("[lightgray]Queue empty — tap Queue Summon").pad(10);
+                    qList.add("[lightgray]Queue empty — tap Queue Summon").wrap().width(colW - 30).pad(10);
                 }
             };
 
@@ -6191,15 +6227,19 @@ function openAncientGateConsole(build) {
 
                 btns.button("Queue Summon", Icon.play, run(function() {
                     if (!build.isValid()) return;
+                    var st = getGateState(build);
+                    var wasCharging = st && st.charging;
                     build.configure("enqueue:" + selCount + ":" + (selLoop ? "1" : "0"));
-                    if (!gateHasPower(build)) {
+                    if (!wasCharging && st && st.charging) {
+                        showGateToast("Hyper Warp Lock Engaged: Sovereign x" + selCount);
+                    } else if (!gateHasPower(build)) {
                         showGateToast("Queued x" + selCount + " — Connect 60 power/t to start!");
-                    } else if (!gateHasResources(build, selCount)) {
-                        showGateToast("Queued x" + selCount + " — Waiting for Core/Gate items!");
                     } else if (!Units.canCreate(build.team, ancientSovereign)) {
                         showGateToast("Queued x" + selCount + " — Unit cap reached!");
+                    } else if (!gateHasResources(build, selCount)) {
+                        showGateToast("Queued x" + selCount + " — " + gateMissingText(build, selCount));
                     } else {
-                        showGateToast("Hyper Warp Lock Engaged: Sovereign x" + selCount);
+                        showGateToast("Queued Sovereign x" + selCount);
                     }
                 })).width(btnW);
 
@@ -6247,9 +6287,8 @@ function openAncientGateConsole(build) {
     dialog.cont.pane(body).grow();
     dialog.show();
     } catch (uiErr) {
-        if (Vars.ui != null && typeof Vars.ui.showInfoFade === "function") {
-            Vars.ui.showInfoFade("Gate Console Error: " + String(uiErr));
-        }
+        gateConsoleOpen = false;
+        showGateToast("Gate Console Error: " + String(uiErr));
     }
 }
 
@@ -6305,125 +6344,6 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
     }
 });
 
-ancientJumpGate.size = 8;
-ancientJumpGate.health = 80000;
-ancientJumpGate.armor = 20;
-ancientJumpGate.solid = true;
-ancientJumpGate.update = true;
-ancientJumpGate.sync = true;
-ancientJumpGate.breakable = true;
-ancientJumpGate.configurable = true;
-ancientJumpGate.commandable = true;
-ancientJumpGate.clearOnDoubleTap = false;
-ancientJumpGate.canOverdrive = false;
-ancientJumpGate.hasPower = true;
-ancientJumpGate.hasItems = true;
-ancientJumpGate.acceptsItems = true;
-ancientJumpGate.separateItemCapacity = true;
-ancientJumpGate.itemCapacity = 10000;
-ancientJumpGate.clipSize = 540;
-ancientJumpGate.category = Category.units;
-ancientJumpGate.buildVisibility = BuildVisibility.shown;
-ancientJumpGate.alwaysUnlocked = true;
-ancientJumpGate.envEnabled = Env.any;
-ancientJumpGate.consumePowerCond(60, boolf(function(b) {
-    return gateIsConsuming(b);
-}));
-ancientJumpGate.requirements = ItemStack.with(
-    Items.copper, 4000,
-    Items.lead, 3500,
-    Items.silicon, 4000,
-    Items.titanium, 3200,
-    Items.thorium, 2800,
-    Items.plastanium, 2200,
-    Items.phaseFabric, 1800,
-    Items.surgeAlloy, 2400
-);
-
-// Multiplayer-safe String & Point2 config handlers (never unboxed by Rhino!)
-ancientJumpGate.config(java.lang.Class.forName("java.lang.String"), new Cons2({ get: function(tile, action) {
-    if (tile == null || action == null) return;
-    var cmd = String(action);
-    var st = getGateState(tile);
-    if (!st) return;
-
-    if (cmd === "summon") {
-        // Legacy/quick single summon shortcut
-        st.queue.push({ count: 1, loop: false });
-        gateTryStartNext(tile);
-    } else if (cmd.indexOf("enqueue:") === 0) {
-        var parts = cmd.split(":");
-        var cnt = Math.max(1, Math.min(GATE_MAX_BATCH, parseInt(parts[1], 10) || 1));
-        var lp = parts[2] === "1";
-        if (st.queue.length < 16) {
-            st.queue.push({ count: cnt, loop: lp });
-        }
-        gateTryStartNext(tile);
-    } else if (cmd === "cancel") {
-        if (st.charging) {
-            var tot = Math.max(1, getGateBatchTime(st.batchCount));
-            var remainFrac = Mathf.clamp((tot - st.buildProgress) / tot, 0, 1);
-            gateRefundResources(tile, st.batchCount, remainFrac);
-            st.charging = false;
-            st.releasing = false;
-            st.buildProgress = 0;
-            st.buildingLoop = false;
-            st.cooling = true;
-            st.cooldown = 0;
-        }
-    } else if (cmd === "clearq") {
-        st.queue.length = 0;
-    } else if (cmd.indexOf("remq:") === 0) {
-        var rIdx = parseInt(cmd.split(":")[1], 10);
-        if (!isNaN(rIdx) && rIdx >= 0 && rIdx < st.queue.length) {
-            st.queue.splice(rIdx, 1);
-        }
-    } else if (cmd.indexOf("moveq:") === 0) {
-        var mp = cmd.split(":");
-        var fromI = parseInt(mp[1], 10);
-        var toI = parseInt(mp[2], 10);
-        if (!isNaN(fromI) && !isNaN(toI) && fromI >= 0 && fromI < st.queue.length && toI >= 0 && toI < st.queue.length) {
-            var item = st.queue.splice(fromI, 1)[0];
-            st.queue.splice(toI, 0, item);
-        }
-    } else if (cmd === "reset") {
-        st.linkX = -1;
-        st.linkY = -1;
-    }
-}}));
-
-ancientJumpGate.config(java.lang.Class.forName("arc.math.geom.Point2"), new Cons2({ get: function(tile, pt) {
-    if (tile == null || pt == null) return;
-    var st = getGateState(tile);
-    if (!st) return;
-    var wx = pt.x * Vars.tilesize;
-    var wy = pt.y * Vars.tilesize;
-    var dist = Mathf.dst(tile.x, tile.y, wx, wy);
-    if (dist > GATE_MAX_RANGE && dist > 0.01) {
-        var ang = Angles.angle(tile.x, tile.y, wx, wy);
-        wx = tile.x + Angles.trnsx(ang, GATE_MAX_RANGE);
-        wy = tile.y + Angles.trnsy(ang, GATE_MAX_RANGE);
-    }
-    wx = Mathf.clamp(wx, 0, Vars.world.unitWidth());
-    wy = Mathf.clamp(wy, 0, Vars.world.unitHeight());
-    st.linkX = wx;
-    st.linkY = wy;
-}}));
-
-if (ancientJumpGate.shownPlanets != null) {
-    Vars.content.planets().each(cons(function(p) {
-        ancientJumpGate.shownPlanets.add(p);
-    }));
-}
-
-function getGateDropPos(build) {
-    var st = getGateState(build);
-    if (st && st.linkX >= 0 && st.linkY >= 0) {
-        return Tmp.v6.set(st.linkX, st.linkY);
-    }
-    return Tmp.v6.set(build.x, build.y);
-}
-
 ancientJumpGate.buildType = function() {
     return extend(Building, {
         acceptItem: function(source, item) {
@@ -6452,22 +6372,28 @@ ancientJumpGate.buildType = function() {
         },
 
         onConfigureTapped: function(x, y) {
+            if ((typeof warpArmed !== "undefined" && warpArmed) ||
+                (typeof warpLastTapTime !== "undefined" && (Time.time - warpLastTapTime) <= 2)) return true;
             if (Mathf.dst(this.x, this.y, x, y) <= GATE_MAX_RANGE) {
                 var tx = World.toTile(x);
                 var ty = World.toTile(y);
                 this.configure(new Point2(tx, ty));
+                showGateToast("Drop Zone set (" + tx + ", " + ty + ")");
                 return false;
             }
             return true;
         },
 
         onConfigureBuildTapped: function(other) {
+            if ((typeof warpArmed !== "undefined" && warpArmed) ||
+                (typeof warpLastTapTime !== "undefined" && (Time.time - warpLastTapTime) <= 2)) return true;
             if (other === this) {
                 openAncientGateConsole(this);
                 return false;
             }
             if (other != null && Mathf.dst(this.x, this.y, other.x, other.y) <= GATE_MAX_RANGE) {
                 this.configure(new Point2(other.tileX(), other.tileY()));
+                showGateToast("Drop Zone set (" + other.tileX() + ", " + other.tileY() + ")");
                 return false;
             }
             return true;
@@ -6480,15 +6406,19 @@ ancientJumpGate.buildType = function() {
             })).size(48).tooltip("Open Hyper Jump Gate Console");
 
             table.button(Icon.play, Styles.cleari, run(function() {
+                var st = getGateState(self);
+                var wasCharging = st && st.charging;
                 self.configure("enqueue:1:0");
-                if (!gateHasPower(self)) {
+                if (!wasCharging && st && st.charging) {
+                    showGateToast("Hyper Warp Lock Engaged: Sovereign x1");
+                } else if (!gateHasPower(self)) {
                     showGateToast("Queued x1 — Connect 60 power/t to start!");
-                } else if (!gateHasResources(self, 1)) {
-                    showGateToast("Queued x1 — Need items in Core or Gate!");
                 } else if (!Units.canCreate(self.team, ancientSovereign)) {
                     showGateToast("Queued x1 — Unit cap reached!");
+                } else if (!gateHasResources(self, 1)) {
+                    showGateToast("Queued x1 — " + gateMissingText(self, 1));
                 } else {
-                    showGateToast("Hyper Warp Lock Engaged: Sovereign x1");
+                    showGateToast("Queued Sovereign x1");
                 }
             })).size(48).tooltip("Quick-Queue x1 Ancient Sovereign");
 
@@ -6603,6 +6533,7 @@ ancientJumpGate.buildType = function() {
             st.queueTimer += dt;
             if (st.queueTimer >= 20) {
                 st.queueTimer = 0;
+                gatePullFromCore(this);
                 gateTryStartNext(this);
             }
         },
@@ -6819,3 +6750,2775 @@ ancientJumpGate.buildType = function() {
     });
 };
 
+function getGateDropPos(build) {
+    var st = getGateState(build);
+    if (st && st.linkX >= 0 && st.linkY >= 0) {
+        return Tmp.v6.set(st.linkX, st.linkY);
+    }
+    return Tmp.v6.set(build.x, build.y);
+}
+
+// Block setup runs after buildType is attached, so a failure here cannot leave a blank building
+try {
+ancientJumpGate.size = 8;
+ancientJumpGate.health = 80000;
+ancientJumpGate.armor = 20;
+ancientJumpGate.solid = true;
+ancientJumpGate.update = true;
+ancientJumpGate.sync = true;
+ancientJumpGate.breakable = true;
+ancientJumpGate.configurable = true;
+ancientJumpGate.commandable = true;
+ancientJumpGate.clearOnDoubleTap = false;
+ancientJumpGate.canOverdrive = false;
+ancientJumpGate.hasPower = true;
+ancientJumpGate.hasItems = true;
+ancientJumpGate.acceptsItems = true;
+ancientJumpGate.separateItemCapacity = true;
+ancientJumpGate.itemCapacity = 80000; // covers the largest cost (8000 silicon) x max batch (8)
+ancientJumpGate.clipSize = 540;
+ancientJumpGate.category = Category.units;
+ancientJumpGate.buildVisibility = BuildVisibility.shown;
+ancientJumpGate.alwaysUnlocked = true;
+ancientJumpGate.envEnabled = Env.any;
+ancientJumpGate.consumePowerCond(60, boolf(function(b) {
+    return gateIsConsuming(b);
+}));
+ancientJumpGate.requirements = ItemStack.with(
+    Items.copper, 4000,
+    Items.lead, 3500,
+    Items.silicon, 4000,
+    Items.titanium, 3200,
+    Items.thorium, 2800,
+    Items.plastanium, 2200,
+    Items.phaseFabric, 1800,
+    Items.surgeAlloy, 2400
+);
+
+// Multiplayer-safe String & Point2 config handlers (never unboxed by Rhino!)
+ancientJumpGate.config(java.lang.String, new Cons2({ get: function(tile, action) {
+    if (tile == null || action == null) return;
+    var cmd = String(action);
+    var st = getGateState(tile);
+    if (!st) return;
+
+    if (cmd === "summon") {
+        // Legacy/quick single summon shortcut
+        st.queue.push({ count: 1, loop: false });
+        gateTryStartNext(tile);
+    } else if (cmd.indexOf("enqueue:") === 0) {
+        var parts = cmd.split(":");
+        var cnt = Math.max(1, Math.min(GATE_MAX_BATCH, parseInt(parts[1], 10) || 1));
+        var lp = parts[2] === "1";
+        if (st.queue.length < 16) {
+            st.queue.push({ count: cnt, loop: lp });
+        }
+        gateTryStartNext(tile);
+    } else if (cmd === "cancel") {
+        if (st.charging) {
+            var tot = Math.max(1, getGateBatchTime(st.batchCount));
+            var remainFrac = Mathf.clamp((tot - st.buildProgress) / tot, 0, 1);
+            gateRefundResources(tile, st.batchCount, remainFrac);
+            st.charging = false;
+            st.releasing = false;
+            st.buildProgress = 0;
+            st.buildingLoop = false;
+            st.cooling = true;
+            st.cooldown = 0;
+        }
+    } else if (cmd === "clearq") {
+        st.queue.length = 0;
+    } else if (cmd.indexOf("remq:") === 0) {
+        var rIdx = parseInt(cmd.split(":")[1], 10);
+        if (!isNaN(rIdx) && rIdx >= 0 && rIdx < st.queue.length) {
+            st.queue.splice(rIdx, 1);
+        }
+    } else if (cmd.indexOf("moveq:") === 0) {
+        var mp = cmd.split(":");
+        var fromI = parseInt(mp[1], 10);
+        var toI = parseInt(mp[2], 10);
+        if (!isNaN(fromI) && !isNaN(toI) && fromI >= 0 && fromI < st.queue.length && toI >= 0 && toI < st.queue.length) {
+            var item = st.queue.splice(fromI, 1)[0];
+            st.queue.splice(toI, 0, item);
+        }
+    } else if (cmd === "reset") {
+        st.linkX = -1;
+        st.linkY = -1;
+    }
+}}));
+
+ancientJumpGate.config(Point2, new Cons2({ get: function(tile, pt) {
+    if (tile == null || pt == null) return;
+    var st = getGateState(tile);
+    if (!st) return;
+    var wx = pt.x * Vars.tilesize;
+    var wy = pt.y * Vars.tilesize;
+    var dist = Mathf.dst(tile.x, tile.y, wx, wy);
+    if (dist > GATE_MAX_RANGE && dist > 0.01) {
+        var ang = Angles.angle(tile.x, tile.y, wx, wy);
+        wx = tile.x + Angles.trnsx(ang, GATE_MAX_RANGE);
+        wy = tile.y + Angles.trnsy(ang, GATE_MAX_RANGE);
+    }
+    wx = Mathf.clamp(wx, 0, Vars.world.unitWidth());
+    wy = Mathf.clamp(wy, 0, Vars.world.unitHeight());
+    st.linkX = wx;
+    st.linkY = wy;
+}}));
+
+if (ancientJumpGate.shownPlanets != null) {
+    Vars.content.planets().each(cons(function(p) {
+        ancientJumpGate.shownPlanets.add(p);
+    }));
+}
+} catch (e) {
+    var gateSetupError = "Gate setup failed: " + e + " (line " + e.lineNumber + ")";
+    Log.err(gateSetupError);
+    Events.on(ClientLoadEvent, cons(function() { Vars.ui.showInfo(gateSetupError); }));
+}
+
+// ============================================================================
+// ANCIENT SOVEREIGN — 3-CHANNEL HYBRID VOID D.O.T. + DESPONDENCY COUNTER
+// Replaces the older appended Create-counter override.
+// ============================================================================
+
+SOVEREIGN_BASE_HP = 2400000;
+SOVEREIGN_BASE_ARMOR = 500;
+SOVEREIGN_BASE_SHIELD = 1200000;
+
+ancientSovereign.health = SOVEREIGN_BASE_HP;
+ancientSovereign.armor = SOVEREIGN_BASE_ARMOR;
+ancientSovereign.range = 1050;
+ancientSovereign.speed = 0.52;
+ancientSovereign.rotateSpeed = 0.55;
+
+ancientShield.max = SOVEREIGN_BASE_SHIELD;
+ancientShield.regen = 1800;
+ancientShield.cooldown = 60 * 3;
+
+dorsalReaperWeapon.reload = 16;
+shipReaperBullet.damage = 2800;
+shipReaperBulletVisual.damage = 2800;
+solarLanceBullet.damage = 8500;
+solarLanceBullet.lifetime = 68;
+prowSpinalBullet.damage = 16000;
+prowSpinalBullet.lifetime = 64;
+ionDisruptorBeam.damage = 3200;
+ionDisruptorBeam.length = 1050;
+chronoSwarmMissile.damage = 2200;
+chronoSwarmMissile.splashDamage = 1100;
+chronoSwarmMissile.homingRange = 1050;
+chronoSwarmMissile.lifetime = 110;
+sovereignSlashHitterBullet.damage = 24000;
+sovereignSlashHitterBullet.splashDamage = 8000;
+
+aegisPrismPD.reload = 1.0;
+pdBullet.damage = 1000000;
+pdBullet.maxRange = 640;
+sternDisruptorWeapon.reload = 20;
+
+var sovereignAntiRegen = {};
+var sovereignGuardState = {};
+var sovereignExecStrikes = {};
+var reflectedClassCache = {};
+var sovereignHarmfulStatuses = [];
+var sovereignLastCombat = {};
+var inVoidDotCall = false;
+var desSpearUnitFieldCache = {};
+
+Events.on(ResetEvent, cons(function() {
+    clearMap(sovereignAntiRegen);
+    clearMap(sovereignGuardState);
+    clearMap(sovereignExecStrikes);
+    clearMap(sovereignLastCombat);
+}));
+
+Events.on(UnitDestroyEvent, cons(function(ev) {
+    if (ev != null && ev.unit != null) {
+        var uid = String(ev.unit.id);
+        delete sovereignAntiRegen[uid];
+        delete sovereignGuardState[uid];
+        delete sovereignExecStrikes[uid];
+        delete sovereignLastCombat[uid];
+    }
+}));
+
+function stripColorSafe(str) {
+    var s = String(str || "");
+    if (typeof Strings !== "undefined" && typeof Strings.stripColors === "function") {
+        return String(Strings.stripColors(s));
+    }
+    return s;
+}
+
+function isXiaoChenUnit(unit) {
+    if (unit == null || unit.type == null) return false;
+    var loc = stripColorSafe(unit.type.localizedName).toLowerCase();
+    var raw = stripColorSafe(unit.type.name).toLowerCase();
+    return loc.indexOf("消沉") !== -1 || raw.indexOf("消沉") !== -1 ||
+        loc.indexOf("xiaochen") !== -1 || raw.indexOf("xiaochen") !== -1;
+}
+
+function isModdedBossUnit(unit) {
+    if (unit == null || unit.type == null) return false;
+    if (isXiaoChenUnit(unit)) return true;
+    var isModded = false;
+    try { isModded = unit.type.minfo != null && unit.type.minfo.mod != null; } catch (e) {}
+    return (unit.maxHealth || 0) >= 80000 || (isModded && (unit.type.health || 0) >= 20000);
+}
+
+function rebuildGodslayerImmunities() {
+    sovereignHarmfulStatuses.length = 0;
+    if (ancientSovereign == null || ancientSovereign.immunities == null) return;
+    Vars.content.statusEffects().each(cons(function(st) {
+        if (st == null || st === StatusEffects.overclock || st === StatusEffects.overdrive) return;
+        var isModStatus = st.minfo != null && st.minfo.mod != null;
+        var harmful = st.disarm || st.damage > 0 ||
+            (st.healthMultiplier * st.reloadMultiplier * st.buildSpeedMultiplier * st.speedMultiplier < 1.0);
+        var neutralModDebuff = isModStatus && st.healthMultiplier <= 1.0 && st.speedMultiplier <= 1.0 &&
+            st.reloadMultiplier <= 1.0 && st.damageMultiplier <= 1.0;
+        if (harmful || neutralModDebuff) {
+            ancientSovereign.immunities.add(st);
+            sovereignHarmfulStatuses.push(st);
+        }
+    }));
+}
+rebuildGodslayerImmunities();
+Events.on(ContentInitEvent, cons(function() { rebuildGodslayerImmunities(); }));
+
+// Reflection scanner for custom boss HP/shield/invulnerability fields.
+function getModdedDefenseFields(obj) {
+    if (obj == null) return null;
+    var clsName;
+    try { clsName = String(obj.getClass().getName()); } catch (e) { return null; }
+    if (Object.prototype.hasOwnProperty.call(reflectedClassCache, clsName)) return reflectedClassCache[clsName];
+    var entry = { hpFields: [], shieldFields: [], invulnFields: [] };
+    try {
+        var Modifier = java.lang.reflect.Modifier;
+        var cls = obj.getClass();
+        while (cls != null) {
+            var cname = String(cls.getName());
+            if (cname.indexOf("mindustry.gen.") === 0 || cname.indexOf("mindustry.entities.abilities.") === 0 || cname.indexOf("java.") === 0) break;
+            var fields = cls.getDeclaredFields();
+            for (var i = 0; i < fields.length; i++) {
+                var f = fields[i];
+                var mods = f.getModifiers();
+                if (Modifier.isStatic(mods) || Modifier.isFinal(mods)) continue;
+                var tName = String(f.getType().getName());
+                var fName = String(f.getName()).toLowerCase();
+                var isNum = tName === "float" || tName === "double" || tName === "int";
+                var isBool = tName === "boolean";
+                if (!isNum && !isBool) continue;
+                var skip = fName.indexOf("max") !== -1 || fName.indexOf("base") !== -1 ||
+                    fName.indexOf("init") !== -1 || fName.indexOf("mult") !== -1 ||
+                    fName.indexOf("ratio") !== -1 || fName.indexOf("scale") !== -1 ||
+                    fName.indexOf("color") !== -1 || fName.indexOf("alpha") !== -1 ||
+                    fName.indexOf("radius") !== -1 || fName.indexOf("width") !== -1 ||
+                    fName.indexOf("regen") !== -1 || fName.indexOf("angle") !== -1;
+                var inv = fName.indexOf("invinc") !== -1 || fName.indexOf("invuln") !== -1 ||
+                    fName.indexOf("immun") !== -1 || fName.indexOf("god") !== -1 ||
+                    fName.indexOf("unhittable") !== -1 || fName.indexOf("nodamage") !== -1;
+                var hp = !skip && isNum && (fName.indexOf("health") !== -1 || fName.indexOf("hp") !== -1 ||
+                    fName.indexOf("life") !== -1 || fName.indexOf("vital") !== -1 || fName.indexOf("blood") !== -1);
+                var shield = !skip && isNum && (fName.indexOf("shield") !== -1 || fName.indexOf("barrier") !== -1 ||
+                    fName.indexOf("aegis") !== -1 || fName.indexOf("absorb") !== -1);
+                if (inv || hp || shield) {
+                    try {
+                        f.setAccessible(true);
+                        var meta = { field: f, type: tName };
+                        if (inv) entry.invulnFields.push(meta);
+                        else if (hp) entry.hpFields.push(meta);
+                        else if (shield) entry.shieldFields.push(meta);
+                    } catch (accessErr) {}
+                }
+            }
+            cls = cls.getSuperclass();
+        }
+    } catch (scanErr) {}
+    reflectedClassCache[clsName] = entry;
+    return entry;
+}
+
+function readReflectedNumber(obj, meta) {
+    try {
+        if (meta.type === "float") return meta.field.getFloat(obj);
+        if (meta.type === "double") return meta.field.getDouble(obj);
+        if (meta.type === "int") return meta.field.getInt(obj);
+    } catch (e) {}
+    return NaN;
+}
+
+function erodeReflectedObject(obj, dmgAmount, hpFracCut, shieldFracCut, forceZero) {
+    if (obj == null) return;
+    var entry = getModdedDefenseFields(obj);
+    if (entry == null) return;
+    for (var i = 0; i < entry.invulnFields.length; i++) {
+        var iv = entry.invulnFields[i];
+        try {
+            if (iv.type === "boolean") iv.field.setBoolean(obj, false);
+            else if (iv.type === "float") iv.field.setFloat(obj, 0);
+            else if (iv.type === "double") iv.field.setDouble(obj, 0);
+            else if (iv.type === "int") iv.field.setInt(obj, 0);
+        } catch (e1) {}
+    }
+    for (var j = 0; j < entry.hpFields.length; j++) {
+        var hf = entry.hpFields[j];
+        try {
+            var cur = readReflectedNumber(obj, hf);
+            if (cur > 0 && isFinite(cur)) {
+                var cut = forceZero ? cur : Math.max(dmgAmount, cur * hpFracCut);
+                var next = Math.max(0, cur - cut);
+                if (hf.type === "float") hf.field.setFloat(obj, next);
+                else if (hf.type === "double") hf.field.setDouble(obj, next);
+                else if (hf.type === "int") hf.field.setInt(obj, Math.floor(next));
+            }
+        } catch (e2) {}
+    }
+    for (var k = 0; k < entry.shieldFields.length; k++) {
+        var sf = entry.shieldFields[k];
+        try {
+            var scur = readReflectedNumber(obj, sf);
+            if (scur > 0 && isFinite(scur)) {
+                var scut = forceZero ? scur : Math.max(dmgAmount * 1.5, scur * shieldFracCut);
+                var snext = Math.max(0, scur - scut);
+                if (sf.type === "float") sf.field.setFloat(obj, snext);
+                else if (sf.type === "double") sf.field.setDouble(obj, snext);
+                else if (sf.type === "int") sf.field.setInt(obj, Math.floor(snext));
+            }
+        } catch (e3) {}
+    }
+}
+
+function reflectedHpValue(unit) {
+    var entry = getModdedDefenseFields(unit);
+    if (entry == null || entry.hpFields.length === 0) return unit != null ? unit.health : 0;
+    var lowest = Number.POSITIVE_INFINITY;
+    for (var i = 0; i < entry.hpFields.length; i++) {
+        var v = readReflectedNumber(unit, entry.hpFields[i]);
+        if (v >= 0 && isFinite(v) && v < lowest) lowest = v;
+    }
+    return lowest === Number.POSITIVE_INFINITY ? unit.health : Math.min(unit.health, lowest);
+}
+
+function erodeDespondencyProtectedHp(unit, dmgAmount, hpFracCut, forceZero) {
+    if (unit == null) return;
+    try {
+        var cname = String(unit.getClass().getName());
+        if (cname.indexOf("flame.unit.DespondencyUnit") === -1) return;
+        var cls = unit.getClass();
+        while (cls != null) {
+            try {
+                var f = cls.getDeclaredField("trueHealth");
+                f.setAccessible(true);
+                var cur = f.getFloat(unit);
+                if (cur > 0 && isFinite(cur)) {
+                    var cut = forceZero ? cur : Math.max(dmgAmount, cur * hpFracCut);
+                    f.setFloat(unit, Math.max(0, cur - cut));
+                }
+                return;
+            } catch (inner) { cls = cls.getSuperclass(); }
+        }
+    } catch (e) {}
+}
+
+function erodeCustomBossInternals(unit, dmgAmount, hpFracCut, shieldFracCut, forceZero) {
+    if (unit == null) return;
+    erodeReflectedObject(unit, dmgAmount, hpFracCut, shieldFracCut, forceZero);
+    erodeDespondencyProtectedHp(unit, dmgAmount, hpFracCut, forceZero);
+    try {
+        if (unit.abilities != null) {
+            for (var i = 0; i < unit.abilities.length; i++) {
+                var ab = unit.abilities[i];
+                if (ab == null) continue;
+                erodeReflectedObject(ab, dmgAmount, hpFracCut, shieldFracCut, forceZero);
+                if (typeof ab.data === "number" && ab.data > 0) {
+                    var cut = forceZero ? ab.data : Math.max(dmgAmount * 1.5, ab.data * shieldFracCut);
+                    ab.data = Math.max(0, ab.data - cut);
+                }
+            }
+        }
+    } catch (abErr) {}
+}
+
+function stripBossDefenses(unit) {
+    if (unit == null || unit.dead) return;
+    try {
+        if (StatusEffects.invincible != null && unit.hasEffect(StatusEffects.invincible)) unit.unapply(StatusEffects.invincible);
+    } catch (e) {}
+    try { if (unit.type != null && unit.type.killable === false) unit.type.killable = true; } catch (e2) {}
+}
+
+function lockEnemyRatchet(unit, newHp, newShield, isHardTarget) {
+    if (unit == null || unit.dead) return null;
+    var key = String(unit.id);
+    var rec = sovereignAntiRegen[key];
+    var hp = newHp != null ? newHp : reflectedHpValue(unit);
+    var sh = newShield != null ? newShield : Math.max(0, unit.shield || 0);
+    if (!rec) {
+        rec = { unit: unit, minHp: hp, minShield: sh,
+            hardLock: !!isHardTarget || isXiaoChenUnit(unit) || isModdedBossUnit(unit), expires: Time.time + 480 };
+        sovereignAntiRegen[key] = rec;
+    } else {
+        rec.unit = unit;
+        rec.minHp = Math.min(rec.minHp, hp);
+        rec.minShield = Math.min(rec.minShield, sh);
+        if (isHardTarget || isXiaoChenUnit(unit) || isModdedBossUnit(unit)) rec.hardLock = true;
+        rec.expires = Time.time + 480;
+    }
+    return rec;
+}
+
+function bypassDespondencyExcludeDelay(unit) {
+    if (unit == null) return;
+    try {
+        var cls = unit.getClass().getClassLoader().loadClass("flame.unit.empathy.EmpathyDamage");
+        var f = cls.getDeclaredField("excludeTime");
+        f.setAccessible(true);
+        var times = f.get(null);
+        // DespondencyUnit.remove() otherwise refuses removal for 30 seconds and restores trueHealth.
+        times.put(unit.id, Math.floor(Time.millis() / 1000) - 120);
+    } catch (e) {}
+}
+
+function forceAnnihilateUnit(unit) {
+    if (unit == null) return;
+    var key = String(unit.id);
+    sovereignExecStrikes[key] = (sovereignExecStrikes[key] || 0) + 1;
+    stripBossDefenses(unit);
+    erodeCustomBossInternals(unit, 1e12, 1.0, 1.0, true);
+    // Expire FlameOut's 30-second exclusion timer BEFORE kill/remove: DespondencyUnit.remove()
+    // otherwise restores trueHealth and refuses removal during that protection window.
+    bypassDespondencyExcludeDelay(unit);
+    try { unit.shield = 0; } catch (e0) {}
+    try { unit.health = 0; } catch (e1) {}
+    try { unit.damagePierce(Math.max(1e9, (unit.maxHealth || 1000) * 10)); } catch (e2) {}
+    try { unit.kill(); } catch (e3) {}
+    try { unit.destroy(); } catch (e4) {}
+    try { unit.dead = true; } catch (e5) {}
+    // Call remove even if kill() has already set dead=true.
+    try { unit.remove(); } catch (e6) {}
+    try { Groups.unit.remove(unit); } catch (e7) {}
+    try { Groups.all.remove(unit); } catch (e8) {}
+}
+
+// Despondency's sword is a custom DrawEntity (not a Bullet), so bullet interception cannot stop it.
+// Read DesSpearEntity.unit reflectively and remove every spear whose target is this Sovereign.
+function getDesSpearTargetField(obj) {
+    if (obj == null) return null;
+    var name;
+    try { name = String(obj.getClass().getName()); } catch (e) { return null; }
+    if (Object.prototype.hasOwnProperty.call(desSpearUnitFieldCache, name)) return desSpearUnitFieldCache[name];
+    var field = null;
+    try {
+        var cls = obj.getClass();
+        while (cls != null) {
+            try {
+                field = cls.getDeclaredField("unit");
+                field.setAccessible(true);
+                break;
+            } catch (inner) { cls = cls.getSuperclass(); }
+        }
+    } catch (e2) { field = null; }
+    desSpearUnitFieldCache[name] = field;
+    return field;
+}
+
+function purgeDespondencySpearsFor(sov) {
+    if (sov == null || Groups.all == null) return 0;
+    var doomed = [];
+    Groups.all.each(cons(function(ent) {
+        if (ent == null) return;
+        var cname;
+        try { cname = String(ent.getClass().getName()); } catch (e) { return; }
+        if (cname.indexOf("flame.entities.DesSpearEntity") === -1) return;
+        var field = getDesSpearTargetField(ent);
+        if (field == null) return;
+        try {
+            var target = field.get(ent);
+            if (target != null && (target === sov || target.id === sov.id)) doomed.push(ent);
+        } catch (e2) {}
+    }));
+    for (var i = 0; i < doomed.length; i++) {
+        try { doomed[i].remove(); } catch (e3) {}
+    }
+    return doomed.length;
+}
+
+function releaseSovereignWeapons(sov) {
+    if (sov == null || sov.mounts == null) return;
+    // Despondency's spear sets mount.shoot=false and pushes reload to full while pinning.
+    // Reset only mounts that were pushed to their full reload value by the spear.
+    for (var i = 0; i < sov.mounts.length; i++) {
+        var m = sov.mounts[i];
+        if (m == null || m.weapon == null) continue;
+        if (m.reload >= m.weapon.reload * 0.98) m.reload = 0;
+    }
+}
+
+// Uncap Sovereign's current-HP damage channel.
+var _hybridOrigCapBossCurrentHpDamage = capBossCurrentHpDamage;
+capBossCurrentHpDamage = function(unit, rawDmg, sourceBuild) {
+    if (isSovereignUnit(sourceBuild)) return rawDmg;
+    return _hybridOrigCapBossCurrentHpDamage(unit, rawDmg, sourceBuild);
+};
+
+// Three channels: Mindustry damage pipeline, direct HP/shield subtraction, and reflected custom HP fields.
+var _hybridOrigDealVoidTrueDamage = dealVoidTrueDamage;
+dealVoidTrueDamage = function(unit, amount, sourceBuild) {
+    if (!isSovereignUnit(sourceBuild)) return _hybridOrigDealVoidTrueDamage(unit, amount, sourceBuild);
+    if (inVoidDotCall || unit == null || unit.dead || amount <= 0) return;
+    inVoidDotCall = true;
+    try {
+        markSovereignVictim(unit, sourceBuild);
+        stripBossDefenses(unit);
+        unit.hitTime = 1.0;
+        var xiao = isXiaoChenUnit(unit);
+        var maxHp = Math.max(1, unit.maxHealth || (unit.type != null ? unit.type.health : 1000));
+        var frac = Mathf.clamp(amount / maxHp, 0.0005, 0.35);
+
+        var hpBefore = unit.health;
+        try { unit.damagePierce(amount); }
+        catch (pipeErr) { try { unit.damage(amount); } catch (pipeErr2) {} }
+        var dealtByPipe = Math.max(0, hpBefore - unit.health);
+
+        if (unit.shield > 0) {
+            var shShred = Math.max(amount * 1.25, unit.shield * (xiao ? 0.12 : 0.08));
+            unit.shield = Math.max(0, unit.shield - shShred);
+            unit.shieldAlpha = 1.0;
+        }
+        var targetHpDrop = unit.shield > 0 ? amount * (xiao ? 0.75 : 0.55) : amount;
+        var extraDirect = Math.max(0, targetHpDrop - dealtByPipe);
+        var nextHp = Math.max(0, unit.health - extraDirect);
+        var rec = lockEnemyRatchet(unit, nextHp, unit.shield, xiao || isModdedBossUnit(unit));
+        unit.health = rec != null ? Math.max(0, rec.minHp) : nextHp;
+
+        erodeCustomBossInternals(unit, amount, frac, Math.max(frac * 1.6, 0.04), false);
+        var effectiveHp = reflectedHpValue(unit);
+        if (effectiveHp <= 0 || unit.health <= 0) forceAnnihilateUnit(unit);
+        checkSovereignKillSteal(unit, sourceBuild);
+    } finally {
+        inVoidDotCall = false;
+    }
+};
+
+var _hybridOrigTryExecuteUnit = tryExecuteUnit;
+tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
+    if (!isSovereignUnit(sourceBuild)) return _hybridOrigTryExecuteUnit(unit, execPct, sourceBuild, chainDepth);
+    if (unit == null || unit.dead || unit.maxHealth <= 0) return false;
+    var minExec = isXiaoChenUnit(unit) ? 0.32 : 0.26;
+    var effectiveExec = Math.min(0.45, Math.max(minExec, execPct));
+    if (reflectedHpValue(unit) <= unit.maxHealth * effectiveExec) {
+        var ux = unit.x, uy = unit.y, uSize = unit.hitSize || 24;
+        var depth = chainDepth || 0, uid = unit.id;
+        if (!Vars.headless) {
+            executeEffect.at(ux, uy, uSize);
+            Effect.shake(Math.min(18, 9 + uSize * 0.06), 30, ux, uy);
+            executeSfx.at(ux, uy, Mathf.random(0.94, 1.08), depth > 0 ? 0.75 : 1.0);
+        }
+        delete unitDots[String(uid)];
+        var ownerTeam = null, snap = null;
+        if (isEntityAlive(sourceBuild)) {
+            ownerTeam = sourceBuild.team;
+            var st = getTurretState(sourceBuild);
+            if (st) {
+                st.executes += 1;
+                addHitStacks(sourceBuild, 3);
+                siphonSovereign(sourceBuild, sourceBuild.maxHealth * 0.08, SOVEREIGN_BASE_SHIELD * 0.10, ux, uy, 1.0);
+                snap = computeScalingStats(st, sourceBuild);
+                if (snap.tier >= 3) st.frenzyTimer = 180;
+            }
+        }
+        stealStatsFromVictim(unit, sourceBuild);
+        if (depth === 0 && ownerTeam != null) spawnSovereignCleaveZone(sourceBuild, ownerTeam, ux, uy, 260, 34, true, uid);
+        lockEnemyRatchet(unit, 0, 0, true);
+        forceAnnihilateUnit(unit);
+        triggerExecuteNova(ux, uy, uid, false, ownerTeam, snap, sourceBuild, depth);
+        return true;
+    }
+    return false;
+};
+
+siphonSovereign = function(sourceBuild, hullHeal, shieldHeal, fromX, fromY, chance) {
+    if (!isSovereignUnit(sourceBuild) || !isEntityAlive(sourceBuild)) return;
+    var st = getStolenStats(sourceBuild);
+    var shieldCap = SOVEREIGN_BASE_SHIELD + (st ? st.shield : 0);
+    var scaledHull = Math.max(hullHeal, sourceBuild.maxHealth * 0.012);
+    var scaledShield = Math.max(shieldHeal, shieldCap * 0.018);
+    if (scaledHull > 0 && sourceBuild.health < sourceBuild.maxHealth) {
+        sourceBuild.health = Math.min(sourceBuild.maxHealth, sourceBuild.health + scaledHull);
+        var gs = sovereignGuardState[String(sourceBuild.id)];
+        if (gs) gs.trueHp = Math.min(sourceBuild.maxHealth, Math.max(gs.trueHp, sourceBuild.health));
+    }
+    if (scaledShield > 0) sourceBuild.shield = Math.min(shieldCap, sourceBuild.shield + scaledShield);
+    if (!Vars.headless && fromX != null && fromY != null && Mathf.chance(chance != null ? chance : 0.65) && canPlayVfx("siphon", 6)) {
+        var rot = sourceBuild.rotation - 90;
+        var coreX = sourceBuild.x + Angles.trnsx(rot, 0, -40.25);
+        var coreY = sourceBuild.y + Angles.trnsy(rot, 0, -40.25);
+        voidSiphonBeamFx.at(fromX, fromY, 0, COL_VOID_BRIGHT, { x: coreX, y: coreY });
+    }
+};
+
+// Global anti-regen ratchet, boss scan, and automatic hybrid Void DoT.
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying()) return;
+    var dt = Time.delta;
+    if (dt <= 0) return;
+
+    var expire = [];
+    for (var key in sovereignAntiRegen) {
+        if (!Object.prototype.hasOwnProperty.call(sovereignAntiRegen, key)) continue;
+        var rec = sovereignAntiRegen[key];
+        if (!rec || !isEntityAlive(rec.unit) || Time.time > rec.expires) { expire.push(key); continue; }
+        var u = rec.unit;
+        if (rec.hardLock) stripBossDefenses(u);
+        var curHp = reflectedHpValue(u);
+        var leak = rec.hardLock ? 0.0 : 0.05;
+        if (curHp > rec.minHp) {
+            var healed = curHp - rec.minHp;
+            var next = rec.minHp + healed * leak;
+            u.health = Math.min(u.health, next);
+            if (rec.hardLock) erodeCustomBossInternals(u, healed, 0.01, 0.02, false);
+        }
+        rec.minHp = Math.min(rec.minHp, reflectedHpValue(u));
+        var curSh = Math.max(0, u.shield || 0);
+        if (curSh > rec.minShield) u.shield = rec.minShield + (curSh - rec.minShield) * leak;
+        rec.minShield = Math.min(rec.minShield, Math.max(0, u.shield || 0));
+        if (rec.minHp <= 0 || reflectedHpValue(u) <= 0) {
+            forceAnnihilateUnit(u);
+            if (!isEntityAlive(u)) expire.push(key);
+        }
+    }
+    for (var i = 0; i < expire.length; i++) delete sovereignAntiRegen[expire[i]];
+
+    var liveSovs = [];
+    Groups.unit.each(cons(function(u) { if (isSovereignUnit(u) && isEntityAlive(u)) liveSovs.push(u); }));
+    for (var si = 0; si < liveSovs.length; si++) {
+        var sov = liveSovs[si];
+        var sk = String(sov.id);
+        var gs = sovereignGuardState[sk];
+        if (!gs) continue;
+
+        // Hard counter to Despondency's pinning sword: it is a DrawEntity, not a bullet.
+        var purgedSpears = purgeDespondencySpearsFor(sov);
+        if (purgedSpears > 0) releaseSovereignWeapons(sov);
+
+        gs.dominionCleaveCd = (gs.dominionCleaveCd || 0) - dt;
+        var st = getTurretState(sov);
+        var snap = computeScalingStats(st, sov);
+        var lockedTarget = null;
+        var bestDist = 1650;
+
+        Groups.unit.each(cons(function(e) {
+            if (e == null || e.dead || e.team === sov.team || !isEntityAlive(e)) return;
+            var dist = Mathf.dst(sov.x, sov.y, e.x, e.y);
+            if (dist > 1650 || !isModdedBossUnit(e)) return;
+            if (isCreateDespondency(e) || lockedTarget == null || (!isCreateDespondency(lockedTarget) && dist < bestDist)) {
+                lockedTarget = e;
+                bestDist = dist;
+            }
+            applyVoidStacks(e, snap, 1.8, 0.06, 320, 1);
+            var eCheat = getEndCheatState(e);
+            var eMax = eCheat != null ? readEndTrueMaxHealth(eCheat, e) : Math.max(1, e.maxHealth || (e.type != null ? e.type.health : 1000));
+            var pct = isCreateDespondency(e) ? 0.18 : (eCheat != null ? 0.065 : 0.05);
+            var stolenDominion = getStolenStats(sov);
+            var statScale = 1.0 + Math.min(2.0, (stolenDominion ? stolenDominion.dmgBonus : 0) * 0.35);
+            dealVoidTrueDamage(e, eMax * pct * statScale * (dt / 60), sov);
+            if (!e.dead) tryExecuteUnit(e, Math.max(0.32, snap.executePct + 0.08), sov, 0);
+        }));
+
+        if (lockedTarget != null && isEntityAlive(lockedTarget) && gs.dominionCleaveCd <= 0) {
+            gs.dominionCleaveCd = 96;
+            var lx = lockedTarget.x, ly = lockedTarget.y;
+            var ang = Angles.angle(sov.x, sov.y, lx, ly);
+            if (!Vars.headless) worldCleaverStrikeFx.at(lx, ly, ang + 38, COL_APEX_GOLD, {
+                len: Math.max(260, (lockedTarget.hitSize || 40) * 5.0), flash: true
+            });
+            var lockedCheat = getEndCheatState(lockedTarget);
+            var lockedMaxHp = lockedCheat != null ? readEndTrueMaxHealth(lockedCheat, lockedTarget) : Math.max(1, lockedTarget.maxHealth);
+            var lockedStolen = getStolenStats(sov);
+            var lockedScale = 1.0 + Math.min(2.0, (lockedStolen ? lockedStolen.dmgBonus : 0) * 0.35);
+            var burstPct = isCreateDespondency(lockedTarget) ? 0.08 : 0.03;
+            dealVoidTrueDamage(lockedTarget, Math.max(12000, lockedMaxHp * burstPct * lockedScale), sov);
+            siphonSovereign(sov, sov.maxHealth * 0.025, SOVEREIGN_BASE_SHIELD * 0.03, lx, ly, 1.0);
+            addHitStacks(sov, 4);
+            if (!lockedTarget.dead) tryExecuteUnit(lockedTarget, Math.max(0.32, snap.executePct + 0.08), sov, 0);
+        }
+    }
+});
+
+triggerSternDisruptPulse = function(b) {
+    if (b == null || b.team == null) return;
+    var bx = b.x, by = b.y, team = b.team;
+    var fromSov = isSovereignUnit(b.owner);
+    var snap = fromSov ? computeScalingStats(getTurretState(b.owner), b.owner) : null;
+    Units.nearbyEnemies(team, bx, by, 120, cons(function(u) {
+        if (u == null || u.dead) return;
+        u.apply(sovereignDisruptStatus, 300);
+        stripBossDefenses(u);
+        if (fromSov && snap) {
+            applyVoidStacks(u, snap, 1.2, 0.02, 260, 1);
+            dealVoidTrueDamage(u, Math.max(8000, u.maxHealth * 0.02), b.owner);
+        }
+    }));
+    var intercepted = 0;
+    Groups.bullet.intersect(bx - 130, by - 130, 260, 260, cons(function(eb) {
+        if (intercepted >= 10 || eb == null || eb.team === team) return;
+        if (Mathf.dst(bx, by, eb.x, eb.y) > 130) return;
+        intercepted++;
+        if (!Vars.headless && intercepted <= 4) sternInterceptArcFx.at(bx, by, 0, COL_VOID_BRIGHT, { x: eb.x, y: eb.y });
+        eb.remove();
+    }));
+};
+
+// Raised boss-assimilation ceilings from the supplied override.
+stealStatsFromVictim = function(victim, explicitSovereign) {
+    if (victim == null || !(victim instanceof Unit)) return false;
+    var vid = String(victim.id);
+    if (stolenVictims[vid]) return false;
+    var rec = lastSovereignHit[vid];
+    delete lastSovereignHit[vid];
+    var sov = isSovereignUnit(explicitSovereign) ? explicitSovereign : null;
+    if (sov == null && rec != null && isSovereignUnit(rec.sov) && (Time.time - rec.time) <= 600) sov = rec.sov;
+    if (!isEntityAlive(sov) || victim.team === sov.team || victim.id === sov.id) return false;
+    var st = getStolenStats(sov);
+    if (!st) return false;
+    stolenVictims[vid] = true;
+
+    var vMaxHp = Math.max(1, victim.maxHealth || (victim.type != null ? victim.type.health : 100));
+    var vArmor = Math.max(0, victim.armor || (victim.type != null ? victim.type.armor : 0));
+    var vShield = Math.max(0, victim.shield || 0);
+    var gainHp = 0, gainArmor = 0, gainShield = 0, gainDmg = 0, gainReload = 0, gainSpeed = 0;
+    var bonusStacks = 0, isPctBoss = false;
+
+    if (vMaxHp < 450) {
+        gainHp = 600; gainArmor = 0.6; gainShield = 400; gainDmg = 0.005; gainReload = 0.003; gainSpeed = 0.001;
+    } else if (vMaxHp < 1500) {
+        gainHp = 1500; gainArmor = 1.2; gainShield = 900; gainDmg = 0.01; gainReload = 0.005; gainSpeed = 0.002;
+    } else if (vMaxHp < 4000) {
+        gainHp = 3200; gainArmor = 2.4; gainShield = 1800; gainDmg = 0.02; gainReload = 0.009; gainSpeed = 0.003;
+    } else if (vMaxHp < 50000) {
+        isPctBoss = true; gainHp = vMaxHp * 0.16; gainArmor = Math.max(5, vArmor * 0.14);
+        gainShield = Math.max(vMaxHp * 0.1, vShield * 0.16); gainDmg = 0.07; gainReload = 0.035; gainSpeed = 0.01; bonusStacks = 8;
+    } else if (vMaxHp < 500000) {
+        isPctBoss = true; gainHp = vMaxHp * 0.18; gainArmor = Math.max(12, vArmor * 0.16);
+        gainShield = Math.max(vMaxHp * 0.12, vShield * 0.18); gainDmg = 0.15; gainReload = 0.07; gainSpeed = 0.02; bonusStacks = 18;
+    } else {
+        isPctBoss = true; gainHp = vMaxHp * 0.25; gainArmor = Math.max(40, vArmor * 0.22);
+        gainShield = Math.max(vMaxHp * 0.18, vShield * 0.25); gainDmg = 0.40; gainReload = 0.15; gainSpeed = 0.05; bonusStacks = 60;
+    }
+
+    st.kills += 1;
+    if (isPctBoss) st.bossKills += 1;
+    st.hp = Math.min(200000000, st.hp + gainHp);
+    st.armor = Math.min(5000, st.armor + gainArmor);
+    st.shield = Math.min(100000000, st.shield + gainShield);
+    st.dmgBonus = Math.min(40.0, st.dmgBonus + gainDmg);
+    st.reloadBonus = Math.min(3.5, st.reloadBonus + gainReload);
+    st.speedBonus = Math.min(0.75, st.speedBonus + gainSpeed);
+
+    sov.maxHealth = SOVEREIGN_BASE_HP + st.hp;
+    sov.health = Math.min(sov.maxHealth, sov.health + gainHp);
+    var gs = sovereignGuardState[String(sov.id)];
+    if (gs) gs.trueHp = Math.min(sov.maxHealth, Math.max(gs.trueHp + gainHp, sov.health));
+    sov.armor = SOVEREIGN_BASE_ARMOR + st.armor;
+    sov.shield = Math.min(SOVEREIGN_BASE_SHIELD + st.shield, sov.shield + gainShield);
+    if (bonusStacks > 0) addHitStacks(sov, bonusStacks);
+
+    if (!Vars.headless) {
+        var rot = sov.rotation - 90;
+        var coreX = sov.x + Angles.trnsx(rot, 0, -40.25);
+        var coreY = sov.y + Angles.trnsy(rot, 0, -40.25);
+        statStealSoulFx.at(victim.x, victim.y, 0, isPctBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, { x: coreX, y: coreY, boss: isPctBoss });
+        if (isPctBoss || st.kills % 5 === 0) statStealCrownFx.at(coreX, coreY, 0, isPctBoss ? COL_APEX_GOLD : COL_VOID_BRIGHT, { boss: isPctBoss });
+        if (isPctBoss) {
+            Effect.shake(7, 20, coreX, coreY);
+            voidPulseSfx.at(coreX, coreY, 1.15, 0.85);
+        }
+    }
+    return true;
+};
+
+ancientSovereign.constructor = prov(function() {
+    return extend(UnitEntity, {
+        update: function() {
+            var k = String(this.id);
+            var stolen = getStolenStats(this);
+            var targetMaxHp = SOVEREIGN_BASE_HP + (stolen ? stolen.hp : 0);
+            if (isNaN(this.maxHealth) || !isFinite(this.maxHealth) || this.maxHealth < targetMaxHp) this.maxHealth = targetMaxHp;
+
+            var gs = sovereignGuardState[k];
+            if (!gs) {
+                var initHp = (isNaN(this.health) || !isFinite(this.health) || this.health <= 0) ? this.maxHealth : this.health;
+                gs = {
+                    trueHp: initHp,
+                    allowRemove: false,
+                    interceptCd: 0,
+                    dominionCleaveCd: 30,
+                    // Cache base multipliers once; do not compound bonuses every update tick.
+                    baseDamageMultiplier: (isNaN(this.damageMultiplier) || !isFinite(this.damageMultiplier)) ? 1.0 : this.damageMultiplier,
+                    baseReloadMultiplier: (isNaN(this.reloadMultiplier) || !isFinite(this.reloadMultiplier)) ? 1.0 : this.reloadMultiplier,
+                    baseSpeedMultiplier: (isNaN(this.speedMultiplier) || !isFinite(this.speedMultiplier)) ? 1.0 : this.speedMultiplier
+                };
+                sovereignGuardState[k] = gs;
+            }
+
+            var aegisCap = Math.max(25000, this.maxHealth * 0.014);
+            var perHitCap = Math.max(2000, this.maxHealth * 0.0025);
+            var a = sovereignAegis[k];
+            if (a == null) a = aegisCap;
+            a = Math.min(aegisCap, a + (aegisCap / 60) * Time.delta);
+            sovereignAegis[k] = a;
+
+            var reconcileTrueHp = function(self) {
+                if (isNaN(self.health) || !isFinite(self.health)) self.health = Math.max(1, gs.trueHp);
+                if (self.health < gs.trueHp) {
+                    var bypass = gs.trueHp - self.health;
+                    var rem = sovereignAegis[k] != null ? sovereignAegis[k] : 0;
+                    var allowed = Math.min(rem, Math.min(bypass, perHitCap));
+                    sovereignAegis[k] = Math.max(0, rem - allowed);
+                    gs.trueHp = Math.max(0, gs.trueHp - allowed);
+                    self.health = gs.trueHp;
+                    sovereignLastCombat[k] = Time.time;
+                } else if (self.health > gs.trueHp) {
+                    gs.trueHp = Math.min(self.maxHealth, self.health);
+                }
+                gs.trueHp = Math.min(self.maxHealth, Math.max(0, gs.trueHp));
+                if (gs.trueHp > 0 && self.dead) self.dead = false;
+            };
+
+            for (var si = 0; si < sovereignHarmfulStatuses.length; si++) {
+                var hst = sovereignHarmfulStatuses[si];
+                if (hst != null && this.hasEffect(hst)) this.unapply(hst);
+            }
+
+            purgeDespondencySpearsFor(this);
+            reconcileTrueHp(this);
+            this.super$update();
+            purgeDespondencySpearsFor(this);
+            reconcileTrueHp(this);
+
+            // Smooth thruster trails.
+            if (!Vars.headless) {
+                var trSet = sovereignTrails[k];
+                if (!trSet) {
+                    trSet = {
+                        center: new Trail(22),
+                        prongL: new Trail(28),
+                        prongR: new Trail(28),
+                        nacelleL: new Trail(18),
+                        nacelleR: new Trail(18)
+                    };
+                    sovereignTrails[k] = trSet;
+                }
+                var tRot = this.rotation - 90;
+                var maxSpd2 = Math.max(0.05, this.type.speed);
+                var spdW = Mathf.clamp(Math.sqrt(this.vel.len2()) / maxSpd2, 0, 1) * this.elevation;
+                if (spdW > 0.08) {
+                    trSet.center.update(this.x + Angles.trnsx(tRot, 0, -222.0), this.y + Angles.trnsy(tRot, 0, -222.0), spdW);
+                    trSet.prongL.update(this.x + Angles.trnsx(tRot, -31.5, -231.5), this.y + Angles.trnsy(tRot, -31.5, -231.5), spdW);
+                    trSet.prongR.update(this.x + Angles.trnsx(tRot, 31.5, -231.5), this.y + Angles.trnsy(tRot, 31.5, -231.5), spdW);
+                    trSet.nacelleL.update(this.x + Angles.trnsx(tRot, -53.5, -215.5), this.y + Angles.trnsy(tRot, -53.5, -215.5), spdW);
+                    trSet.nacelleR.update(this.x + Angles.trnsx(tRot, 53.5, -215.5), this.y + Angles.trnsy(tRot, 53.5, -215.5), spdW);
+                } else {
+                    trSet.center.shorten();
+                    trSet.prongL.shorten();
+                    trSet.prongR.shorten();
+                    trSet.nacelleL.shorten();
+                    trSet.nacelleR.shorten();
+                }
+            }
+
+            // Apply stolen stats using cached base multipliers (no per-tick exponential growth).
+            var shieldCap = SOVEREIGN_BASE_SHIELD + (stolen ? stolen.shield : 0);
+            if (stolen) {
+                this.maxHealth = SOVEREIGN_BASE_HP + stolen.hp;
+                this.armor = SOVEREIGN_BASE_ARMOR + stolen.armor;
+                this.damageMultiplier = gs.baseDamageMultiplier * (1.0 + stolen.dmgBonus);
+                this.reloadMultiplier = gs.baseReloadMultiplier * (1.0 + stolen.reloadBonus);
+                this.speedMultiplier = gs.baseSpeedMultiplier * (1.0 + stolen.speedBonus);
+            }
+            if (!this.dead && gs.trueHp > 0) {
+                if (this.health < this.maxHealth) {
+                    var regen = this.maxHealth * 0.011 * (Time.delta / 60);
+                    gs.trueHp = Math.min(this.maxHealth, gs.trueHp + regen);
+                    this.health = gs.trueHp;
+                }
+                if (isNaN(this.shield) || !isFinite(this.shield) || this.shield < 0) this.shield = 0;
+                if (this.shield < shieldCap) this.shield = Math.min(shieldCap, this.shield + shieldCap * 0.03 * (Time.delta / 60));
+            }
+
+            // 320 wu omni-bullet vaporizer aura.
+            gs.interceptCd = (gs.interceptCd || 0) - Time.delta;
+            if (gs.interceptCd <= 0 && !this.dead) {
+                gs.interceptCd = 6;
+                var sx0 = this.x;
+                var sy0 = this.y;
+                var myTeam0 = this.team;
+                var zapped = 0;
+                Groups.bullet.intersect(sx0 - 320, sy0 - 320, 640, 640, cons(function(eb) {
+                    if (zapped >= 14 || eb == null || eb.team === myTeam0) return;
+                    if (Mathf.dst(sx0, sy0, eb.x, eb.y) > 320) return;
+                    zapped++;
+                    if (!Vars.headless && zapped <= 2) sternInterceptArcFx.at(sx0, sy0, 0, COL_ANCIENT_GOLD, { x: eb.x, y: eb.y });
+                    eb.remove();
+                }));
+            }
+
+            // Signature Void Singularity shockwave pulse.
+            var ps = sovereignPulse[k];
+            if (!ps) {
+                ps = { cd: 45, charging: 0 };
+                sovereignPulse[k] = ps;
+            }
+            if (ps.charging > 0) {
+                ps.charging -= Time.delta;
+                if (ps.charging <= 0) {
+                    ps.charging = 0;
+                    ps.cd = 270;
+                    var rot = this.rotation - 90;
+                    var sx = this.x + Angles.trnsx(rot, 0, -151.9);
+                    var sy = this.y + Angles.trnsy(rot, 0, -151.9);
+                    var pulseRad = 1050;
+
+                    if (!Vars.headless) {
+                        voidSingularityShockwaveFx.at(sx, sy, 680);
+                        Effect.shake(12, 34, sx, sy);
+                        playLayeredSfx(sx, sy, voidPulseSfx, 1.0, 1.0, null, 1, 0);
+                    }
+
+                    var st = getTurretState(this);
+                    var snap = computeScalingStats(st, this);
+                    var dmgScale = 1.0 + (stolen ? stolen.dmgBonus : 0);
+                    var caught = [];
+                    var selfUnit = this;
+                    Groups.unit.each(cons(function(other) {
+                        if (other != null && !other.dead && other.team !== selfUnit.team && other.id !== selfUnit.id &&
+                            Mathf.dst(sx, sy, other.x, other.y) <= pulseRad) caught.push(other);
+                    }));
+                    for (var i = 0; i < caught.length; i++) {
+                        var v = caught[i];
+                        if (v.dead) continue;
+                        markSovereignVictim(v, this);
+                        stripBossDefenses(v);
+                        var vCheat = getEndCheatState(v);
+                        if (v.shield > 0 && vCheat == null) {
+                            var sh = Math.max(20000 * dmgScale, v.shield * 0.28);
+                            v.shield = Math.max(0, v.shield - sh);
+                            v.shieldAlpha = 1.0;
+                        }
+                        var vMaxAuth = vCheat != null ? readEndTrueMaxHealth(vCheat, v) : Math.max(1, v.maxHealth);
+                        var pctTrue = Math.max(12000 * dmgScale, vMaxAuth * (isCreateDespondency(v) ? 0.10 : 0.14));
+                        dealVoidTrueDamage(v, pctTrue, this);
+                        checkSovereignKillSteal(v, this);
+                        if (!v.dead) {
+                            var ang = Angles.angle(sx, sy, v.x, v.y);
+                            v.impulse(Angles.trnsx(ang, 520), Angles.trnsy(ang, 520));
+                            var vdot = applyVoidStacks(v, snap, 1.8, 0.05, 360, 4);
+                            if (vdot) tryExecuteUnit(v, vdot.execPct, this, 0);
+                        }
+                    }
+
+                    var caughtBuilds = [];
+                    if (Vars.indexer != null) {
+                        var myTeam = this.team;
+                        Vars.indexer.eachBlock(null, sx, sy, 680, boolf(function(bl) {
+                            return bl != null && bl.team !== myTeam && !bl.dead && bl.isValid() && bl.maxHealth >= 300;
+                        }), cons(function(bl) {
+                            if (caughtBuilds.length < 10) caughtBuilds.push(bl);
+                        }));
+                    }
+                    for (var bi = 0; bi < caughtBuilds.length; bi++) {
+                        var bv = caughtBuilds[bi];
+                        if (bv.dead || !bv.isValid()) continue;
+                        var bMult = isCoreBuild(bv) ? 0.35 : 1.0;
+                        dealVoidTrueDamageToBuilding(bv, 6000 * dmgScale * bMult, this);
+                        if (!bv.dead && bv.isValid()) applyVoidToBuilding(bv, snap, 1.5, 0.04, 280, 2);
+                    }
+
+                    var totalCaught = caught.length + caughtBuilds.length;
+                    if (totalCaught > 0) {
+                        addHitStacks(this, Math.min(8, totalCaught * 2));
+                        siphonSovereign(this, this.maxHealth * 0.04, shieldCap * 0.06);
+                    }
+                }
+            } else {
+                ps.cd = Math.max(0, ps.cd - Time.delta);
+                if (ps.cd <= 0 && !this.dead) {
+                    var foundEnemy = false;
+                    var selfU = this;
+                    Groups.unit.each(cons(function(other) {
+                        if (!foundEnemy && other != null && !other.dead && other.team !== selfU.team && other.id !== selfU.id &&
+                            Mathf.dst(selfU.x, selfU.y, other.x, other.y) <= 1050) foundEnemy = true;
+                    }));
+                    if (foundEnemy) {
+                        ps.charging = 24;
+                        var r2 = this.rotation - 90;
+                        var ex = this.x + Angles.trnsx(r2, 0, -151.9);
+                        var ey = this.y + Angles.trnsy(r2, 0, -151.9);
+                        if (!Vars.headless) {
+                            voidPulseChargeFx.at(ex, ey);
+                            playLayeredSfx(ex, ey, lanceChargeSfx, 0.78, 0.9, null, 1, 0);
+                        }
+                    } else {
+                        ps.cd = 15;
+                    }
+                }
+            }
+        },
+
+        rawDamage: function(amount) {
+            if (isNaN(amount) || !isFinite(amount) || amount <= 0) return;
+            var k = String(this.id);
+            var gs = sovereignGuardState[k];
+            var aegisCap = Math.max(25000, this.maxHealth * 0.014);
+            var perHitCap = Math.max(2000, this.maxHealth * 0.0025);
+            var a = sovereignAegis[k];
+            if (a == null) a = aegisCap;
+            var capped = Math.min(amount, perHitCap);
+            var allowed = Math.min(a, capped);
+            sovereignAegis[k] = Math.max(0, a - allowed);
+            if (allowed > 0) {
+                sovereignLastCombat[k] = Time.time;
+                if (gs) gs.trueHp = Math.max(0, gs.trueHp - allowed);
+                this.super$rawDamage(allowed);
+            }
+        },
+
+        kill: function() {
+            var k = String(this.id);
+            var gs = sovereignGuardState[k];
+                // v2.24.8: Despondency's final blow leaves health below zero
+                if (gs && this.health < 0 && isBeingExecuted(this)) {
+                    gs.trueHp = 0;
+                    gs.allowRemove = true;
+                }
+            if (Vars.state != null && Vars.state.isPlaying() && gs && gs.trueHp > 0) {
+                this.rawDamage(this.maxHealth * 0.0025);
+                this.health = Math.max(1, gs.trueHp);
+                this.dead = false;
+                return;
+            }
+            if (gs) gs.allowRemove = true;
+            this.elevation = 0;
+            this.super$kill();
+        },
+
+        destroy: function() {
+            var k = String(this.id);
+            var gs = sovereignGuardState[k];
+            if (Vars.state != null && Vars.state.isPlaying() && gs && gs.trueHp > 0) {
+                this.rawDamage(this.maxHealth * 0.0025);
+                this.health = Math.max(1, gs.trueHp);
+                this.dead = false;
+                return;
+            }
+            if (gs) gs.allowRemove = true;
+            this.super$destroy();
+        },
+
+        remove: function() {
+            var k = String(this.id);
+            var gs = sovereignGuardState[k];
+            if (Vars.state != null && Vars.state.isPlaying() && !this.dead && gs && gs.trueHp > 0 && !gs.allowRemove) {
+                this.health = Math.max(1, gs.trueHp);
+                this.dead = false;
+                return;
+            }
+            this.super$remove();
+        }
+    });
+});
+
+// End of Create-mod / God-Slayer override.
+
+
+// ============================================================================
+// v2.24.4 — CREATE ENDCHEAT GODSLAYER BRIDGE
+// Uses Create's supported EndCheatState API. No writes to its private trueHealth
+// field and no attempt to bypass its native revive/death lifecycle.
+// ============================================================================
+var CREATE_END_CHEAT_CLASS_NAME = "zzw.content.units.anticheat.EndCheatState";
+var CREATE_DESPONDENCY_CLASS_NAME = "zzw.content.units.flame.unit.DespondencyUnit";
+var createEndCheatFieldCache = {};
+var createEndCheatMethodCache = {};
+var sovereignEndRatchet = {};
+
+function classHierarchyContainsName(cls, targetName) {
+    var cur = cls;
+    while (cur != null) {
+        var name;
+        try { name = String(cur.getName()); } catch (e) { break; }
+        if (name === targetName) return true;
+        if (name === "java.lang.Object") break;
+        try { cur = cur.getSuperclass(); } catch (e2) { break; }
+    }
+    return false;
+}
+
+function isCreateDespondency(unit) {
+    if (unit == null) return false;
+    try {
+        if (classHierarchyContainsName(unit.getClass(), CREATE_DESPONDENCY_CLASS_NAME)) return true;
+    } catch (e) {}
+    return isXiaoChenUnit(unit);
+}
+
+function getCreateEndCheatField(cls) {
+    if (cls == null) return null;
+    var clsName;
+    try { clsName = String(cls.getName()); } catch (e) { return null; }
+    if (Object.prototype.hasOwnProperty.call(createEndCheatFieldCache, clsName)) {
+        return createEndCheatFieldCache[clsName] || null;
+    }
+    var found = null;
+    var cur = cls;
+    while (cur != null) {
+        var name;
+        try { name = String(cur.getName()); } catch (e2) { break; }
+        if (name.indexOf("mindustry.gen.") === 0 || name.indexOf("java.") === 0) break;
+        try {
+            var field = cur.getDeclaredField("cheat");
+            if (field != null && String(field.getType().getName()) === CREATE_END_CHEAT_CLASS_NAME) {
+                field.setAccessible(true);
+                found = field;
+                break;
+            }
+        } catch (noField) {}
+        try { cur = cur.getSuperclass(); } catch (e3) { break; }
+    }
+    createEndCheatFieldCache[clsName] = found || false;
+    return found;
+}
+
+function getEndCheatState(unit) {
+    if (unit == null) return null;
+    try {
+        var field = getCreateEndCheatField(unit.getClass());
+        return field != null ? field.get(unit) : null;
+    } catch (e) {
+        return null;
+    }
+}
+
+function getCreateEndCheatMethod(cheat, methodName, parameterTypes) {
+    if (cheat == null) return null;
+    var key = String(cheat.getClass().getName()) + "#" + methodName;
+    if (Object.prototype.hasOwnProperty.call(createEndCheatMethodCache, key)) {
+        return createEndCheatMethodCache[key] || null;
+    }
+    var method = null;
+    try {
+        method = parameterTypes && parameterTypes.length
+            ? cheat.getClass().getMethod(methodName, parameterTypes)
+            : cheat.getClass().getMethod(methodName);
+        if (method != null) method.setAccessible(true);
+    } catch (e) {}
+    createEndCheatMethodCache[key] = method || false;
+    return method;
+}
+
+function invokeEndCheatSubtract(cheat, unit, amount) {
+    if (cheat == null || unit == null || !(amount > 0) || !isFinite(amount)) return false;
+    try {
+        cheat.subtract(unit, amount);
+        return true;
+    } catch (directError) {
+        try {
+            var method = getCreateEndCheatMethod(cheat, "subtract", [Unit, java.lang.Float.TYPE]);
+            if (method != null) {
+                method.invoke(cheat, [unit, new java.lang.Float(amount)]);
+                return true;
+            }
+        } catch (reflectError) {}
+    }
+    return false;
+}
+
+function readEndTrueHealth(cheat, unit) {
+    if (cheat != null) {
+        try {
+            var value = Number(cheat.trueHealth());
+            if (isFinite(value)) return value;
+        } catch (directError) {
+            try {
+                var method = getCreateEndCheatMethod(cheat, "trueHealth", null);
+                if (method != null) {
+                    var reflected = Number(method.invoke(cheat));
+                    if (isFinite(reflected)) return reflected;
+                }
+            } catch (reflectError) {}
+        }
+    }
+    return unit != null ? unit.health : 0;
+}
+
+function readEndTrueMaxHealth(cheat, unit) {
+    if (cheat != null) {
+        try {
+            var value = Number(cheat.trueMaxHealth());
+            if (isFinite(value) && value > 0) return value;
+        } catch (directError) {
+            try {
+                var method = getCreateEndCheatMethod(cheat, "trueMaxHealth", null);
+                if (method != null) {
+                    var reflected = Number(method.invoke(cheat));
+                    if (isFinite(reflected) && reflected > 0) return reflected;
+                }
+            } catch (reflectError) {}
+        }
+    }
+    return Math.max(1, unit != null && unit.maxHealth > 0 ? unit.maxHealth :
+        (unit != null && unit.type != null ? unit.type.health : 1000));
+}
+
+function readEndRevivesUsed(cheat) {
+    if (cheat == null) return 0;
+    try { return Number(cheat.revivesUsed()) || 0; } catch (directError) {
+        try {
+            var method = getCreateEndCheatMethod(cheat, "revivesUsed", null);
+            return method != null ? (Number(method.invoke(cheat)) || 0) : 0;
+        } catch (reflectError) {}
+    }
+    return 0;
+}
+
+function readEndReviveLimit(cheat, unit) {
+    if (cheat == null || unit == null) return 0;
+    try { return Number(cheat.reviveLimit(unit)) || 0; } catch (directError) {
+        try {
+            var method = getCreateEndCheatMethod(cheat, "reviveLimit", [Unit]);
+            return method != null ? (Number(method.invoke(cheat, [unit])) || 0) : 0;
+        } catch (reflectError) {}
+    }
+    return 0;
+}
+
+function updateEndCheatRatchet(unit, cheat) {
+    if (unit == null || cheat == null) return null;
+    var key = String(unit.id);
+    var trueHp = readEndTrueHealth(cheat, unit);
+    var revives = readEndRevivesUsed(cheat);
+    var shield = Math.max(0, unit.shield || 0);
+    var rec = sovereignEndRatchet[key];
+    if (!rec) {
+        rec = {
+            unit: unit,
+            cheat: cheat,
+            minTrueHp: trueHp,
+            minShield: shield,
+            lastRevivesUsed: revives,
+            execPending: false,
+            expires: Time.time + 480
+        };
+        sovereignEndRatchet[key] = rec;
+    } else {
+        rec.unit = unit;
+        rec.cheat = cheat;
+        if (revives > rec.lastRevivesUsed) {
+            // A native EndCheatState revive is legitimate; reset the anti-regen baseline.
+            rec.lastRevivesUsed = revives;
+            rec.minTrueHp = trueHp;
+            rec.minShield = shield;
+            rec.execPending = false;
+        } else {
+            rec.minTrueHp = Math.min(rec.minTrueHp, trueHp);
+            rec.minShield = Math.min(rec.minShield, shield);
+        }
+        rec.expires = Time.time + 480;
+    }
+    return rec;
+}
+
+Events.on(ResetEvent, cons(function() {
+    clearMap(sovereignEndRatchet);
+}));
+
+Events.on(UnitDestroyEvent, cons(function(ev) {
+    if (ev != null && ev.unit != null) delete sovereignEndRatchet[String(ev.unit.id)];
+}));
+
+// EndCheatState stores authoritative HP outside Unit.health. Damage must use its
+// public subtract() API or the visible health bar will be restored from its ledger.
+var _v2244PreviousDealVoidTrueDamage = dealVoidTrueDamage;
+dealVoidTrueDamage = function(unit, amount, sourceBuild) {
+    if (!isSovereignUnit(sourceBuild)) {
+        return _v2244PreviousDealVoidTrueDamage(unit, amount, sourceBuild);
+    }
+    if (unit == null || unit.dead || !(amount > 0) || !isFinite(amount)) return;
+
+    var cheat = getEndCheatState(unit);
+    if (cheat == null) {
+        return _v2244PreviousDealVoidTrueDamage(unit, amount, sourceBuild);
+    }
+    if (inVoidDotCall) return;
+
+    markSovereignVictim(unit, sourceBuild);
+    if (!invokeEndCheatSubtract(cheat, unit, amount)) {
+        // Fall back to the existing general damage handler if API access fails.
+        return _v2244PreviousDealVoidTrueDamage(unit, amount, sourceBuild);
+    }
+
+    // EndCheatState.subtract() only erodes true HP; shield is handled separately.
+    if (unit.shield > 0) {
+        var shieldCut = Math.max(amount * 0.5, unit.shield * 0.08);
+        unit.shield = Math.max(0, unit.shield - shieldCut);
+        unit.shieldAlpha = 1.0;
+    }
+    unit.hitTime = 1.0;
+    updateEndCheatRatchet(unit, cheat);
+};
+
+// Treat EndCheatState holders as high-priority modded bosses for Dominion targeting.
+var _v2244PreviousIsModdedBossUnit = isModdedBossUnit;
+isModdedBossUnit = function(unit) {
+    if (getEndCheatState(unit) != null) return true;
+    return _v2244PreviousIsModdedBossUnit(unit);
+};
+
+// The Create spear is a DrawEntity (not a bullet). Purge only spears whose private
+// target field points at this Sovereign; never affect spears targeting other units.
+function restoreSovereignFromDesSpear(unit) {
+    if (unit == null || !isEntityAlive(unit)) return;
+    try {
+        if (!isFinite(unit.vel.x)) unit.vel.x = 0;
+        if (!isFinite(unit.vel.y)) unit.vel.y = 0;
+        if (!isFinite(unit.rotation)) unit.rotation = 90;
+        if (unit.mounts != null) {
+            for (var i = 0; i < unit.mounts.length; i++) {
+                var mount = unit.mounts[i];
+                if (mount == null || mount.weapon == null) continue;
+                if (!isFinite(mount.reload) || mount.reload > mount.weapon.reload) {
+                    mount.reload = mount.weapon.reload * 0.5;
+                } else if (mount.reload >= mount.weapon.reload * 0.85) {
+                    mount.reload = mount.weapon.reload * 0.45;
+                }
+            }
+        }
+    } catch (e) {}
+}
+
+purgeDespondencySpearsFor = function(sov) {
+    if (sov == null || Groups.all == null) return 0;
+    var doomed = [];
+    Groups.all.each(cons(function(ent) {
+        if (ent == null) return;
+        var className;
+        try { className = String(ent.getClass().getName()); } catch (e) { return; }
+        if (className !== "zzw.content.units.flame.entities.DesSpearEntity" &&
+            className.indexOf("flame.entities.DesSpearEntity") === -1) return;
+        var field = getDesSpearTargetField(ent);
+        if (field == null) return;
+        try {
+            var target = field.get(ent);
+            if (target != null && target.id === sov.id) doomed.push({ spear: ent, collided: !!ent.collided });
+        } catch (e2) {}
+    }));
+    var hadCollision = false;
+    for (var i = 0; i < doomed.length; i++) {
+        var spear = doomed[i].spear;
+        if (doomed[i].collided) hadCollision = true;
+        try {
+            spear.collided = false;
+            spear.main = false;
+            spear.remove();
+        } catch (e3) {}
+    }
+    if (hadCollision) restoreSovereignFromDesSpear(sov);
+    return doomed.length;
+};
+
+// EndCheat-aware execution respects the unit's native reviveLimit. Despondency has
+// reviveLimit=0, so its next EndGroundUnit.update() takes the real-death path.
+var _v2244PreviousTryExecuteUnit = tryExecuteUnit;
+tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
+    if (!isSovereignUnit(sourceBuild)) {
+        return _v2244PreviousTryExecuteUnit(unit, execPct, sourceBuild, chainDepth);
+    }
+    if (unit == null || unit.dead) return false;
+    var cheat = getEndCheatState(unit);
+    if (cheat == null) {
+        return _v2244PreviousTryExecuteUnit(unit, execPct, sourceBuild, chainDepth);
+    }
+
+    var currentTrueHp = readEndTrueHealth(cheat, unit);
+    var maxTrueHp = readEndTrueMaxHealth(cheat, unit);
+    if (!(currentTrueHp > 0) || !(maxTrueHp > 0)) return false;
+
+    var effectiveExec = Math.min(0.62, Math.max(0.24, execPct));
+    if (currentTrueHp > maxTrueHp * effectiveExec) return false;
+
+    var x = unit.x, y = unit.y, size = unit.hitSize || 24;
+    var depth = chainDepth || 0, uid = unit.id;
+    if (!Vars.headless) {
+        executeEffect.at(x, y, size);
+        Effect.shake(Math.min(18, 9 + size * 0.06), 30, x, y);
+        executeSfx.at(x, y, Mathf.random(0.94, 1.08), depth > 0 ? 0.75 : 1.0);
+    }
+    delete unitDots[String(uid)];
+
+    var ownerTeam = null, snap = null;
+    if (isEntityAlive(sourceBuild)) {
+        ownerTeam = sourceBuild.team;
+        var state = getTurretState(sourceBuild);
+        if (state) {
+            state.executes += 1;
+            addHitStacks(sourceBuild, 3);
+            siphonSovereign(sourceBuild, sourceBuild.maxHealth * 0.06,
+                SOVEREIGN_BASE_SHIELD * 0.08, x, y, 1.0);
+            snap = computeScalingStats(state, sourceBuild);
+            if (snap.tier >= 3) state.frenzyTimer = 180;
+        }
+    }
+
+    // Register stat-steal before true HP reaches zero and the native unit update removes it.
+    stealStatsFromVictim(unit, sourceBuild);
+
+    unit.shield = 0;
+    if (!invokeEndCheatSubtract(cheat, unit, currentTrueHp + 1.0)) return false;
+
+    var rec = updateEndCheatRatchet(unit, cheat);
+    if (rec) {
+        rec.minTrueHp = 0;
+        rec.minShield = 0;
+        rec.execPending = true;
+    }
+
+    var used = readEndRevivesUsed(cheat);
+    var limit = readEndReviveLimit(cheat, unit);
+    if (used >= limit) {
+        if (depth === 0 && ownerTeam != null) {
+            spawnSovereignCleaveZone(sourceBuild, ownerTeam, x, y, 240, 34, true, uid);
+        }
+        triggerExecuteNova(x, y, uid, false, ownerTeam, snap, sourceBuild, depth);
+    }
+    return true;
+};
+
+// EndCheat anti-regen ratchet: preserve native revives, reject only HP/shield gains
+// that happen without a corresponding increase to EndCheatState.revivesUsed().
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying()) return;
+    var expired = [];
+    for (var key in sovereignEndRatchet) {
+        if (!Object.prototype.hasOwnProperty.call(sovereignEndRatchet, key)) continue;
+        var rec = sovereignEndRatchet[key];
+        if (rec == null || !isEntityAlive(rec.unit) || rec.cheat == null || Time.time > rec.expires) {
+            expired.push(key);
+            continue;
+        }
+        var unit = rec.unit, cheat = rec.cheat;
+        var currentHp = readEndTrueHealth(cheat, unit);
+        var currentRevives = readEndRevivesUsed(cheat);
+        if (currentRevives > rec.lastRevivesUsed) {
+            rec.lastRevivesUsed = currentRevives;
+            rec.minTrueHp = currentHp;
+            rec.minShield = Math.max(0, unit.shield || 0);
+            rec.execPending = false;
+        } else {
+            if (currentHp > rec.minTrueHp + 0.5) {
+                invokeEndCheatSubtract(cheat, unit, currentHp - rec.minTrueHp);
+            } else {
+                rec.minTrueHp = Math.min(rec.minTrueHp, currentHp);
+            }
+            var currentShield = Math.max(0, unit.shield || 0);
+            if (currentShield > rec.minShield) {
+                unit.shield = rec.minShield;
+            } else {
+                rec.minShield = currentShield;
+            }
+        }
+        rec.expires = Time.time + 480;
+    }
+    for (var i = 0; i < expired.length; i++) delete sovereignEndRatchet[expired[i]];
+});
+
+// End of v2.24.4 Create EndCheat bridge.
+
+
+// ============================================================================
+// v2.24.5 — CREATE DESPONDENCY AUTHORITATIVE GODSLAYER FIX
+// - Identify EndGroundUnit even if reflective access to its `cheat` field fails.
+// - Prefer EndCheatState.subtract(), then settle() immediately.
+// - Fall back to EndHealthLedger.get/put and invoke native kill/revive handling.
+// - Never route EndGroundUnit targets into ordinary Unit.health-only erosion.
+// - Despondency receives stronger Dominion pressure and a higher execute threshold.
+// Mindustry v160.7 / Android Rhino ES5.
+// ============================================================================
+
+var v245CreateCheatFieldCache = {};
+var v245CreateLedgerApi = null;
+var v245CreateLedgerClass = null;
+var v245CreateSettleMethodCache = {};
+
+function v245LoadCreateClass(name, unit){
+    try{
+        if(unit != null){
+            var cl = unit.getClass().getClassLoader();
+            if(cl != null) return cl.loadClass(name);
+        }
+    }catch(e1){}
+    try{
+        if(Vars.mods != null && typeof Vars.mods.mainLoader === "function"){
+            var ml = Vars.mods.mainLoader();
+            if(ml != null) return ml.loadClass(name);
+        }
+    }catch(e2){}
+    try{
+        return java.lang.Class.forName(name);
+    }catch(e3){}
+    return null;
+}
+
+function isCreateEndGroundUnit(unit){
+    if(unit == null) return false;
+    try{
+        return classHierarchyContainsName(
+            unit.getClass(),
+            "zzw.content.units.entities.EndGroundUnit"
+        );
+    }catch(e){
+        return false;
+    }
+}
+
+function isCreateDespondency(unit){
+    if(unit == null) return false;
+    try{
+        if(classHierarchyContainsName(
+            unit.getClass(),
+            "zzw.content.units.flame.unit.DespondencyUnit"
+        )) return true;
+    }catch(e){}
+    return isXiaoChenUnit(unit);
+}
+
+function getCreateEndCheatFieldV245(unit){
+    if(unit == null) return null;
+    var cls = unit.getClass();
+    var clsName = String(cls.getName());
+    if(Object.prototype.hasOwnProperty.call(v245CreateCheatFieldCache, clsName)){
+        return v245CreateCheatFieldCache[clsName] || null;
+    }
+
+    var found = null;
+    var cur = cls;
+    while(cur != null){
+        var name = "";
+        try{ name = String(cur.getName()); }catch(e1){ break; }
+        if(name.indexOf("mindustry.gen.") === 0 || name.indexOf("java.") === 0) break;
+        try{
+            var field = cur.getDeclaredField("cheat");
+            if(field != null &&
+                String(field.getType().getName()) === "zzw.content.units.anticheat.EndCheatState"){
+                field.setAccessible(true);
+                found = field;
+                break;
+            }
+        }catch(noField){}
+        try{ cur = cur.getSuperclass(); }catch(e2){ break; }
+    }
+
+    v245CreateCheatFieldCache[clsName] = found || false;
+    return found;
+}
+
+// Replace the earlier bridge with a class-hierarchy-aware accessor.
+getEndCheatState = function(unit){
+    if(unit == null) return null;
+    try{
+        var f = getCreateEndCheatFieldV245(unit);
+        return f != null ? f.get(unit) : null;
+    }catch(e){
+        return null;
+    }
+};
+
+function v245GetLedgerApi(unit){
+    if(v245CreateLedgerApi != null) return v245CreateLedgerApi;
+
+    var ledger = v245LoadCreateClass(
+        "zzw.content.units.anticheat.EndHealthLedger",
+        unit
+    );
+    if(ledger == null) return null;
+
+    try{
+        v245CreateLedgerClass = ledger;
+        v245CreateLedgerApi = {
+            get: ledger.getMethod("get", [Unit, java.lang.Float.TYPE]),
+            put: ledger.getMethod("put", [Unit, java.lang.Float.TYPE])
+        };
+        return v245CreateLedgerApi;
+    }catch(e){
+        v245CreateLedgerApi = null;
+        return null;
+    }
+}
+
+function v245ReadLedgerHealth(unit, fallback){
+    var api = v245GetLedgerApi(unit);
+    if(api == null || unit == null) return fallback;
+    try{
+        var value = Number(api.get.invoke(null, [
+            unit,
+            new java.lang.Float(fallback)
+        ]));
+        return isFinite(value) ? value : fallback;
+    }catch(e){
+        return fallback;
+    }
+}
+
+function v245WriteLedgerHealth(unit, value){
+    var api = v245GetLedgerApi(unit);
+    if(api == null || unit == null || !isFinite(value)) return false;
+    try{
+        api.put.invoke(null, [
+            unit,
+            new java.lang.Float(value)
+        ]);
+        return true;
+    }catch(e){
+        return false;
+    }
+}
+
+function v245SettleEndCheat(cheat, unit){
+    if(cheat == null || unit == null) return -1;
+    var result = -1;
+
+    try{
+        result = Number(cheat.settle(unit));
+    }catch(directError){
+        try{
+            var key = String(cheat.getClass().getName()) + "#settle";
+            var method = v245CreateSettleMethodCache[key];
+            if(method === undefined){
+                method = cheat.getClass().getMethod("settle", [Unit]);
+                method.setAccessible(true);
+                v245CreateSettleMethodCache[key] = method;
+            }
+            result = Number(method.invoke(cheat, [unit]));
+        }catch(reflectError){
+            result = -1;
+        }
+    }
+
+    // EndCheatState.FATAL = 2. Calling the native EndGroundUnit.kill()
+    // preserves Create's own denyDeath/reviveLimit decision.
+    if(result === 2){
+        try{
+            if(unit.isAdded()) unit.kill();
+        }catch(killError){}
+    }
+    return result;
+}
+
+// Authoritative subtraction API. A successful subtract is followed by settle(),
+// so zero trueHealth is processed now instead of waiting for a later unit update.
+invokeEndCheatSubtract = function(cheat, unit, amount){
+    if(cheat == null || unit == null || !(amount > 0) || !isFinite(amount)) return false;
+
+    var applied = false;
+    try{
+        cheat.subtract(unit, amount);
+        applied = true;
+    }catch(directError){
+        try{
+            var method = getCreateEndCheatMethod(
+                cheat,
+                "subtract",
+                [Unit, java.lang.Float.TYPE]
+            );
+            if(method != null){
+                method.invoke(cheat, [
+                    unit,
+                    new java.lang.Float(amount)
+                ]);
+                applied = true;
+            }
+        }catch(reflectError){}
+    }
+
+    if(applied) v245SettleEndCheat(cheat, unit);
+    return applied;
+};
+
+readEndTrueHealth = function(cheat, unit){
+    if(cheat != null){
+        try{
+            var value = Number(cheat.trueHealth());
+            if(isFinite(value)) return value;
+        }catch(directError){
+            try{
+                var method = getCreateEndCheatMethod(cheat, "trueHealth", null);
+                if(method != null){
+                    var reflected = Number(method.invoke(cheat));
+                    if(isFinite(reflected)) return reflected;
+                }
+            }catch(reflectError){}
+        }
+    }
+    return unit != null ? v245ReadLedgerHealth(unit, unit.health) : 0;
+};
+
+readEndTrueMaxHealth = function(cheat, unit){
+    if(cheat != null){
+        try{
+            var value = Number(cheat.trueMaxHealth());
+            if(isFinite(value) && value > 0) return value;
+        }catch(directError){
+            try{
+                var method = getCreateEndCheatMethod(cheat, "trueMaxHealth", null);
+                if(method != null){
+                    var reflected = Number(method.invoke(cheat));
+                    if(isFinite(reflected) && reflected > 0) return reflected;
+                }
+            }catch(reflectError){}
+        }
+    }
+    return Math.max(1, unit != null && unit.maxHealth > 0 ?
+        unit.maxHealth : (unit != null && unit.type != null ? unit.type.health : 1000));
+};
+
+// Final safety net for cases where the `cheat` field is hidden by Android reflection.
+// EndGroundUnit.update()/kill() reads this ledger, so this remains authoritative.
+function v245ApplyCreateEndDamage(unit, cheat, amount){
+    if(unit == null || !(amount > 0) || !isFinite(amount)) return false;
+
+    if(cheat != null && invokeEndCheatSubtract(cheat, unit, amount)){
+        return true;
+    }
+
+    var fallback = cheat != null ? readEndTrueHealth(cheat, unit) : unit.health;
+    var current = v245ReadLedgerHealth(unit, fallback);
+    if(!isFinite(current) || current < 0) return false;
+
+    var next = Math.max(0, current - amount);
+    if(!v245WriteLedgerHealth(unit, next)) return false;
+
+    try{ unit.health = Math.min(Math.max(0, unit.health), next); }catch(e1){}
+
+    if(cheat != null){
+        v245SettleEndCheat(cheat, unit);
+    }else if(next <= 0){
+        // EndGroundUnit.kill() asks its own EndCheatState to read the ledger,
+        // then performs the unit's native reviveLimit/death handling.
+        try{ if(unit.isAdded()) unit.kill(); }catch(e2){}
+    }
+    return true;
+}
+
+// Explicitly qualify Create EndGroundUnit bosses, even if `cheat` reflection fails.
+var v245PreviousIsModdedBossUnit = isModdedBossUnit;
+isModdedBossUnit = function(unit){
+    if(isCreateEndGroundUnit(unit)) return true;
+    return v245PreviousIsModdedBossUnit(unit);
+};
+
+// Hard route for all EndGroundUnit targets. Never send these through the normal
+// visible-health handler, which can be overwritten from EndHealthLedger.
+var v245PreviousDealVoidTrueDamage = dealVoidTrueDamage;
+var v245CreateEndDamageDispatch = false;
+dealVoidTrueDamage = function(unit, amount, sourceBuild){
+    if(!isSovereignUnit(sourceBuild)){
+        return v245PreviousDealVoidTrueDamage(unit, amount, sourceBuild);
+    }
+    if(unit == null || unit.dead || !(amount > 0) || !isFinite(amount)) return;
+
+    var cheat = getEndCheatState(unit);
+    if(cheat == null && !isCreateEndGroundUnit(unit)){
+        return v245PreviousDealVoidTrueDamage(unit, amount, sourceBuild);
+    }
+    if(v245CreateEndDamageDispatch) return;
+
+    v245CreateEndDamageDispatch = true;
+    try{
+        markSovereignVictim(unit, sourceBuild);
+
+        // Drain shield as a separate layer, but apply the full Void amount to
+        // authoritative trueHealth. This is intentionally a Godslayer bypass.
+        if(unit.shield > 0){
+            var shieldCut = Math.max(amount * 0.75, unit.shield * 0.10);
+            unit.shield = Math.max(0, unit.shield - shieldCut);
+            unit.shieldAlpha = 1.0;
+        }
+
+        var applied = v245ApplyCreateEndDamage(unit, cheat, amount);
+        if(!applied){
+            // No fake success and no ordinary-health fallback for ledger targets.
+            return;
+        }
+
+        unit.hitTime = 1.0;
+        if(cheat != null) updateEndCheatRatchet(unit, cheat);
+        checkSovereignKillSteal(unit, sourceBuild);
+    }finally{
+        v245CreateEndDamageDispatch = false;
+    }
+};
+
+// More decisive Despondency counter: 18% authoritative HP/sec plus an 8% burst
+// cleave every 1.6s. Execute threshold raised to 62%; EndCheat reviveLimit remains
+// fully respected (Despondency is registered with reviveLimit = 0).
+
+
+// ============================================================================
+// v2.24.6: Despondency execution lockout, Ancient Sovereign only
+// Checked against Create source: DespondencyAI.mainTarget()/endDeathFailed() are public,
+// WeaponMount.target/shoot are public, and clearing the target makes
+// EndDespondencyWeapon.update() reset its own stage and spears.
+// ============================================================================
+var DESPONDENCY_AI_CLASS = "zzw.content.units.flame.unit.DespondencyAI";
+var DESPONDENCY_MOUNT_CLASS = "zzw.content.units.flame.unit.weapons.EndDespondencyWeapon$DespondencyMount";
+var despondencyLockoutError = false;
+
+// Balance knobs (v2.24.8)
+var EXECUTION_GRACE = 90 * 60;   // ticks before Despondency may execute a Sovereign
+var VOID_KILL_SECONDS = 150;     // Void damage alone needs this long per Sovereign
+var OTHER_KILL_SECONDS = 45;     // same, for every other strong Create unit
+var STRONG_HEALTH = 20000;       // weaker units are not throttled
+var executionClock = {};
+
+function isStrongCreateUnit(u) {
+    if (u == null || u.type == null || u.type.minfo == null || u.type.minfo.mod == null) return false;
+    return String(u.type.minfo.mod.name) === "create" && u.maxHealth >= STRONG_HEALTH;
+}
+var voidBudget = {};
+Events.on(ResetEvent, cons(function() { executionClock = {}; voidBudget = {}; }));
+
+function getUnitController(u) {
+    if (u == null) return null;
+    try {
+        return typeof u.controller === "function" ? u.controller() : u.controller;
+    } catch (e) {
+        return null;
+    }
+}
+
+function isBeingExecuted(sov) {
+    var found = false;
+    try {
+        Groups.unit.each(cons(function(u) {
+            if (found || !isCreateDespondency(u)) return;
+            var ai = getUnitController(u);
+            if (found || ai == null || String(ai.getClass().getName()) !== DESPONDENCY_AI_CLASS) return;
+            var mounts = u.mounts;
+            if (mounts == null) return;
+            for (var i = 0; i < mounts.length; i++) {
+                var m = mounts[i];
+                if (m != null && String(m.getClass().getName()) === DESPONDENCY_MOUNT_CLASS &&
+                    m.stage > 0 && m.target != null && m.target.id === sov.id) found = true;
+            }
+        }));
+    } catch (e) {}
+    return found;
+}
+
+// Cap Sovereign's Void damage to Despondency (all sources share one budget)
+var uncappedDealVoidTrueDamage = dealVoidTrueDamage;
+dealVoidTrueDamage = function(unit, amount, sourceBuild) {
+    if (unit != null && amount > 0 && isSovereignUnit(sourceBuild) && (isCreateDespondency(unit) || isStrongCreateUnit(unit))) {
+        var perSecond = readEndTrueMaxHealth(getEndCheatState(unit), unit) / (isCreateDespondency(unit) ? VOID_KILL_SECONDS : OTHER_KILL_SECONDS);
+        var key = sourceBuild.id + ":" + unit.id;
+        var b = voidBudget[key];
+        if (!b) b = voidBudget[key] = { left: perSecond, time: Time.time };
+        b.left = Math.min(perSecond, b.left + perSecond * (Time.time - b.time) / 60);
+        b.time = Time.time;
+        amount = Math.min(amount, b.left);
+        if (amount <= 0) return;
+        b.left -= amount;
+    }
+    return uncappedDealVoidTrueDamage(unit, amount, sourceBuild);
+};
+
+// Despondency can only be executed once it is nearly dead
+var DESPONDENCY_EXECUTE_AT = 0.10;
+var uncappedTryExecuteUnit = tryExecuteUnit;
+tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
+    if (isSovereignUnit(sourceBuild) && !isCreateDespondency(unit) && isStrongCreateUnit(unit)) {
+        var c = getEndCheatState(unit);
+        if (readEndTrueHealth(c, unit) > readEndTrueMaxHealth(c, unit) * DESPONDENCY_EXECUTE_AT) return false;
+    }
+    if (!isSovereignUnit(sourceBuild) || !isCreateDespondency(unit)) {
+        return uncappedTryExecuteUnit(unit, execPct, sourceBuild, chainDepth);
+    }
+    if (unit.dead) return false;
+    var cheat = getEndCheatState(unit);
+    var hp = readEndTrueHealth(cheat, unit);
+    if (!(hp > 0) || hp > readEndTrueMaxHealth(cheat, unit) * DESPONDENCY_EXECUTE_AT) return false;
+    unit.shield = 0;
+    if (!v245ApplyCreateEndDamage(unit, cheat, hp + 1)) return false;
+    checkSovereignKillSteal(unit, sourceBuild);
+    if (!Vars.headless) {
+        executeEffect.at(unit.x, unit.y, unit.hitSize);
+        executeSfx.at(unit.x, unit.y);
+    }
+    return true;
+};
+
+function cancelDespondencyExecution(unit) {
+    if (!isCreateDespondency(unit)) return false;
+    var ai = getUnitController(unit);
+    if (ai == null || String(ai.getClass().getName()) !== DESPONDENCY_AI_CLASS) return false;
+    var mounts = unit.mounts;
+    if (mounts == null) return false;
+    for (var i = 0; i < mounts.length; i++) {
+        var mount = mounts[i];
+        if (mount == null || String(mount.getClass().getName()) !== DESPONDENCY_MOUNT_CLASS) continue;
+        var onMount = isSovereignUnit(mount.target) ? mount.target : null;
+        var onAi = (typeof ai.mainTarget === "function" && isSovereignUnit(ai.mainTarget())) ? ai.mainTarget() : null;
+        var sov = onMount != null ? onMount : onAi;
+        if (sov == null) return false;
+        var key = String(sov.id);
+        if (executionClock[key] === undefined) executionClock[key] = Time.time;
+        if (Time.time - executionClock[key] >= EXECUTION_GRACE) return false; // grace over
+        ai.endDeathFailed();
+        mount.target = null;
+        mount.shoot = false;
+        purgeDespondencySpearsFor(sov);
+        return true;
+    }
+    return false;
+}
+
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying() || Vars.net.client()) return;
+    Groups.unit.each(cons(function(u) {
+        try {
+            cancelDespondencyExecution(u);
+        } catch (e) {
+            if (!despondencyLockoutError) {
+                despondencyLockoutError = true;
+                Log.err("Despondency lockout failed: " + e);
+            }
+        }
+    }));
+});
+
+// ============================================================================
+// v2.24.7: remove dead Create End units
+// EndGroundUnit.update() returns early at zero health, so a dead flying unit
+// never reaches the step that removes it (and its hit flash never fades).
+// ============================================================================
+var END_GROUND_CLASS = "zzw.content.units.entities.EndGroundUnit";
+var endCorpseError = false;
+
+function isStuckEndCorpse(unit) {
+    if (unit == null || !unit.dead) return false;
+    var cls = unit.getClass();
+    while (cls != null) {
+        if (String(cls.getName()) === END_GROUND_CLASS) {
+            var th = typeof unit.trueHealth === "function" ? unit.trueHealth() : readEndTrueHealth(getEndCheatState(unit), unit);
+            return th <= 0;
+        }
+        cls = cls.getSuperclass();
+    }
+    return false;
+}
+
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying() || Vars.net.client()) return;
+    var corpses = []; // collect first: never remove while iterating the group
+    try {
+        Groups.unit.each(cons(function(u) {
+            if (isStuckEndCorpse(u)) corpses.push(u);
+        }));
+        for (var i = 0; i < corpses.length; i++) Call.unitDestroy(corpses[i].id);
+    } catch (e) {
+        if (!endCorpseError) {
+            endCorpseError = true;
+            Log.err("End corpse cleanup failed: " + e);
+        }
+    }
+});
+
+// ============================================================================
+// v2.24.12: open the gate console straight from a tap
+// The button strip does not appear for some players, so do not depend on it.
+// "commandable" is switched off in case command selection is swallowing the tap.
+// ============================================================================
+ancientJumpGate.commandable = false;
+
+Events.on(TapEvent, cons(function(ev) {
+    if (Vars.headless || ev.player !== Vars.player || ev.tile == null) return;
+    if (typeof warpArmed !== "undefined" && warpArmed) return;
+    var build = ev.tile.build;
+    if (build == null || build.block !== ancientJumpGate || build.team !== Vars.player.team()) return;
+    try {
+        openAncientGateConsole(build);
+    } catch (e) {
+        var msg = "Gate console failed: " + e + " (line " + e.lineNumber + ")";
+        Log.err(msg);
+        Vars.ui.showInfo(msg);
+    }
+}));
+
+// ============================================================================
+// v2.24.15: extra Sovereign weapon and hull effects (visual only)
+// Every drawing call is guarded: an error switches these effects off, never crashes.
+// ============================================================================
+var SOVEREIGN_FX_STRENGTH = 1.0; // 0 turns the extra effects off
+var sovereignFxBroken = false;
+
+function safeFx(draw) {
+    if (sovereignFxBroken || SOVEREIGN_FX_STRENGTH <= 0) return;
+    try {
+        draw();
+    } catch (e) {
+        sovereignFxBroken = true;
+        Log.err("Sovereign extra effects switched off: " + e);
+    }
+    Draw.blend();
+    Draw.reset();
+}
+
+function impactBurst(size, color) {
+    return new Effect(30, size * 8, cons(function(e) {
+        safeFx(function() {
+            var fin = e.fin(), fout = e.fout();
+            gateBloom(e.x, e.y, size * (0.8 + fin), color, fout * 0.7 * SOVEREIGN_FX_STRENGTH);
+            Draw.z(Layer.effect);
+            Draw.color(Color.white, color, fin);
+            Lines.stroke(3 * fout);
+            Lines.circle(e.x, e.y, size * 1.4 * Interp.pow3Out.apply(fin));
+            for (var i = 0; i < 8; i++) {
+                var ang = i * 45 + (e.id % 45);
+                var d = size * 1.6 * Interp.pow2Out.apply(fin);
+                Lines.lineAngle(e.x + Angles.trnsx(ang, d), e.y + Angles.trnsy(ang, d), ang, size * 0.7 * fout);
+            }
+        });
+    }));
+}
+
+// Bigger impacts and longer trails on the ship's own projectiles
+[
+    [shipReaperBullet, 18, COL_VOID_BRIGHT, 3],
+    [solarLanceBullet, 34, COL_ANCIENT_GOLD, 0],
+    [prowSpinalBullet, 54, COL_ANCIENT_GOLD, 5],
+    [chronoSwarmMissile, 24, COL_VOID_BRIGHT, 3],
+    [sovereignSlashHitterBullet, 40, COL_ANCIENT_GOLD, 0]
+].forEach(function(row) {
+    var bullet = row[0];
+    try {
+        bullet.hitEffect = new MultiEffect(bullet.hitEffect, impactBurst(row[1], row[2]));
+        if (row[3] > 0) {
+            bullet.trailColor = row[2];
+            bullet.trailWidth = Math.max(bullet.trailWidth, row[3]);
+            bullet.trailLength = Math.max(bullet.trailLength, 14);
+        }
+    } catch (e) {
+        Log.err("Sovereign impact effect skipped: " + e);
+    }
+});
+
+// Hull aura and muzzle glow
+Events.run(Trigger.draw, function() {
+    safeFx(function() {
+        Groups.unit.each(cons(function(u) {
+            if (!isSovereignUnit(u) || u.dead) return;
+            var t = Time.time;
+            gateBloom(u.x, u.y, 150 + Mathf.absin(t, 14, 18), COL_VOID_BRIGHT, 0.16 * SOVEREIGN_FX_STRENGTH);
+
+            Draw.z(Layer.effect);
+            Draw.color(COL_ANCIENT_GOLD, 0.55);
+            Lines.stroke(2);
+            Lines.square(u.x, u.y, 70 + Mathf.absin(t, 9, 5), t * 0.6);
+            for (var i = 0; i < 6; i++) {
+                var ang = t * 1.1 + i * 60;
+                Fill.circle(u.x + Angles.trnsx(ang, 118), u.y + Angles.trnsy(ang, 118), 3.5);
+            }
+
+            var mounts = u.mounts;
+            for (var m = 0; m < mounts.length; m++) {
+                var mount = mounts[m];
+                if (mount.heat <= 0.15) continue; // heat jumps when the weapon fires
+                var w = mount.weapon;
+                var wx = u.x + Angles.trnsx(u.rotation - 90, w.x, w.y);
+                var wy = u.y + Angles.trnsy(u.rotation - 90, w.x, w.y);
+                gateBloom(wx, wy, 14 + 24 * mount.heat, COL_ANCIENT_GOLD, mount.heat * 0.75 * SOVEREIGN_FX_STRENGTH);
+            }
+        }));
+    });
+});
+
+// ============================================================================
+// v2.24.16: singularity engine - tilted accretion disk, lensed halo, infall, jets
+// ============================================================================
+var singularityBroken = false;
+var SING_TILT = -16;      // disk angle on screen
+var SING_FLAT = 0.30;     // disk height / width
+
+// half = 1 draws the far side of the disk, -1 the near side
+function singularityDisk(x, y, rad, t, half) {
+    var SEG = 22;
+    var bands = [[1.25, 0.20, 0.95], [1.55, 0.24, 0.75], [1.95, 0.22, 0.50], [2.35, 0.14, 0.28]];
+    var cosT = Mathf.cosDeg(SING_TILT), sinT = Mathf.sinDeg(SING_TILT);
+    for (var b = 0; b < bands.length; b++) {
+        var r = rad * bands[b][0];
+        var px = 0, py = 0;
+        for (var i = 0; i <= SEG; i++) {
+            var ang = (half > 0 ? 0 : 180) + i * 180 / SEG;
+            var lx = Mathf.cosDeg(ang) * r, ly = Mathf.sinDeg(ang) * r * SING_FLAT;
+            var nx = x + lx * cosT - ly * sinT, ny = y + lx * sinT + ly * cosT;
+            if (i > 0) {
+                // the side moving toward the viewer is brighter; streaks show rotation
+                var doppler = 0.55 - 0.45 * Mathf.cosDeg(ang);
+                var streak = 0.75 + 0.25 * Mathf.sinDeg(ang * 5 - t * (9 - b * 1.5) + b * 70);
+                if (b === 0) Draw.color(Color.white, COL_ANCIENT_GOLD, 1 - doppler);
+                else Draw.color(COL_ANCIENT_GOLD, COL_CRIMSON, Mathf.clamp((b - 1) * 0.4 + 0.25 * (1 - doppler)));
+                Draw.alpha(Mathf.clamp(bands[b][2] * (0.35 + doppler) * streak));
+                Lines.stroke(rad * bands[b][1] * (0.7 + 0.5 * doppler));
+                Lines.line(px, py, nx, ny);
+            }
+            px = nx;
+            py = ny;
+        }
+    }
+}
+
+function drawSingularity(x, y, rad, t, tierColor) {
+    if (singularityBroken || rad <= 0.5) return;
+    try {
+        var core = rad * 0.9;
+        var cosT = Mathf.cosDeg(SING_TILT), sinT = Mathf.sinDeg(SING_TILT);
+
+        Draw.z(Layer.flyingUnit + 0.04);
+        gateBloom(x, y, rad * 3.0, COL_ANCIENT_GOLD, 0.26, Layer.flyingUnit + 0.04);
+        gateBloom(x, y, rad * 2.0, tierColor, 0.22, Layer.flyingUnit + 0.04);
+
+        Draw.z(Layer.flyingUnit + 0.05); // back above the glow layer
+        // polar jets, at right angles to the disk
+        var jet = rad * (3.1 + Mathf.absin(t, 5, 0.5));
+        for (var side = 0; side < 2; side++) {
+            var ja = SING_TILT + 90 + side * 180;
+            Draw.color(tierColor, 0.35);
+            Drawf.tri(x, y, rad * 0.55, jet, ja);
+            Draw.color(Color.white, 0.7);
+            Drawf.tri(x, y, rad * 0.2, jet * 0.75, ja);
+        }
+
+        singularityDisk(x, y, rad, t, 1);
+
+        // light from the far side bent over and under the horizon
+        for (var h = 0; h < 36; h++) {
+            var ha = h * 10;
+            var top = Mathf.clamp(0.5 + 0.5 * Mathf.sinDeg(ha - SING_TILT));
+            Draw.color(Color.white, COL_ANCIENT_GOLD, 0.45);
+            Draw.alpha(0.25 + 0.7 * top);
+            Lines.stroke(rad * (0.08 + 0.20 * top));
+            var hr = core * (1.14 + 0.08 * top);
+            Lines.line(x + Mathf.cosDeg(ha) * hr, y + Mathf.sinDeg(ha) * hr,
+                       x + Mathf.cosDeg(ha + 10) * hr, y + Mathf.sinDeg(ha + 10) * hr);
+        }
+
+        // event horizon and thin photon ring
+        Draw.color(Color.black);
+        Fill.circle(x, y, core);
+        Draw.color(Color.white, 0.9);
+        Lines.stroke(rad * 0.055);
+        Lines.circle(x, y, core * 1.01);
+
+        singularityDisk(x, y, rad, t, -1);
+
+        // matter spiralling inward along the disk
+        for (var i = 0; i < 14; i++) {
+            var life = ((t / 110 + i * 0.618) % 1);
+            var pr = rad * (2.7 - 1.7 * life);
+            var pa = i * 137.5 + life * life * 540;
+            var lx = Mathf.cosDeg(pa) * pr, ly = Mathf.sinDeg(pa) * pr * SING_FLAT;
+            var qx = x + lx * cosT - ly * sinT, qy = y + lx * sinT + ly * cosT;
+            if (ly > 0 && Mathf.dst(x, y, qx, qy) < core) continue; // hidden behind
+            Draw.color(Color.white, COL_ANCIENT_GOLD, life);
+            Draw.alpha(Mathf.clamp(life * 3) * 0.9);
+            Fill.circle(qx, qy, rad * (0.09 - 0.05 * life));
+        }
+
+        // space ripples closing in
+        for (var k = 0; k < 2; k++) {
+            var f = ((t / 90 + k * 0.5) % 1);
+            Draw.color(tierColor, f * (1 - f) * 1.4);
+            Lines.stroke(1.5);
+            Lines.circle(x, y, rad * (3.6 - 2.2 * f));
+        }
+
+        Drawf.light(x, y, rad * 3.2, COL_ANCIENT_GOLD, 0.55);
+    } catch (e) {
+        singularityBroken = true;
+        Log.err("Singularity effect switched off: " + e);
+    }
+    Draw.reset();
+}
+
+// ============================================================================
+// v2.24.18 / v2.24.22: charged prow cannon and warp jump
+// Values to tune are below. Errors switch a feature off instead of crashing.
+// ============================================================================
+var CANNON_RANGE = 900;
+var CANNON_COOLDOWN = 20 * 60;
+var CANNON_CHARGE = 150;          // ticks of visible charging
+var CANNON_UNIT_DAMAGE = 30000;   // once per beam; goes through normal damage rules
+var CANNON_BUILD_DAMAGE = 12000;
+var CANNON_NOSE = 230;            // muzzle distance ahead of the ship centre
+var WARP_COOLDOWN = 10 * 60;
+
+var cannonState = {};
+var cannonBroken = false;
+var warpArmed = false, warpReadyAt = 0, warpBroken = false, warpLastTapTime = -999;
+Events.on(ResetEvent, cons(function() { cannonState = {}; warpArmed = false; warpReadyAt = 0; warpLastTapTime = -999; }));
+
+var cannonBeamFx = new Effect(40, 4000, cons(function(e) {
+    if (e.data == null) return;
+    var fout = e.fout(), x2 = e.data.x2, y2 = e.data.y2;
+    var ang = Angles.angle(e.x, e.y, x2, y2);
+    Draw.z(Layer.effect);
+    Draw.color(COL_ANCIENT_GOLD, 0.55 * fout);
+    Lines.stroke(52 * fout);
+    Lines.line(e.x, e.y, x2, y2);
+    Draw.color(COL_ANCIENT_GOLD, 0.95);
+    Lines.stroke(26 * fout);
+    Lines.line(e.x, e.y, x2, y2);
+    Draw.color(Color.white);
+    Lines.stroke(11 * fout);
+    Lines.line(e.x, e.y, x2, y2);
+    Drawf.tri(x2, y2, 40 * fout, 90, ang);
+    gateBloom(e.x, e.y, 150 * fout + 40, COL_ANCIENT_GOLD, fout);
+    gateBloom(x2, y2, 110 * fout + 30, COL_VOID_BRIGHT, fout);
+    Draw.reset();
+}));
+
+var warpRiftFx = new Effect(55, 900, cons(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    gateBloom(e.x, e.y, 90 + 130 * fin, COL_VOID_BRIGHT, fout * 0.9);
+    Draw.z(Layer.effect);
+    Draw.color(Color.white, COL_VOID_BRIGHT, fin);
+    Lines.stroke(7 * fout);
+    Lines.circle(e.x, e.y, 20 + 150 * Interp.pow3Out.apply(fin));
+    Lines.square(e.x, e.y, 110 * fout, e.rotation + fin * 220);
+    for (var i = 0; i < 10; i++) {
+        var a = i * 36 + fin * 90;
+        var d = 170 * fout;
+        Lines.lineAngle(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), a, 40 * fout);
+    }
+    Draw.reset();
+}));
+
+function segmentDistance(px, py, x1, y1, x2, y2) {
+    var dx = x2 - x1, dy = y2 - y1;
+    var k = Mathf.clamp(((px - x1) * dx + (py - y1) * dy) / Math.max(1, dx * dx + dy * dy));
+    return Mathf.dst(px, py, x1 + dx * k, y1 + dy * k);
+}
+
+function getCannonMuzzle(u, out) {
+    var mx = u.x + Angles.trnsx(u.rotation, CANNON_NOSE);
+    var my = u.y + Angles.trnsy(u.rotation, CANNON_NOSE);
+    out.x = mx;
+    out.y = my;
+    return out;
+}
+
+function nearestEnemy(u, range) {
+    var best = null, bestDst = range;
+    Groups.unit.each(cons(function(o) {
+        if (o.dead || o.team === u.team) return;
+        var d = Mathf.dst(u.x, u.y, o.x, o.y);
+        if (d < bestDst) { best = o; bestDst = d; }
+    }));
+    if (best != null) return best;
+    if (Vars.indexer != null) {
+        var bestBuild = null, bestBuildDst = range;
+        Vars.indexer.eachBlock(null, u.x, u.y, range, boolf(function(b) {
+            return b != null && !b.dead && b.isValid() && b.team !== u.team;
+        }), cons(function(b) {
+            var d = Mathf.dst(u.x, u.y, b.x, b.y);
+            if (d < bestBuildDst) { bestBuild = b; bestBuildDst = d; }
+        }));
+        return bestBuild;
+    }
+    return null;
+}
+
+function fireCannon(u, angle) {
+    var x1 = u.x + Angles.trnsx(u.rotation, CANNON_NOSE), y1 = u.y + Angles.trnsy(u.rotation, CANNON_NOSE);
+    var x2 = x1 + Angles.trnsx(angle, CANNON_RANGE), y2 = y1 + Angles.trnsy(angle, CANNON_RANGE);
+    var hit = [];
+    Groups.unit.each(cons(function(o) {
+        if (!o.dead && o.team !== u.team && segmentDistance(o.x, o.y, x1, y1, x2, y2) <= 34 + o.hitSize / 2) hit.push(o);
+    }));
+    for (var i = 0; i < hit.length; i++) {
+        var victim = hit[i];
+        markSovereignVictim(victim, u);
+        if (getEndCheatState(victim) != null || isCreateEndGroundUnit(victim)) {
+            dealVoidTrueDamage(victim, CANNON_UNIT_DAMAGE, u);
+        } else {
+            victim.damage(CANNON_UNIT_DAMAGE);
+            checkSovereignKillSteal(victim, u);
+        }
+    }
+
+    var seen = {};
+    var steps = Math.ceil(CANNON_RANGE / 8);
+    for (var s = 0; s <= steps; s++) {
+        var b = Vars.world.buildWorld(Mathf.lerp(x1, x2, s / steps), Mathf.lerp(y1, y2, s / steps));
+        if (b == null || b.team === u.team || seen[b.id]) continue;
+        seen[b.id] = true;
+        b.damage(CANNON_BUILD_DAMAGE);
+    }
+    cannonBeamFx.at(x1, y1, angle, COL_ANCIENT_GOLD, { x2: x2, y2: y2 });
+    if (!Vars.headless) {
+        Effect.shake(14, 45, x1, y1);
+        voidPulseSfx.at(x1, y1, 0.7, 1.0);
+    }
+}
+
+Events.run(Trigger.update, function() {
+    if (cannonBroken || !Vars.state.isPlaying() || Vars.net.client()) return;
+    try {
+        var ships = [];
+        Groups.unit.each(cons(function(u) { if (isSovereignUnit(u) && !u.dead) ships.push(u); }));
+        for (var i = 0; i < ships.length; i++) {
+            var u = ships[i], key = String(u.id);
+            var c = cannonState[key];
+            if (!c) c = cannonState[key] = { cd: 5 * 60, charge: 0, angle: u.rotation };
+            var mx = u.x + Angles.trnsx(u.rotation, CANNON_NOSE);
+            var my = u.y + Angles.trnsy(u.rotation, CANNON_NOSE);
+            if (c.charge > 0) {
+                c.charge -= Time.delta;
+                // track the target from the real prow muzzle, then hold aim for the last half second
+                var t = c.charge > 30 ? nearestEnemy(u, CANNON_RANGE + CANNON_NOSE) : null;
+                if (t != null) c.angle = Angles.angle(mx, my, t.x, t.y);
+                if (c.charge <= 0) { c.cd = CANNON_COOLDOWN; fireCannon(u, c.angle); }
+            } else {
+                c.cd -= Time.delta;
+                var target = c.cd <= 0 ? nearestEnemy(u, CANNON_RANGE + CANNON_NOSE) : null;
+                if (target != null) {
+                    c.charge = CANNON_CHARGE;
+                    c.angle = Angles.angle(mx, my, target.x, target.y);
+                    if (!Vars.headless) lanceChargeSfx.at(mx, my, 0.6, 1.0);
+                }
+            }
+        }
+    } catch (e) {
+        cannonBroken = true;
+        Log.err("Prow cannon switched off: " + e);
+    }
+});
+
+// energy gathering at the real prow muzzle, with an aiming line
+Events.run(Trigger.draw, function() {
+    if (cannonBroken) return;
+    try {
+        Groups.unit.each(cons(function(u) {
+            var c = cannonState[String(u.id)];
+            if (!c || c.charge <= 0 || u.dead || !isSovereignUnit(u)) return;
+            var p = Mathf.clamp(1 - c.charge / CANNON_CHARGE);
+            var x = u.x + Angles.trnsx(u.rotation, CANNON_NOSE), y = u.y + Angles.trnsy(u.rotation, CANNON_NOSE);
+            gateBloom(x, y, 30 + 90 * p, COL_ANCIENT_GOLD, 0.3 + 0.6 * p);
+            Draw.z(Layer.effect);
+            Draw.color(COL_ANCIENT_GOLD, 0.2 + 0.5 * p);
+            Lines.stroke(1 + 2 * p);
+            Lines.line(x, y, x + Angles.trnsx(c.angle, CANNON_RANGE), y + Angles.trnsy(c.angle, CANNON_RANGE));
+            for (var i = 0; i < 12; i++) {
+                var a = i * 30 + Time.time * 3;
+                var d = 100 * (1 - ((Time.time / 40 + i * 0.37) % 1));
+                Draw.color(Color.white, COL_ANCIENT_GOLD, p);
+                Fill.circle(x + Angles.trnsx(a, d), y + Angles.trnsy(a, d), 2 + 3 * p);
+            }
+            Draw.color(Color.white);
+            Fill.circle(x, y, 4 + 20 * p);
+            Draw.reset();
+        }));
+    } catch (e) {
+        cannonBroken = true;
+        Log.err("Prow cannon switched off: " + e);
+    }
+});
+
+function myNearestSovereign(x, y) {
+    // Prefer a Sovereign currently selected in Command mode if any
+    try {
+        if (Vars.control != null && Vars.control.input != null && Vars.control.input.selectedUnits != null) {
+            var sel = Vars.control.input.selectedUnits;
+            var bestSel = null, bestSelDst = Number.MAX_VALUE;
+            for (var i = 0; i < sel.size; i++) {
+                var su = sel.get(i);
+                if (!isSovereignUnit(su) || su.dead || su.team !== Vars.player.team()) continue;
+                var sd = Mathf.dst(x, y, su.x, su.y);
+                if (sd < bestSelDst) { bestSel = su; bestSelDst = sd; }
+            }
+            if (bestSel != null) return bestSel;
+        }
+    } catch (e) {}
+    var best = null, bestDst = Number.MAX_VALUE;
+    Groups.unit.each(cons(function(u) {
+        if (!isSovereignUnit(u) || u.dead || u.team !== Vars.player.team()) return;
+        var d = Mathf.dst(x, y, u.x, u.y);
+        if (d < bestDst) { best = u; bestDst = d; }
+    }));
+    return best;
+}
+
+function warpTo(x, y) {
+    var u = myNearestSovereign(x, y);
+    if (u == null) return false;
+    var tx = Math.max(0, Math.min(x, Vars.world.unitWidth()));
+    var ty = Math.max(0, Math.min(y, Vars.world.unitHeight()));
+    warpRiftFx.at(u.x, u.y, u.rotation);
+    u.set(tx, ty);
+    u.vel.setZero();
+    try {
+        // drop the old move order so it does not fly straight back
+        var ai = getUnitController(u);
+        if (ai != null && typeof ai.clearCommands === "function") ai.clearCommands();
+    } catch (e) {}
+    warpRiftFx.at(tx, ty, u.rotation);
+    Effect.shake(8, 25, tx, ty);
+    voidPulseSfx.at(tx, ty, 1.5, 0.8);
+    warpReadyAt = Time.time + WARP_COOLDOWN;
+    return true;
+}
+
+// v2.24.22: Use TapEvent so Warp works reliably on both mobile touchscreens and desktop
+// (Core.scene.hasMouse() is true on frame 1 of mobile taps, which blocked the old pointer poller).
+Events.on(TapEvent, cons(function(ev) {
+    if (warpBroken || !warpArmed || Vars.headless) return;
+    if (ev == null || ev.player !== Vars.player || ev.tile == null) return;
+    try {
+        warpArmed = false;
+        warpLastTapTime = Time.time;
+        if (warpTo(ev.tile.worldx(), ev.tile.worldy())) {
+            Vars.ui.showInfoToast("Warped!", 1.5);
+        }
+    } catch (e) {
+        warpBroken = true;
+        Log.err("Warp jump switched off: " + e);
+    }
+}));
+
+Events.on(ClientLoadEvent, cons(function() {
+    try {
+        Vars.ui.hudGroup.fill(cons(function(t) {
+            t.left().marginLeft(6);
+            var btn = t.button("Warp", run(function() {
+                if (Vars.net.client()) { Vars.ui.showInfoToast("Only the host can warp", 3); return; }
+                var wait = Math.ceil((warpReadyAt - Time.time) / 60);
+                if (wait > 0) { Vars.ui.showInfoToast("Warp ready in " + wait + "s", 2); return; }
+                warpArmed = !warpArmed;
+                Vars.ui.showInfoToast(warpArmed ? "Tap anywhere on the map to warp" : "Warp cancelled", 2);
+            })).size(104, 52).get();
+            btn.update(run(function() {
+                var wait = Math.ceil((warpReadyAt - Time.time) / 60);
+                var txt = wait > 0 ? "[lightgray]Warp " + wait + "s" : (warpArmed ? "[#f2e878]Tap Map" : "Warp");
+                if (String(btn.getText()) !== txt) btn.setText(txt);
+            }));
+            t.visibility = boolp(function() {
+                return Vars.state.isGame() && Vars.ui.hudfrag.shown && myNearestSovereign(0, 0) != null;
+            });
+        }));
+    } catch (e) {
+        Log.err("Warp button not added: " + e);
+    }
+}));
+
+// ============================================================================
+// v2.24.19: new execute and Void Corrosion visuals (damage is unchanged)
+// Call sites read these variables at runtime, so reassigning them is enough.
+// ============================================================================
+function guardedFx(render) {
+    var broken = false;
+    return cons(function(e) {
+        if (broken) return;
+        try {
+            render(e);
+        } catch (err) {
+            broken = true;
+            Log.err("Void effect switched off: " + err);
+        }
+        Draw.reset();
+    });
+}
+
+var IMPACT_SCALE = 1.0; // size of the execute and corrosion effects
+var IMPACT_SHAKE = 1.0; // 0 turns the execute screen shake off
+var executeShaken = {};
+Events.on(ResetEvent, cons(function() { executeShaken = {}; }));
+
+// e.rotation carries the victim's size
+executeEffect = new Effect(120, 2800, guardedFx(function(e) {
+    var fin = e.fin();
+    var size = Math.max(90, Math.min(320, e.rotation * 2.2)) * IMPACT_SCALE;
+
+    if (fin < 0.28) {
+        // 1) space folds inward onto the victim
+        var k = fin / 0.28;
+        gateBloom(e.x, e.y, size * (2.2 - 1.4 * k), COL_VOID_BRIGHT, 0.3 + 0.5 * k);
+        Draw.z(Layer.effect);
+        Draw.color(COL_VOID_BRIGHT, Color.white, k);
+        Lines.stroke(2 + 5 * k);
+        Lines.circle(e.x, e.y, size * 2.4 * (1 - k) + 6);
+        for (var i = 0; i < 12; i++) {
+            var a = i * 30 + k * 70;
+            var d = size * 2.6 * (1 - k) + 8;
+            Lines.lineAngle(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), a, size * 0.45 * k);
+        }
+        Draw.color(Color.black);
+        Fill.circle(e.x, e.y, size * 0.55 * k);
+        return;
+    }
+
+    var p = (fin - 0.28) / 0.72, q = 1 - p;
+    if (!executeShaken[e.id]) { // once, at the moment the cuts land
+        executeShaken[e.id] = true;
+        Effect.shake(22 * IMPACT_SHAKE, 50, e.x, e.y);
+    }
+
+    // darkened ground and cracks spreading from the blow
+    Draw.z(Layer.effect - 0.1);
+    Draw.color(Color.black, 0.5 * q);
+    Fill.circle(e.x, e.y, size * 2.2 * Interp.pow3Out.apply(Math.min(1, p * 4)));
+    Draw.color(COL_VOID_BRIGHT, q);
+    for (var n = 0; n < 9; n++) {
+        var base = n * 40 + (e.id * 7 + n * 31) % 25;
+        var px = e.x, py = e.y;
+        for (var seg = 1; seg <= 4; seg++) {
+            var len = size * 0.75 * seg * Interp.pow3Out.apply(Math.min(1, p * 2.5));
+            var wob = base + ((n * 13 + seg * 29 + e.id) % 34) - 17;
+            var nx = e.x + Angles.trnsx(wob, len), ny = e.y + Angles.trnsy(wob, len);
+            Lines.stroke((8 - seg * 1.6) * q);
+            Lines.line(px, py, nx, ny);
+            px = nx;
+            py = ny;
+        }
+    }
+    gateBloom(e.x, e.y, size * (1.4 + 2.0 * p), COL_ANCIENT_GOLD, q * q);
+    Draw.z(Layer.effect);
+
+    // 2) two crossing cuts
+    var reach = size * 2.9 * Interp.pow3Out.apply(Math.min(1, p * 3));
+    for (var c = 0; c < 2; c++) {
+        var cut = (e.id % 40) + 25 + c * 95;
+        Draw.color(COL_ANCIENT_GOLD, q);
+        Drawf.tri(e.x, e.y, size * 0.34 * q, reach, cut);
+        Drawf.tri(e.x, e.y, size * 0.34 * q, reach, cut + 180);
+        Draw.color(Color.white, q);
+        Drawf.tri(e.x, e.y, size * 0.13 * q, reach * 0.9, cut);
+        Drawf.tri(e.x, e.y, size * 0.13 * q, reach * 0.9, cut + 180);
+    }
+
+    // 3) shockwaves
+    Draw.color(Color.white, COL_VOID_BRIGHT, p);
+    Lines.stroke(22 * q);
+    Lines.circle(e.x, e.y, size * 3.4 * Interp.pow3Out.apply(p));
+    Lines.stroke(9 * q);
+    Lines.circle(e.x, e.y, size * 2.1 * Interp.pow2Out.apply(p));
+
+    // 4) the body shatters into shards
+    for (var s = 0; s < 16; s++) {
+        var ang = s * 22.5 + (e.id * 13 + s * 47) % 20;
+        var dist = size * (1.3 + (s * 7 % 5) * 0.35) * Interp.pow3Out.apply(p);
+        var x = e.x + Angles.trnsx(ang, dist), y = e.y + Angles.trnsy(ang, dist);
+        Draw.color(s % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, q);
+        Drawf.tri(x, y, size * 0.14 * q, size * 0.42 * q, ang);
+        Drawf.tri(x, y, size * 0.14 * q, size * 0.18 * q, ang + 180);
+    }
+
+    // 5) the core collapses last
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, size * 0.6 * q * q);
+    Draw.color(Color.white, q);
+    Lines.stroke(3 * q);
+    Lines.circle(e.x, e.y, size * 0.64 * q * q);
+}));
+
+// frequent and small: embers peeling off the corroding unit
+voidTickEffect = new Effect(34, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var drift = (e.id % 7) - 3;
+    var x = e.x + drift * 2.2 * fin, y = e.y + 38 * Interp.pow2Out.apply(fin);
+    Draw.z(Layer.effect);
+    Draw.color(COL_VOID_BRIGHT, Color.black, fin * fin);
+    Fill.poly(x, y, 3, 9 * fout * IMPACT_SCALE, 90 + drift * 25 * fin);
+    Draw.color(Color.white, fout * fout);
+    Fill.circle(x, y, 2.8 * fout * IMPACT_SCALE);
+}));
+
+// repeating brand around a marked target
+voidPulseEffect = new Effect(34, 900, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var rad = Math.max(36, Math.min(220, e.rotation * 1.4)) * IMPACT_SCALE;
+    var spin = Time.time * 2.2;
+    var alpha = Math.min(1, fin * 4) * fout;
+    gateBloom(e.x, e.y, rad * 1.5, COL_VOID_BRIGHT, alpha * 0.35);
+    Draw.z(Layer.effect);
+    // weight bearing down: a dark well and a ring crushing inward
+    Draw.color(Color.black, alpha * 0.35);
+    Fill.circle(e.x, e.y, rad * 1.1);
+    Draw.color(COL_VOID_BRIGHT, Color.white, fin);
+    Draw.alpha(Math.min(1, fin * 3));
+    Lines.stroke(2 + 7 * fin);
+    Lines.circle(e.x, e.y, rad * (2.3 - 1.5 * Interp.pow2Out.apply(fin)));
+    Draw.color(COL_VOID_BRIGHT, alpha);
+    Lines.stroke(4);
+    Lines.poly(e.x, e.y, 6, rad * 1.15, spin);
+    Lines.stroke(2.4);
+    Lines.poly(e.x, e.y, 3, rad * 0.95, -spin * 1.3);
+    // three fangs biting inward
+    for (var i = 0; i < 3; i++) {
+        var a = spin + i * 120;
+        var d = rad * (1.6 - 0.5 * fin);
+        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), rad * 0.34, rad * 0.75, a + 180);
+    }
+    Draw.color(Color.white, alpha);
+    for (var k = 0; k < 6; k++) {
+        var b = spin + k * 60;
+        Fill.circle(e.x + Angles.trnsx(b, rad * 1.15), e.y + Angles.trnsy(b, rad * 1.15), 3.2);
+    }
+}));
+
+// ============================================================================
+// v2.24.21: grandeur layer - added on top of the signature effects
+// ============================================================================
+var GRANDEUR = 1.0; // scales the added layer; 0 hides it
+
+// jagged lightning between two points; the seed changes a few times a second
+function grandBolt(x1, y1, x2, y2, seed, jag, width, color) {
+    var ang = Angles.angle(x1, y1, x2, y2) + 90;
+    var px = x1, py = y1;
+    for (var i = 1; i <= 7; i++) {
+        var k = i / 7;
+        var off = i === 7 ? 0 : (((Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1)) * jag;
+        var nx = x1 + (x2 - x1) * k + Angles.trnsx(ang, off);
+        var ny = y1 + (y2 - y1) * k + Angles.trnsy(ang, off);
+        Draw.color(color, 0.8);
+        Lines.stroke(width);
+        Lines.line(px, py, nx, ny);
+        Draw.color(Color.white);
+        Lines.stroke(width * 0.35);
+        Lines.line(px, py, nx, ny);
+        px = nx;
+        py = ny;
+    }
+}
+
+function grandRays(x, y, radius, count, spin, alpha, color) {
+    for (var i = 0; i < count; i++) {
+        var a = spin + i * 360 / count;
+        var len = radius * (i % 2 === 0 ? 1 : 0.6);
+        Draw.color(color, alpha);
+        Drawf.tri(x, y, radius * 0.07, len, a);
+    }
+}
+
+// a shockwave, rays and lightning sized by "radius"
+function grandBlast(x, y, radius, fin, id, color) {
+    var fout = 1 - fin, grow = Interp.pow3Out.apply(fin);
+    gateBloom(x, y, radius * (0.5 + 0.6 * grow), color, fout * fout * 0.9);
+    Draw.z(Layer.effect);
+    grandRays(x, y, radius * 1.15 * grow, 16, id % 90 + fin * 40, fout, color);
+    Draw.color(Color.white, color, fin);
+    Lines.stroke(20 * fout);
+    Lines.circle(x, y, radius * grow);
+    Lines.stroke(7 * fout);
+    Lines.circle(x, y, radius * 0.7 * Interp.pow2Out.apply(fin));
+    if (fin < 0.6) {
+        for (var i = 0; i < 6; i++) {
+            var a = i * 60 + id % 60;
+            grandBolt(x, y, x + Angles.trnsx(a, radius * grow), y + Angles.trnsy(a, radius * grow),
+                      id + i + Math.floor(Time.time / 4) * 11, radius * 0.14, 6 * fout, color);
+        }
+    }
+}
+
+function withGrandeur(base, life, clip, render) {
+    if (GRANDEUR <= 0) return base;
+    try {
+        return new MultiEffect(base, new Effect(life, clip, guardedFx(render)));
+    } catch (e) {
+        Log.err("Grandeur layer skipped: " + e);
+        return base;
+    }
+}
+
+// singularity pulse and void nova (e.rotation is the blast radius)
+voidSingularityShockwaveFx = withGrandeur(voidSingularityShockwaveFx, 70, 2400, function(e) {
+    grandBlast(e.x, e.y, e.rotation * GRANDEUR, e.fin(), e.id, COL_VOID_BRIGHT);
+});
+voidNovaEffect = withGrandeur(voidNovaEffect, 55, 1200, function(e) {
+    grandBlast(e.x, e.y, Math.max(140, e.rotation * 2) * GRANDEUR, e.fin(), e.id, COL_ANCIENT_GOLD);
+});
+voidPulseChargeFx = withGrandeur(voidPulseChargeFx, 30, 600, function(e) {
+    var fin = e.fin();
+    Draw.z(Layer.effect);
+    for (var i = 0; i < 7; i++) {
+        var a = i * 51.4 + fin * 60;
+        var d = 190 * GRANDEUR * (1 - fin) + 25;
+        grandBolt(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), e.x, e.y,
+                  e.id + i + Math.floor(Time.time / 3) * 7, 22, 4 * fin, COL_VOID_BRIGHT);
+    }
+});
+
+// prow cannon: twin spirals, arcing lightning and a burst where the beam ends
+cannonBeamFx = withGrandeur(cannonBeamFx, 60, 4000, function(e) {
+    if (e.data == null) return;
+    var fin = e.fin(), fout = e.fout();
+    var ang = Angles.angle(e.x, e.y, e.data.x2, e.data.y2);
+    var length = Mathf.dst(e.x, e.y, e.data.x2, e.data.y2);
+    Draw.z(Layer.effect);
+    for (var side = -1; side <= 1; side += 2) {
+        var px = e.x, py = e.y;
+        for (var i = 1; i <= 36; i++) {
+            var d = length * i / 36;
+            var off = Mathf.sinDeg(i * 50 - Time.time * 18 + side * 90) * side * 46 * fout * GRANDEUR;
+            var nx = e.x + Angles.trnsx(ang, d) + Angles.trnsx(ang + 90, off);
+            var ny = e.y + Angles.trnsy(ang, d) + Angles.trnsy(ang + 90, off);
+            Draw.color(side > 0 ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD, fout);
+            Lines.stroke(5 * fout);
+            Lines.line(px, py, nx, ny);
+            px = nx;
+            py = ny;
+        }
+    }
+    grandBolt(e.x, e.y, e.data.x2, e.data.y2, Math.floor(Time.time / 3) * 5, 90 * GRANDEUR, 6 * fout, COL_ANCIENT_GOLD);
+    for (var r = 1; r <= 3; r++) {
+        Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
+        Lines.stroke(8 * fout);
+        Lines.circle(e.x + Angles.trnsx(ang, r * 55 * fin), e.y + Angles.trnsy(ang, r * 55 * fin), r * 45 * fin);
+    }
+    grandBlast(e.data.x2, e.data.y2, 220 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
+});
+
+// warp: space tears with a pillar of light
+warpRiftFx = withGrandeur(warpRiftFx, 55, 900, function(e) {
+    var fin = e.fin(), fout = e.fout();
+    Draw.z(Layer.effect);
+    Draw.color(COL_VOID_BRIGHT, 0.8 * fout);
+    Drawf.tri(e.x, e.y, 70 * fout * GRANDEUR, 420 * GRANDEUR, 90);
+    Drawf.tri(e.x, e.y, 70 * fout * GRANDEUR, 420 * GRANDEUR, 270);
+    Draw.color(Color.white, fout);
+    Drawf.tri(e.x, e.y, 24 * fout * GRANDEUR, 380 * GRANDEUR, 90);
+    Drawf.tri(e.x, e.y, 24 * fout * GRANDEUR, 380 * GRANDEUR, 270);
+    grandBlast(e.x, e.y, 300 * GRANDEUR, fin, e.id, COL_VOID_BRIGHT);
+});
+
+// arrival through the jump gate
+sovereignJumpInFx = withGrandeur(sovereignJumpInFx, 90, 5000, function(e) {
+    var fin = e.fin(), fout = e.fout();
+    Draw.z(Layer.effect);
+    grandRays(e.x, e.y, 900 * GRANDEUR * Interp.pow3Out.apply(fin), 24, fin * 30, fout * 0.8, COL_ANCIENT_GOLD);
+    grandBlast(e.x, e.y, 620 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
+});
+
+// the ship's death
+var sovereignSupernovaFx = new Effect(150, 5000, guardedFx(function(e) {
+    var fin = e.fin();
+    grandBlast(e.x, e.y, 800 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
+    if (fin > 0.2) grandBlast(e.x, e.y, 560 * GRANDEUR, (fin - 0.2) / 0.8, e.id + 31, COL_VOID_BRIGHT);
+    Draw.z(Layer.effect);
+    Draw.color(Color.black);
+    Fill.circle(e.x, e.y, 130 * GRANDEUR * (1 - fin));
+}));
+
+Events.on(UnitDestroyEvent, cons(function(ev) {
+    if (Vars.headless || GRANDEUR <= 0 || ev.unit == null || !isSovereignUnit(ev.unit)) return;
+    sovereignSupernovaFx.at(ev.unit.x, ev.unit.y);
+    Effect.shake(35 * GRANDEUR, 100, ev.unit.x, ev.unit.y);
+}));
