@@ -1,4 +1,4 @@
-// Apex Reaper v2.24.22 - Balanced-to-OP Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.25.0 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -118,9 +118,9 @@ function canTriggerNova() {
     return canPlayVfx("nova", 12);
 }
 
-var SOVEREIGN_BASE_HP = 2400000;
-var SOVEREIGN_BASE_ARMOR = 500;
-var SOVEREIGN_BASE_SHIELD = 1200000;
+var SOVEREIGN_BASE_HP = 750000;
+var SOVEREIGN_BASE_ARMOR = 160;
+var SOVEREIGN_BASE_SHIELD = 320000;
 
 function clearMap(obj) {
     for (var k in obj) {
@@ -5421,21 +5421,21 @@ if (ancientDock.shownPlanets != null) {
 // - Click-to-link Drop Zone (40-tile range), Rally Command, staggered multi-beacon warp drops!
 // ============================================================================
 
-var SOVEREIGN_SUMMON_TIME = 1000 * 60; // 1000 seconds base (60,000 ticks)
+var SOVEREIGN_SUMMON_TIME = 300 * 60;  // 300 seconds (5 min) base per flagship (18,000 ticks)
 var GATE_COOLDOWN_TIME = 300;          // 5-second thermal venting / releasing phase
-var GATE_MAX_RANGE = 320;              // 40-tile drop-zone link range (NH jumpGateHyper = 320f)
+var GATE_MAX_RANGE = 320;              // 40-tile drop-zone link range
 var GATE_SPAWN_RANGE = 96;             // 12-tile drop dispersion radius for multi-ship batches
 var GATE_SPAWNER_DELAY = 210;          // 3.5-second hyperspace arrival beacon countdown
 var GATE_BATCH_STAGGER = 24;           // Stagger between ships in a multi-ship drop
-var GATE_MAX_BATCH = 8;                // Max ships per single queued batch
+var GATE_MAX_BATCH = 4;                // Max ships per single queued batch
 
 var SOVEREIGN_SUMMON_COST = [
-    { item: Items.silicon,     amount: 8000 },
-    { item: Items.titanium,    amount: 6500 },
-    { item: Items.thorium,     amount: 6000 },
-    { item: Items.plastanium,  amount: 4000 },
-    { item: Items.phaseFabric, amount: 3200 },
-    { item: Items.surgeAlloy,  amount: 4000 }
+    { item: Items.silicon,     amount: 6000 },
+    { item: Items.titanium,    amount: 5000 },
+    { item: Items.thorium,     amount: 4500 },
+    { item: Items.plastanium,  amount: 3000 },
+    { item: Items.phaseFabric, amount: 2400 },
+    { item: Items.surgeAlloy,  amount: 3000 }
 ];
 
 function getGateState(build) {
@@ -5979,7 +5979,7 @@ function gateStatusText(build) {
         return (st.releasing ? "[#a9d8ff]Releasing: " : "[#a9d8ff]Venting: ") + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
     }
     if (st.charging) {
-        if (!gateHasPower(build)) return "[scarlet]No Power (60/t)!";
+        if (!gateHasPower(build)) return "[scarlet]No Power (45/t)!";
         if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]Unit Cap Full!";
         var tot = getGateBatchTime(st.batchCount);
         var remSec = (tot - st.buildProgress) / (60 * getGateBuildSpeed(build.team));
@@ -5992,7 +5992,7 @@ function gateStatusText(build) {
         if (!gateHasResources(build, nextN)) return "[scarlet]Queued x" + nextN + " — " + gateMissingText(build, nextN);
         return "[#f2e878]Starting x" + nextN + "...";
     }
-    if (!gateHasPower(build)) return "[scarlet]No Power (60/t)";
+    if (!gateHasPower(build)) return "[scarlet]No Power (45/t)";
     return "[stat]Standby — Ready";
 }
 
@@ -6197,7 +6197,7 @@ function openAncientGateConsole(build) {
                         var bSec = Math.round(getGateBatchTime(selCount) / (60 * getGateBuildSpeed(build.team)));
                         return "[lightgray]Time: [accent]" + bSec + "s (" + formatSecondsMMSS(bSec) + ")";
                     })).left().padTop(3).row();
-                    info.add("[lightgray]Power: [accent]60/t | [lightgray]Range: [accent]40 tiles").left().padTop(2).row();
+                    info.add("[lightgray]Power: [accent]45/t | [lightgray]Range: [accent]40 tiles").left().padTop(2).row();
                 })).left();
             })).growX().padBottom(8).row();
 
@@ -6233,7 +6233,7 @@ function openAncientGateConsole(build) {
                     if (!wasCharging && st && st.charging) {
                         showGateToast("Hyper Warp Lock Engaged: Sovereign x" + selCount);
                     } else if (!gateHasPower(build)) {
-                        showGateToast("Queued x" + selCount + " — Connect 60 power/t to start!");
+                        showGateToast("Queued x" + selCount + " — Connect 45 power/t to start!");
                     } else if (!Units.canCreate(build.team, ancientSovereign)) {
                         showGateToast("Queued x" + selCount + " — Unit cap reached!");
                     } else if (!gateHasResources(build, selCount)) {
@@ -6412,7 +6412,7 @@ ancientJumpGate.buildType = function() {
                 if (!wasCharging && st && st.charging) {
                     showGateToast("Hyper Warp Lock Engaged: Sovereign x1");
                 } else if (!gateHasPower(self)) {
-                    showGateToast("Queued x1 — Connect 60 power/t to start!");
+                    showGateToast("Queued x1 — Connect 45 power/t to start!");
                 } else if (!Units.canCreate(self.team, ancientSovereign)) {
                     showGateToast("Queued x1 — Unit cap reached!");
                 } else if (!gateHasResources(self, 1)) {
@@ -6761,8 +6761,8 @@ function getGateDropPos(build) {
 // Block setup runs after buildType is attached, so a failure here cannot leave a blank building
 try {
 ancientJumpGate.size = 8;
-ancientJumpGate.health = 80000;
-ancientJumpGate.armor = 20;
+ancientJumpGate.health = 42000;
+ancientJumpGate.armor = 16;
 ancientJumpGate.solid = true;
 ancientJumpGate.update = true;
 ancientJumpGate.sync = true;
@@ -6775,24 +6775,24 @@ ancientJumpGate.hasPower = true;
 ancientJumpGate.hasItems = true;
 ancientJumpGate.acceptsItems = true;
 ancientJumpGate.separateItemCapacity = true;
-ancientJumpGate.itemCapacity = 80000; // covers the largest cost (8000 silicon) x max batch (8)
+ancientJumpGate.itemCapacity = 30000; // covers max cost (6000 silicon) x max batch (4) with headroom
 ancientJumpGate.clipSize = 540;
 ancientJumpGate.category = Category.units;
 ancientJumpGate.buildVisibility = BuildVisibility.shown;
 ancientJumpGate.alwaysUnlocked = true;
 ancientJumpGate.envEnabled = Env.any;
-ancientJumpGate.consumePowerCond(60, boolf(function(b) {
+ancientJumpGate.consumePowerCond(45, boolf(function(b) {
     return gateIsConsuming(b);
 }));
 ancientJumpGate.requirements = ItemStack.with(
-    Items.copper, 4000,
-    Items.lead, 3500,
-    Items.silicon, 4000,
-    Items.titanium, 3200,
-    Items.thorium, 2800,
-    Items.plastanium, 2200,
-    Items.phaseFabric, 1800,
-    Items.surgeAlloy, 2400
+    Items.copper, 2800,
+    Items.lead, 2400,
+    Items.silicon, 2600,
+    Items.titanium, 2200,
+    Items.thorium, 1800,
+    Items.plastanium, 1400,
+    Items.phaseFabric, 1200,
+    Items.surgeAlloy, 1600
 );
 
 // Multiplayer-safe String & Point2 config handlers (never unboxed by Rhino!)
@@ -6881,40 +6881,40 @@ if (ancientJumpGate.shownPlanets != null) {
 // Replaces the older appended Create-counter override.
 // ============================================================================
 
-SOVEREIGN_BASE_HP = 2400000;
-SOVEREIGN_BASE_ARMOR = 500;
-SOVEREIGN_BASE_SHIELD = 1200000;
+SOVEREIGN_BASE_HP = 750000;
+SOVEREIGN_BASE_ARMOR = 160;
+SOVEREIGN_BASE_SHIELD = 320000;
 
 ancientSovereign.health = SOVEREIGN_BASE_HP;
 ancientSovereign.armor = SOVEREIGN_BASE_ARMOR;
-ancientSovereign.range = 1050;
-ancientSovereign.speed = 0.52;
-ancientSovereign.rotateSpeed = 0.55;
+ancientSovereign.range = 760;
+ancientSovereign.speed = 0.38;
+ancientSovereign.rotateSpeed = 0.38;
 
 ancientShield.max = SOVEREIGN_BASE_SHIELD;
-ancientShield.regen = 1800;
-ancientShield.cooldown = 60 * 3;
+ancientShield.regen = 220;
+ancientShield.cooldown = 60 * 7;
 
-dorsalReaperWeapon.reload = 16;
-shipReaperBullet.damage = 2800;
-shipReaperBulletVisual.damage = 2800;
-solarLanceBullet.damage = 8500;
-solarLanceBullet.lifetime = 68;
-prowSpinalBullet.damage = 16000;
-prowSpinalBullet.lifetime = 64;
-ionDisruptorBeam.damage = 3200;
-ionDisruptorBeam.length = 1050;
-chronoSwarmMissile.damage = 2200;
-chronoSwarmMissile.splashDamage = 1100;
-chronoSwarmMissile.homingRange = 1050;
-chronoSwarmMissile.lifetime = 110;
-sovereignSlashHitterBullet.damage = 24000;
-sovereignSlashHitterBullet.splashDamage = 8000;
+dorsalReaperWeapon.reload = 26;
+shipReaperBullet.damage = 1150;
+shipReaperBulletVisual.damage = 1150;
+solarLanceBullet.damage = 2800;
+solarLanceBullet.lifetime = 54;
+prowSpinalBullet.damage = 4800;
+prowSpinalBullet.lifetime = 54;
+ionDisruptorBeam.damage = 950;
+ionDisruptorBeam.length = 740;
+chronoSwarmMissile.damage = 650;
+chronoSwarmMissile.splashDamage = 320;
+chronoSwarmMissile.homingRange = 720;
+chronoSwarmMissile.lifetime = 95;
+sovereignSlashHitterBullet.damage = 6200;
+sovereignSlashHitterBullet.splashDamage = 2200;
 
-aegisPrismPD.reload = 1.0;
-pdBullet.damage = 1000000;
-pdBullet.maxRange = 640;
-sternDisruptorWeapon.reload = 20;
+aegisPrismPD.reload = 4.0;
+pdBullet.damage = 1800;
+pdBullet.maxRange = 380;
+sternDisruptorWeapon.reload = 38;
 
 var sovereignAntiRegen = {};
 var sovereignGuardState = {};
@@ -7304,8 +7304,8 @@ var _hybridOrigTryExecuteUnit = tryExecuteUnit;
 tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
     if (!isSovereignUnit(sourceBuild)) return _hybridOrigTryExecuteUnit(unit, execPct, sourceBuild, chainDepth);
     if (unit == null || unit.dead || unit.maxHealth <= 0) return false;
-    var minExec = isXiaoChenUnit(unit) ? 0.32 : 0.26;
-    var effectiveExec = Math.min(0.45, Math.max(minExec, execPct));
+    var minExec = isXiaoChenUnit(unit) ? 0.12 : 0.12;
+    var effectiveExec = Math.min(0.24, Math.max(minExec, execPct));
     if (reflectedHpValue(unit) <= unit.maxHealth * effectiveExec) {
         var ux = unit.x, uy = unit.y, uSize = unit.hitSize || 24;
         var depth = chainDepth || 0, uid = unit.id;
@@ -7322,13 +7322,13 @@ tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
             if (st) {
                 st.executes += 1;
                 addHitStacks(sourceBuild, 3);
-                siphonSovereign(sourceBuild, sourceBuild.maxHealth * 0.08, SOVEREIGN_BASE_SHIELD * 0.10, ux, uy, 1.0);
+                siphonSovereign(sourceBuild, sourceBuild.maxHealth * 0.025, SOVEREIGN_BASE_SHIELD * 0.035, ux, uy, 1.0);
                 snap = computeScalingStats(st, sourceBuild);
                 if (snap.tier >= 3) st.frenzyTimer = 180;
             }
         }
         stealStatsFromVictim(unit, sourceBuild);
-        if (depth === 0 && ownerTeam != null) spawnSovereignCleaveZone(sourceBuild, ownerTeam, ux, uy, 260, 34, true, uid);
+        if (depth === 0 && ownerTeam != null) spawnSovereignCleaveZone(sourceBuild, ownerTeam, ux, uy, 220, 34, true, uid);
         lockEnemyRatchet(unit, 0, 0, true);
         forceAnnihilateUnit(unit);
         triggerExecuteNova(ux, uy, uid, false, ownerTeam, snap, sourceBuild, depth);
@@ -7341,8 +7341,8 @@ siphonSovereign = function(sourceBuild, hullHeal, shieldHeal, fromX, fromY, chan
     if (!isSovereignUnit(sourceBuild) || !isEntityAlive(sourceBuild)) return;
     var st = getStolenStats(sourceBuild);
     var shieldCap = SOVEREIGN_BASE_SHIELD + (st ? st.shield : 0);
-    var scaledHull = Math.max(hullHeal, sourceBuild.maxHealth * 0.012);
-    var scaledShield = Math.max(shieldHeal, shieldCap * 0.018);
+    var scaledHull = Math.max(hullHeal, sourceBuild.maxHealth * 0.0035);
+    var scaledShield = Math.max(shieldHeal, shieldCap * 0.005);
     if (scaledHull > 0 && sourceBuild.health < sourceBuild.maxHealth) {
         sourceBuild.health = Math.min(sourceBuild.maxHealth, sourceBuild.health + scaledHull);
         var gs = sovereignGuardState[String(sourceBuild.id)];
@@ -7357,7 +7357,7 @@ siphonSovereign = function(sourceBuild, hullHeal, shieldHeal, fromX, fromY, chan
     }
 };
 
-// Global anti-regen ratchet, boss scan, and automatic hybrid Void DoT.
+// Global anti-regen ratchet, boss scan, and balanced hybrid Void DoT.
 Events.run(Trigger.update, function() {
     if (!Vars.state.isPlaying()) return;
     var dt = Time.delta;
@@ -7405,42 +7405,42 @@ Events.run(Trigger.update, function() {
         var st = getTurretState(sov);
         var snap = computeScalingStats(st, sov);
         var lockedTarget = null;
-        var bestDist = 1650;
+        var bestDist = 820;
 
         Groups.unit.each(cons(function(e) {
             if (e == null || e.dead || e.team === sov.team || !isEntityAlive(e)) return;
             var dist = Mathf.dst(sov.x, sov.y, e.x, e.y);
-            if (dist > 1650 || !isModdedBossUnit(e)) return;
+            if (dist > 820 || !isModdedBossUnit(e)) return;
             if (isCreateDespondency(e) || lockedTarget == null || (!isCreateDespondency(lockedTarget) && dist < bestDist)) {
                 lockedTarget = e;
                 bestDist = dist;
             }
-            applyVoidStacks(e, snap, 1.8, 0.06, 320, 1);
+            applyVoidStacks(e, snap, 1.2, 0.03, 280, 1);
             var eCheat = getEndCheatState(e);
             var eMax = eCheat != null ? readEndTrueMaxHealth(eCheat, e) : Math.max(1, e.maxHealth || (e.type != null ? e.type.health : 1000));
-            var pct = isCreateDespondency(e) ? 0.18 : (eCheat != null ? 0.065 : 0.05);
+            var pct = isCreateDespondency(e) ? 0.035 : (eCheat != null ? 0.022 : 0.016);
             var stolenDominion = getStolenStats(sov);
-            var statScale = 1.0 + Math.min(2.0, (stolenDominion ? stolenDominion.dmgBonus : 0) * 0.35);
+            var statScale = 1.0 + Math.min(0.65, (stolenDominion ? stolenDominion.dmgBonus : 0) * 0.25);
             dealVoidTrueDamage(e, eMax * pct * statScale * (dt / 60), sov);
-            if (!e.dead) tryExecuteUnit(e, Math.max(0.32, snap.executePct + 0.08), sov, 0);
+            if (!e.dead) tryExecuteUnit(e, Math.min(0.24, snap.executePct + 0.03), sov, 0);
         }));
 
         if (lockedTarget != null && isEntityAlive(lockedTarget) && gs.dominionCleaveCd <= 0) {
-            gs.dominionCleaveCd = 96;
+            gs.dominionCleaveCd = 240;
             var lx = lockedTarget.x, ly = lockedTarget.y;
             var ang = Angles.angle(sov.x, sov.y, lx, ly);
             if (!Vars.headless) worldCleaverStrikeFx.at(lx, ly, ang + 38, COL_APEX_GOLD, {
-                len: Math.max(260, (lockedTarget.hitSize || 40) * 5.0), flash: true
+                len: Math.max(240, (lockedTarget.hitSize || 40) * 4.5), flash: true
             });
             var lockedCheat = getEndCheatState(lockedTarget);
             var lockedMaxHp = lockedCheat != null ? readEndTrueMaxHealth(lockedCheat, lockedTarget) : Math.max(1, lockedTarget.maxHealth);
             var lockedStolen = getStolenStats(sov);
-            var lockedScale = 1.0 + Math.min(2.0, (lockedStolen ? lockedStolen.dmgBonus : 0) * 0.35);
-            var burstPct = isCreateDespondency(lockedTarget) ? 0.08 : 0.03;
-            dealVoidTrueDamage(lockedTarget, Math.max(12000, lockedMaxHp * burstPct * lockedScale), sov);
-            siphonSovereign(sov, sov.maxHealth * 0.025, SOVEREIGN_BASE_SHIELD * 0.03, lx, ly, 1.0);
-            addHitStacks(sov, 4);
-            if (!lockedTarget.dead) tryExecuteUnit(lockedTarget, Math.max(0.32, snap.executePct + 0.08), sov, 0);
+            var lockedScale = 1.0 + Math.min(0.65, (lockedStolen ? lockedStolen.dmgBonus : 0) * 0.25);
+            var burstPct = isCreateDespondency(lockedTarget) ? 0.03 : 0.015;
+            dealVoidTrueDamage(lockedTarget, Math.max(4000, lockedMaxHp * burstPct * lockedScale), sov);
+            siphonSovereign(sov, sov.maxHealth * 0.008, SOVEREIGN_BASE_SHIELD * 0.012, lx, ly, 1.0);
+            addHitStacks(sov, 3);
+            if (!lockedTarget.dead) tryExecuteUnit(lockedTarget, Math.min(0.24, snap.executePct + 0.03), sov, 0);
         }
     }
 });
@@ -7450,26 +7450,26 @@ triggerSternDisruptPulse = function(b) {
     var bx = b.x, by = b.y, team = b.team;
     var fromSov = isSovereignUnit(b.owner);
     var snap = fromSov ? computeScalingStats(getTurretState(b.owner), b.owner) : null;
-    Units.nearbyEnemies(team, bx, by, 120, cons(function(u) {
+    Units.nearbyEnemies(team, bx, by, 105, cons(function(u) {
         if (u == null || u.dead) return;
-        u.apply(sovereignDisruptStatus, 300);
+        u.apply(sovereignDisruptStatus, 240);
         stripBossDefenses(u);
         if (fromSov && snap) {
-            applyVoidStacks(u, snap, 1.2, 0.02, 260, 1);
-            dealVoidTrueDamage(u, Math.max(8000, u.maxHealth * 0.02), b.owner);
+            applyVoidStacks(u, snap, 1.0, 0.015, 220, 1);
+            dealVoidTrueDamage(u, Math.max(1200, u.maxHealth * 0.008), b.owner);
         }
     }));
     var intercepted = 0;
-    Groups.bullet.intersect(bx - 130, by - 130, 260, 260, cons(function(eb) {
-        if (intercepted >= 10 || eb == null || eb.team === team) return;
-        if (Mathf.dst(bx, by, eb.x, eb.y) > 130) return;
+    Groups.bullet.intersect(bx - 110, by - 110, 220, 220, cons(function(eb) {
+        if (intercepted >= 6 || eb == null || eb.team === team) return;
+        if (Mathf.dst(bx, by, eb.x, eb.y) > 110) return;
         intercepted++;
-        if (!Vars.headless && intercepted <= 4) sternInterceptArcFx.at(bx, by, 0, COL_VOID_BRIGHT, { x: eb.x, y: eb.y });
+        if (!Vars.headless && intercepted <= 3) sternInterceptArcFx.at(bx, by, 0, COL_VOID_BRIGHT, { x: eb.x, y: eb.y });
         eb.remove();
     }));
 };
 
-// Raised boss-assimilation ceilings from the supplied override.
+// Balanced endgame stat-assimilation ceilings (strong snowball, finite cap).
 stealStatsFromVictim = function(victim, explicitSovereign) {
     if (victim == null || !(victim instanceof Unit)) return false;
     var vid = String(victim.id);
@@ -7490,30 +7490,30 @@ stealStatsFromVictim = function(victim, explicitSovereign) {
     var bonusStacks = 0, isPctBoss = false;
 
     if (vMaxHp < 450) {
-        gainHp = 600; gainArmor = 0.6; gainShield = 400; gainDmg = 0.005; gainReload = 0.003; gainSpeed = 0.001;
+        gainHp = 350; gainArmor = 0.2; gainShield = 180; gainDmg = 0.002; gainReload = 0.0012; gainSpeed = 0.0005;
     } else if (vMaxHp < 1500) {
-        gainHp = 1500; gainArmor = 1.2; gainShield = 900; gainDmg = 0.01; gainReload = 0.005; gainSpeed = 0.002;
+        gainHp = 850; gainArmor = 0.45; gainShield = 420; gainDmg = 0.004; gainReload = 0.0022; gainSpeed = 0.001;
     } else if (vMaxHp < 4000) {
-        gainHp = 3200; gainArmor = 2.4; gainShield = 1800; gainDmg = 0.02; gainReload = 0.009; gainSpeed = 0.003;
+        gainHp = 1800; gainArmor = 0.9; gainShield = 900; gainDmg = 0.008; gainReload = 0.004; gainSpeed = 0.0015;
     } else if (vMaxHp < 50000) {
-        isPctBoss = true; gainHp = vMaxHp * 0.16; gainArmor = Math.max(5, vArmor * 0.14);
-        gainShield = Math.max(vMaxHp * 0.1, vShield * 0.16); gainDmg = 0.07; gainReload = 0.035; gainSpeed = 0.01; bonusStacks = 8;
+        isPctBoss = true; gainHp = vMaxHp * 0.04; gainArmor = Math.max(2, vArmor * 0.06);
+        gainShield = Math.max(vMaxHp * 0.025, vShield * 0.06); gainDmg = 0.025; gainReload = 0.015; gainSpeed = 0.004; bonusStacks = 6;
     } else if (vMaxHp < 500000) {
-        isPctBoss = true; gainHp = vMaxHp * 0.18; gainArmor = Math.max(12, vArmor * 0.16);
-        gainShield = Math.max(vMaxHp * 0.12, vShield * 0.18); gainDmg = 0.15; gainReload = 0.07; gainSpeed = 0.02; bonusStacks = 18;
+        isPctBoss = true; gainHp = vMaxHp * 0.05; gainArmor = Math.max(4, vArmor * 0.07);
+        gainShield = Math.max(vMaxHp * 0.03, vShield * 0.07); gainDmg = 0.05; gainReload = 0.025; gainSpeed = 0.008; bonusStacks = 12;
     } else {
-        isPctBoss = true; gainHp = vMaxHp * 0.25; gainArmor = Math.max(40, vArmor * 0.22);
-        gainShield = Math.max(vMaxHp * 0.18, vShield * 0.25); gainDmg = 0.40; gainReload = 0.15; gainSpeed = 0.05; bonusStacks = 60;
+        isPctBoss = true; gainHp = vMaxHp * 0.07; gainArmor = Math.max(10, vArmor * 0.09);
+        gainShield = Math.max(vMaxHp * 0.04, vShield * 0.09); gainDmg = 0.10; gainReload = 0.045; gainSpeed = 0.015; bonusStacks = 24;
     }
 
     st.kills += 1;
     if (isPctBoss) st.bossKills += 1;
-    st.hp = Math.min(200000000, st.hp + gainHp);
-    st.armor = Math.min(5000, st.armor + gainArmor);
-    st.shield = Math.min(100000000, st.shield + gainShield);
-    st.dmgBonus = Math.min(40.0, st.dmgBonus + gainDmg);
-    st.reloadBonus = Math.min(3.5, st.reloadBonus + gainReload);
-    st.speedBonus = Math.min(0.75, st.speedBonus + gainSpeed);
+    st.hp = Math.min(1250000, st.hp + gainHp);
+    st.armor = Math.min(180, st.armor + gainArmor);
+    st.shield = Math.min(480000, st.shield + gainShield);
+    st.dmgBonus = Math.min(1.50, st.dmgBonus + gainDmg);
+    st.reloadBonus = Math.min(0.85, st.reloadBonus + gainReload);
+    st.speedBonus = Math.min(0.35, st.speedBonus + gainSpeed);
 
     sov.maxHealth = SOVEREIGN_BASE_HP + st.hp;
     sov.health = Math.min(sov.maxHealth, sov.health + gainHp);
@@ -7561,8 +7561,8 @@ ancientSovereign.constructor = prov(function() {
                 sovereignGuardState[k] = gs;
             }
 
-            var aegisCap = Math.max(25000, this.maxHealth * 0.014);
-            var perHitCap = Math.max(2000, this.maxHealth * 0.0025);
+            var aegisCap = Math.max(60000, this.maxHealth * 0.08);
+            var perHitCap = Math.max(12000, this.maxHealth * 0.025);
             var a = sovereignAegis[k];
             if (a == null) a = aegisCap;
             a = Math.min(aegisCap, a + (aegisCap / 60) * Time.delta);
@@ -7637,26 +7637,30 @@ ancientSovereign.constructor = prov(function() {
                 this.speedMultiplier = gs.baseSpeedMultiplier * (1.0 + stolen.speedBonus);
             }
             if (!this.dead && gs.trueHp > 0) {
+                var outOfCombat = (Time.time - (sovereignLastCombat[k] || -999)) > 240;
                 if (this.health < this.maxHealth) {
-                    var regen = this.maxHealth * 0.011 * (Time.delta / 60);
+                    var regenRate = outOfCombat ? 0.0035 : 0.0015;
+                    var regen = this.maxHealth * regenRate * (Time.delta / 60);
                     gs.trueHp = Math.min(this.maxHealth, gs.trueHp + regen);
                     this.health = gs.trueHp;
                 }
                 if (isNaN(this.shield) || !isFinite(this.shield) || this.shield < 0) this.shield = 0;
-                if (this.shield < shieldCap) this.shield = Math.min(shieldCap, this.shield + shieldCap * 0.03 * (Time.delta / 60));
+                if (outOfCombat && this.shield < shieldCap) {
+                    this.shield = Math.min(shieldCap, this.shield + shieldCap * 0.006 * (Time.delta / 60));
+                }
             }
 
-            // 320 wu omni-bullet vaporizer aura.
+            // Close-in 190 wu CIWS bullet vaporizer (moderate cadence so heavy barrages can still breach).
             gs.interceptCd = (gs.interceptCd || 0) - Time.delta;
             if (gs.interceptCd <= 0 && !this.dead) {
-                gs.interceptCd = 6;
+                gs.interceptCd = 18;
                 var sx0 = this.x;
                 var sy0 = this.y;
                 var myTeam0 = this.team;
                 var zapped = 0;
-                Groups.bullet.intersect(sx0 - 320, sy0 - 320, 640, 640, cons(function(eb) {
-                    if (zapped >= 14 || eb == null || eb.team === myTeam0) return;
-                    if (Mathf.dst(sx0, sy0, eb.x, eb.y) > 320) return;
+                Groups.bullet.intersect(sx0 - 190, sy0 - 190, 380, 380, cons(function(eb) {
+                    if (zapped >= 5 || eb == null || eb.team === myTeam0) return;
+                    if (Mathf.dst(sx0, sy0, eb.x, eb.y) > 190) return;
                     zapped++;
                     if (!Vars.headless && zapped <= 2) sternInterceptArcFx.at(sx0, sy0, 0, COL_ANCIENT_GOLD, { x: eb.x, y: eb.y });
                     eb.remove();
@@ -7666,21 +7670,21 @@ ancientSovereign.constructor = prov(function() {
             // Signature Void Singularity shockwave pulse.
             var ps = sovereignPulse[k];
             if (!ps) {
-                ps = { cd: 45, charging: 0 };
+                ps = { cd: 90, charging: 0 };
                 sovereignPulse[k] = ps;
             }
             if (ps.charging > 0) {
                 ps.charging -= Time.delta;
                 if (ps.charging <= 0) {
                     ps.charging = 0;
-                    ps.cd = 270;
+                    ps.cd = 480;
                     var rot = this.rotation - 90;
                     var sx = this.x + Angles.trnsx(rot, 0, -151.9);
                     var sy = this.y + Angles.trnsy(rot, 0, -151.9);
-                    var pulseRad = 1050;
+                    var pulseRad = 560;
 
                     if (!Vars.headless) {
-                        voidSingularityShockwaveFx.at(sx, sy, 680);
+                        voidSingularityShockwaveFx.at(sx, sy, pulseRad);
                         Effect.shake(12, 34, sx, sy);
                         playLayeredSfx(sx, sy, voidPulseSfx, 1.0, 1.0, null, 1, 0);
                     }
@@ -7701,18 +7705,18 @@ ancientSovereign.constructor = prov(function() {
                         stripBossDefenses(v);
                         var vCheat = getEndCheatState(v);
                         if (v.shield > 0 && vCheat == null) {
-                            var sh = Math.max(20000 * dmgScale, v.shield * 0.28);
+                            var sh = Math.max(6000 * dmgScale, v.shield * 0.15);
                             v.shield = Math.max(0, v.shield - sh);
                             v.shieldAlpha = 1.0;
                         }
                         var vMaxAuth = vCheat != null ? readEndTrueMaxHealth(vCheat, v) : Math.max(1, v.maxHealth);
-                        var pctTrue = Math.max(12000 * dmgScale, vMaxAuth * (isCreateDespondency(v) ? 0.10 : 0.14));
+                        var pctTrue = Math.max(4500 * dmgScale, vMaxAuth * (isCreateDespondency(v) ? 0.04 : 0.055));
                         dealVoidTrueDamage(v, pctTrue, this);
                         checkSovereignKillSteal(v, this);
                         if (!v.dead) {
                             var ang = Angles.angle(sx, sy, v.x, v.y);
-                            v.impulse(Angles.trnsx(ang, 520), Angles.trnsy(ang, 520));
-                            var vdot = applyVoidStacks(v, snap, 1.8, 0.05, 360, 4);
+                            v.impulse(Angles.trnsx(ang, 420), Angles.trnsy(ang, 420));
+                            var vdot = applyVoidStacks(v, snap, 1.4, 0.03, 300, 3);
                             if (vdot) tryExecuteUnit(v, vdot.execPct, this, 0);
                         }
                     }
@@ -7720,24 +7724,24 @@ ancientSovereign.constructor = prov(function() {
                     var caughtBuilds = [];
                     if (Vars.indexer != null) {
                         var myTeam = this.team;
-                        Vars.indexer.eachBlock(null, sx, sy, 680, boolf(function(bl) {
+                        Vars.indexer.eachBlock(null, sx, sy, pulseRad, boolf(function(bl) {
                             return bl != null && bl.team !== myTeam && !bl.dead && bl.isValid() && bl.maxHealth >= 300;
                         }), cons(function(bl) {
-                            if (caughtBuilds.length < 10) caughtBuilds.push(bl);
+                            if (caughtBuilds.length < 8) caughtBuilds.push(bl);
                         }));
                     }
                     for (var bi = 0; bi < caughtBuilds.length; bi++) {
                         var bv = caughtBuilds[bi];
                         if (bv.dead || !bv.isValid()) continue;
                         var bMult = isCoreBuild(bv) ? 0.35 : 1.0;
-                        dealVoidTrueDamageToBuilding(bv, 6000 * dmgScale * bMult, this);
-                        if (!bv.dead && bv.isValid()) applyVoidToBuilding(bv, snap, 1.5, 0.04, 280, 2);
+                        dealVoidTrueDamageToBuilding(bv, 2800 * dmgScale * bMult, this);
+                        if (!bv.dead && bv.isValid()) applyVoidToBuilding(bv, snap, 1.2, 0.03, 240, 2);
                     }
 
                     var totalCaught = caught.length + caughtBuilds.length;
                     if (totalCaught > 0) {
-                        addHitStacks(this, Math.min(8, totalCaught * 2));
-                        siphonSovereign(this, this.maxHealth * 0.04, shieldCap * 0.06);
+                        addHitStacks(this, Math.min(6, totalCaught * 2));
+                        siphonSovereign(this, this.maxHealth * 0.012, shieldCap * 0.02);
                     }
                 }
             } else {
@@ -7747,10 +7751,10 @@ ancientSovereign.constructor = prov(function() {
                     var selfU = this;
                     Groups.unit.each(cons(function(other) {
                         if (!foundEnemy && other != null && !other.dead && other.team !== selfU.team && other.id !== selfU.id &&
-                            Mathf.dst(selfU.x, selfU.y, other.x, other.y) <= 1050) foundEnemy = true;
+                            Mathf.dst(selfU.x, selfU.y, other.x, other.y) <= 560) foundEnemy = true;
                     }));
                     if (foundEnemy) {
-                        ps.charging = 24;
+                        ps.charging = 28;
                         var r2 = this.rotation - 90;
                         var ex = this.x + Angles.trnsx(r2, 0, -151.9);
                         var ey = this.y + Angles.trnsy(r2, 0, -151.9);
@@ -7769,8 +7773,8 @@ ancientSovereign.constructor = prov(function() {
             if (isNaN(amount) || !isFinite(amount) || amount <= 0) return;
             var k = String(this.id);
             var gs = sovereignGuardState[k];
-            var aegisCap = Math.max(25000, this.maxHealth * 0.014);
-            var perHitCap = Math.max(2000, this.maxHealth * 0.0025);
+            var aegisCap = Math.max(60000, this.maxHealth * 0.08);
+            var perHitCap = Math.max(12000, this.maxHealth * 0.025);
             var a = sovereignAegis[k];
             if (a == null) a = aegisCap;
             var capped = Math.min(amount, perHitCap);
@@ -7792,7 +7796,7 @@ ancientSovereign.constructor = prov(function() {
                     gs.allowRemove = true;
                 }
             if (Vars.state != null && Vars.state.isPlaying() && gs && gs.trueHp > 0) {
-                this.rawDamage(this.maxHealth * 0.0025);
+                this.rawDamage(this.maxHealth * 0.025);
                 this.health = Math.max(1, gs.trueHp);
                 this.dead = false;
                 return;
@@ -7806,7 +7810,7 @@ ancientSovereign.constructor = prov(function() {
             var k = String(this.id);
             var gs = sovereignGuardState[k];
             if (Vars.state != null && Vars.state.isPlaying() && gs && gs.trueHp > 0) {
-                this.rawDamage(this.maxHealth * 0.0025);
+                this.rawDamage(this.maxHealth * 0.025);
                 this.health = Math.max(1, gs.trueHp);
                 this.dead = false;
                 return;
@@ -8143,7 +8147,7 @@ tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
     var maxTrueHp = readEndTrueMaxHealth(cheat, unit);
     if (!(currentTrueHp > 0) || !(maxTrueHp > 0)) return false;
 
-    var effectiveExec = Math.min(0.62, Math.max(0.24, execPct));
+    var effectiveExec = Math.min(0.24, Math.max(0.12, execPct));
     if (currentTrueHp > maxTrueHp * effectiveExec) return false;
 
     var x = unit.x, y = unit.y, size = unit.hitSize || 24;
@@ -8162,8 +8166,8 @@ tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
         if (state) {
             state.executes += 1;
             addHitStacks(sourceBuild, 3);
-            siphonSovereign(sourceBuild, sourceBuild.maxHealth * 0.06,
-                SOVEREIGN_BASE_SHIELD * 0.08, x, y, 1.0);
+            siphonSovereign(sourceBuild, sourceBuild.maxHealth * 0.025,
+                SOVEREIGN_BASE_SHIELD * 0.035, x, y, 1.0);
             snap = computeScalingStats(state, sourceBuild);
             if (snap.tier >= 3) state.frenzyTimer = 180;
         }
@@ -8572,10 +8576,10 @@ var DESPONDENCY_AI_CLASS = "zzw.content.units.flame.unit.DespondencyAI";
 var DESPONDENCY_MOUNT_CLASS = "zzw.content.units.flame.unit.weapons.EndDespondencyWeapon$DespondencyMount";
 var despondencyLockoutError = false;
 
-// Balance knobs (v2.24.8)
-var EXECUTION_GRACE = 90 * 60;   // ticks before Despondency may execute a Sovereign
+// Balance knobs (v2.25.0)
+var EXECUTION_GRACE = 60 * 60;   // ticks before Despondency may execute a Sovereign
 var VOID_KILL_SECONDS = 150;     // Void damage alone needs this long per Sovereign
-var OTHER_KILL_SECONDS = 45;     // same, for every other strong Create unit
+var OTHER_KILL_SECONDS = 60;     // same, for every other strong Create unit
 var STRONG_HEALTH = 20000;       // weaker units are not throttled
 var executionClock = {};
 
@@ -8950,16 +8954,17 @@ function drawSingularity(x, y, rad, t, tierColor) {
 }
 
 // ============================================================================
-// v2.24.18 / v2.24.22: charged prow cannon and warp jump
+// v2.24.18 / v2.25.0: charged prow cannon and tactical warp jump
 // Values to tune are below. Errors switch a feature off instead of crashing.
 // ============================================================================
-var CANNON_RANGE = 900;
-var CANNON_COOLDOWN = 20 * 60;
+var CANNON_RANGE = 760;
+var CANNON_COOLDOWN = 26 * 60;
 var CANNON_CHARGE = 150;          // ticks of visible charging
-var CANNON_UNIT_DAMAGE = 30000;   // once per beam; goes through normal damage rules
-var CANNON_BUILD_DAMAGE = 12000;
+var CANNON_UNIT_DAMAGE = 14000;   // once per beam; goes through normal/EndCheat damage rules
+var CANNON_BUILD_DAMAGE = 6000;
 var CANNON_NOSE = 230;            // muzzle distance ahead of the ship centre
-var WARP_COOLDOWN = 10 * 60;
+var WARP_COOLDOWN = 24 * 60;
+var WARP_MAX_RANGE = 960;         // 120 tiles max tactical warp range
 
 var cannonState = {};
 var cannonBroken = false;
@@ -9160,8 +9165,15 @@ function myNearestSovereign(x, y) {
 function warpTo(x, y) {
     var u = myNearestSovereign(x, y);
     if (u == null) return false;
-    var tx = Math.max(0, Math.min(x, Vars.world.unitWidth()));
-    var ty = Math.max(0, Math.min(y, Vars.world.unitHeight()));
+    var tx = x, ty = y;
+    var dist = Mathf.dst(u.x, u.y, tx, ty);
+    if (dist > WARP_MAX_RANGE && dist > 0.01) {
+        var ang = Angles.angle(u.x, u.y, tx, ty);
+        tx = u.x + Angles.trnsx(ang, WARP_MAX_RANGE);
+        ty = u.y + Angles.trnsy(ang, WARP_MAX_RANGE);
+    }
+    tx = Math.max(0, Math.min(tx, Vars.world.unitWidth()));
+    ty = Math.max(0, Math.min(ty, Vars.world.unitHeight()));
     warpRiftFx.at(u.x, u.y, u.rotation);
     u.set(tx, ty);
     u.vel.setZero();
@@ -9176,6 +9188,19 @@ function warpTo(x, y) {
     warpReadyAt = Time.time + WARP_COOLDOWN;
     return true;
 }
+
+// Draw tactical warp range ring while armed
+Events.run(Trigger.draw, function() {
+    if (warpBroken || !warpArmed || Vars.headless) return;
+    try {
+        var u = myNearestSovereign(Core.camera.position.x, Core.camera.position.y);
+        if (u != null) {
+            Draw.z(Layer.overlayUI);
+            Drawf.dashCircle(u.x, u.y, WARP_MAX_RANGE, COL_VOID_BRIGHT);
+            Draw.reset();
+        }
+    } catch (e) {}
+});
 
 // v2.24.22: Use TapEvent so Warp works reliably on both mobile touchscreens and desktop
 // (Core.scene.hasMouse() is true on frame 1 of mobile taps, which blocked the old pointer poller).

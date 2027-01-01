@@ -149,3 +149,14 @@ Changes:
 
 Validation:
 - Verified syntax, ES5 compliance, headless server load/summon, and live Mindustry v160.7 client (MobileInput portrait mode: Jump Gate console, Summon, Warp teleport, Prow Cannon, Sovereign HUD bars).
+
+Apex Reaper v2.25.0 - Modded Endgame Balance Pass
+
+Changes:
+- Sovereign survivability: Base HP 2.4M -> 750k, Armor 500 -> 160, Shield 1.2M -> 320k (regen 220/t, 7s cooldown). Raised Aegis damage cap from 1.4%/s to 8%/s (per-hit 2.5%), lowered hull regen to 0.15%/s in combat (0.35%/s out of combat), removed raw in-combat shield regen, and scaled close-in CIWS bullet intercept to 190 wu / 5 bullets per 18 ticks so sustained modded focus fire can actually sink it.
+- Sovereign weapons & abilities: Tuned turret damages and ranges to 720-760 wu, lowered Aegis PD from 1,000,000 to 1,800 damage (reload 4t, 380 wu), toned Singularity Pulse to 560 wu / 8s cd / 5.5% true damage, Dominion passive aura to 820 wu / 1.6%-3.5%/s + 4s cleave, Prow Cannon to 760 wu / 26s cd / 14k unit & 6k build damage, and Warp Jump to 24s cd / 120-tile max range with a visible dashed range ring while armed.
+- Scaling & Execute caps: Capped Stat-Steal at +1.25M HP, +180 Armor, +480k Shield, +150% Damage, +85% Reload, +35% Speed; capped Sovereign Execute at 12%-24% (10% on strong Create units & Despondency); reduced siphon heals; adjusted Despondency execution grace to 60s and strong Create unit Void kill time to 60s.
+- Ancient Jump Gate: Summon time 1000s -> 300s (5 min), power 60/t -> 45/t, max batch 8 -> 4, HP 80k -> 42k, and trimmed construction & summon costs to match the rebalanced flagship.
+
+Validation:
+- Syntax, ES5 check, and headless Mindustry v8 server test verifying rebalanced stats, killability under focused fire, and Jump Gate summoning.
