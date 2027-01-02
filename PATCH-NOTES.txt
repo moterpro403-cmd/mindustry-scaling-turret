@@ -178,3 +178,12 @@ Apex Reaper v2.25.2 - Clean Emergency Warp-Escape VFX
 
 Changes:
 - Replaced the death supernova explosion on UnitDestroyEvent with a directional Emergency Hyperspace Escape grandeur layer (sovereignEscapeGrandeurFx) that complements sovereignEscapeJumpFx: opens an emergency warp-gate aperture ahead of the retreating Sovereign, leaves a blazing hyperspace slipstream corridor with Mach warp-rings and star-streaks along its facing direction, and seals shut behind it.
+
+Apex Reaper v2.25.3 - FlameOut Empathy Duel & Counter Bridge
+
+Changes:
+- Added a dedicated FlameOut Empathy (flame.unit.empathy.EmpathyUnit) duel bridge:
+  - Registers live Ancient Sovereigns in EmpathyDamage.exclude so Empathy attacks deal real damagePierce (respecting Sovereign's Shield and Aegis cap) instead of silently removing Sovereign from Groups.all or corrupting it with NaN.
+  - Reads and erodes Empathy's authoritative health across both EmpathyUnit$1 (synthetic float[13] array) and EmpathyUnit.trueHealth (compatible with Desktop JVM and Android D8/ART).
+  - Paces Sovereign's Void damage against Empathy (EMPATHY_KILL_SECONDS = 90 per Sovereign) with a 10% authoritative HP Execute (EMPATHY_EXECUTE_AT = 0.10) and clamps parry/heal rollback.
+  - On lethal finish, ensures EmpathyHolder.time satisfies removeEmpathy's threshold so Empathy plays its authentic EmpathyDeath animation and dies cleanly instead of cloning via unit.duplicate().

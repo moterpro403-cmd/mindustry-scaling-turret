@@ -1,4 +1,4 @@
-// Apex Reaper v2.25.2 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.25.3 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -9217,7 +9217,7 @@ function fireCannon(u, angle) {
     for (var i = 0; i < hit.length; i++) {
         var victim = hit[i];
         markSovereignVictim(victim, u);
-        if (getEndCheatState(victim) != null || isCreateEndGroundUnit(victim)) {
+        if (getEndCheatState(victim) != null || isCreateEndGroundUnit(victim) || isFlameEmpathy(victim)) {
             dealVoidTrueDamage(victim, CANNON_UNIT_DAMAGE, u);
         } else {
             victim.damage(CANNON_UNIT_DAMAGE);
@@ -9879,3 +9879,380 @@ Events.on(UnitDestroyEvent, cons(function(ev) {
     if (Vars.headless || GRANDEUR <= 0 || ev.unit == null || !isSovereignUnit(ev.unit)) return;
     sovereignEscapeGrandeurFx.at(ev.unit.x, ev.unit.y, ev.unit.rotation);
 }));
+
+// ============================================================================
+// v2.25.3: FlameOut Empathy (flame.unit.empathy.EmpathyUnit) Duel & Counter Bridge
+// - Registers live Sovereigns in EmpathyDamage.exclude so Empathy's attacks route
+//   through normal damagePierce (respecting Shield + Aegis cap) instead of silent
+//   Groups.all removal / Float.NaN corruption.
+// - Reads & erodes Empathy's authoritative health (both EmpathyUnit$1 captured
+//   float[13] array and EmpathyUnit.trueHealth) cleanly across Desktop & Android D8.
+// - Paces the duel (EMPATHY_KILL_SECONDS = 90 per Sovereign, 10% execute) and sets
+//   EmpathyHolder.time > 3600 on lethal finish so Empathy plays its authentic
+//   EmpathyDeath animation instead of cloning via unit.duplicate().
+// ============================================================================
+var FLAME_EMPATHY_CLASS = "flame.unit.empathy.EmpathyUnit";
+var FLAME_EMPATHY_DAMAGE_CLASS = "flame.unit.empathy.EmpathyDamage";
+var EMPATHY_KILL_SECONDS = 90;   // Void damage alone takes ~81s to reach 10% execute per Sovereign
+var EMPATHY_EXECUTE_AT = 0.10;   // Execute Empathy cleanly once at <= 10% authoritative HP
+
+var empathyClassCache = {};
+var empathyFieldCache = {};
+var empathyDamageApi = null;
+var empathyDamageApiTried = false;
+var empathyVoidBudget = {};
+var empathyRatchet = {};
+
+Events.on(ResetEvent, cons(function() {
+    empathyVoidBudget = {};
+    empathyRatchet = {};
+}));
+
+Events.on(UnitDestroyEvent, cons(function(ev) {
+    if (ev != null && ev.unit != null) {
+        var uid = String(ev.unit.id);
+        delete empathyRatchet[uid];
+        // Clean up our Sovereign's exclude entry if it escaped/died
+        if (isSovereignUnit(ev.unit)) {
+            unprotectSovereignFromEmpathy(ev.unit);
+        }
+    }
+}));
+
+function isFlameEmpathy(unit) {
+    if (unit == null) return false;
+    try {
+        var cls = unit.getClass();
+        var name = String(cls.getName());
+        if (Object.prototype.hasOwnProperty.call(empathyClassCache, name)) {
+            return empathyClassCache[name];
+        }
+        var res = classHierarchyContainsName(cls, FLAME_EMPATHY_CLASS);
+        empathyClassCache[name] = res;
+        return res;
+    } catch (e) {
+        return false;
+    }
+}
+
+function getEmpathyDamageApi(hintUnit) {
+    if (empathyDamageApi != null) return empathyDamageApi;
+    if (empathyDamageApiTried) return null;
+    empathyDamageApiTried = true;
+    try {
+        var cls = v245LoadCreateClass(FLAME_EMPATHY_DAMAGE_CLASS, hintUnit);
+        if (cls == null) return null;
+        var api = { cls: cls };
+        var names = ["exclude", "excludeSeq", "excludeTime", "damageMap", "damages", "empathyMap", "units"];
+        for (var i = 0; i < names.length; i++) {
+            try {
+                var f = cls.getDeclaredField(names[i]);
+                f.setAccessible(true);
+                api[names[i]] = f.get(null);
+            } catch (fe) {
+                api[names[i]] = null;
+            }
+        }
+        empathyDamageApi = api;
+        return api;
+    } catch (e) {
+        return null;
+    }
+}
+
+function getEmpathyUnitFields(unit) {
+    if (unit == null) return null;
+    var cls = unit.getClass();
+    var cname = String(cls.getName());
+    if (Object.prototype.hasOwnProperty.call(empathyFieldCache, cname)) {
+        return empathyFieldCache[cname];
+    }
+    var info = { arrayField: null, decoyArrField: null, trueHealthField: null, trueMaxHealthField: null, decoyField: null, invField: null };
+    try {
+        // Scan concrete class (e.g. EmpathyUnit$1) for captured float[13] and boolean[1] arrays
+        var cur = cls;
+        while (cur != null) {
+            var n = String(cur.getName());
+            if (n.indexOf("mindustry.gen.") === 0 || n.indexOf("java.") === 0) break;
+            var fields = cur.getDeclaredFields();
+            for (var i = 0; i < fields.length; i++) {
+                var f = fields[i];
+                var tn = String(f.getType().getName());
+                var fn = String(f.getName());
+                if (tn === "[F" && info.arrayField == null) {
+                    try {
+                        f.setAccessible(true);
+                        var arr = f.get(unit);
+                        if (arr != null && java.lang.reflect.Array.getLength(arr) >= 13) {
+                            info.arrayField = f;
+                        }
+                    } catch (e1) {}
+                } else if (tn === "[Z" && info.decoyArrField == null) {
+                    try {
+                        f.setAccessible(true);
+                        var barr = f.get(unit);
+                        if (barr != null && java.lang.reflect.Array.getLength(barr) >= 1) {
+                            info.decoyArrField = f;
+                        }
+                    } catch (e2) {}
+                } else if (fn === "trueHealth" && info.trueHealthField == null) {
+                    try { f.setAccessible(true); info.trueHealthField = f; } catch (e3) {}
+                } else if (fn === "trueMaxHealth" && info.trueMaxHealthField == null) {
+                    try { f.setAccessible(true); info.trueMaxHealthField = f; } catch (e4) {}
+                } else if (fn === "decoy" && info.decoyField == null) {
+                    try { f.setAccessible(true); info.decoyField = f; } catch (e5) {}
+                } else if (fn === "invFrames" && info.invField == null) {
+                    try { f.setAccessible(true); info.invField = f; } catch (e6) {}
+                }
+            }
+            cur = cur.getSuperclass();
+        }
+    } catch (e) {}
+    empathyFieldCache[cname] = info;
+    return info;
+}
+
+function isEmpathyDecoy(unit) {
+    var info = getEmpathyUnitFields(unit);
+    if (info == null) return false;
+    try {
+        if (info.decoyArrField != null) {
+            var barr = info.decoyArrField.get(unit);
+            if (barr != null) return !!java.lang.reflect.Array.getBoolean(barr, 0);
+        }
+        if (info.decoyField != null) return !!info.decoyField.getBoolean(unit);
+    } catch (e) {}
+    return false;
+}
+
+function readEmpathyHealth(unit) {
+    var info = getEmpathyUnitFields(unit);
+    var res = { hp: unit.health, max: Math.max(1, unit.maxHealth || 100) };
+    if (info == null) return res;
+    try {
+        if (info.arrayField != null) {
+            var arr = info.arrayField.get(unit);
+            if (arr != null) {
+                var h = Number(java.lang.reflect.Array.getFloat(arr, 0));
+                var m = Number(java.lang.reflect.Array.getFloat(arr, 1));
+                if (isFinite(h)) res.hp = h;
+                if (isFinite(m) && m > 0) res.max = m;
+                return res;
+            }
+        }
+        if (info.trueHealthField != null) {
+            var th = Number(info.trueHealthField.getFloat(unit));
+            if (isFinite(th)) res.hp = th;
+        }
+        if (info.trueMaxHealthField != null) {
+            var tm = Number(info.trueMaxHealthField.getFloat(unit));
+            if (isFinite(tm) && tm > 0) res.max = tm;
+        }
+    } catch (e) {}
+    return res;
+}
+
+function writeEmpathyHealth(unit, newHp) {
+    var info = getEmpathyUnitFields(unit);
+    if (info == null || !isFinite(newHp)) return false;
+    var val = Math.max(0, newHp);
+    var wrote = false;
+    try {
+        if (info.arrayField != null) {
+            var arr = info.arrayField.get(unit);
+            if (arr != null) {
+                java.lang.reflect.Array.setFloat(arr, 0, val);
+                java.lang.reflect.Array.setFloat(arr, 12, 0); // clear iinvFrme
+                wrote = true;
+            }
+        }
+        if (info.trueHealthField != null) {
+            info.trueHealthField.setFloat(unit, val);
+            wrote = true;
+        }
+        if (info.invField != null) {
+            info.invField.setFloat(unit, 0);
+        }
+        unit.health = val;
+        unit.hitTime = 1.0;
+    } catch (e) {}
+    return wrote;
+}
+
+// Allow Empathy's official EmpathyDeath animation to run on lethal finish instead of cloning via duplicate()
+function finishEmpathyCleanly(unit, sourceBuild) {
+    if (unit == null) return false;
+    var decoy = isEmpathyDecoy(unit);
+    writeEmpathyHealth(unit, 0);
+    if (!decoy) {
+        var api = getEmpathyDamageApi(unit);
+        if (api != null && api.empathyMap != null) {
+            try {
+                var holder = api.empathyMap.get(unit.id);
+                if (holder != null) {
+                    var tf = holder.getClass().getDeclaredField("time");
+                    tf.setAccessible(true);
+                    var curT = Number(tf.getFloat(holder));
+                    if (!isFinite(curT) || curT <= 3605) {
+                        tf.setFloat(holder, 3700); // satisfies eh.time > 60f * 60f in removeEmpathy()
+                    }
+                }
+            } catch (e) {}
+        }
+    }
+    stealStatsFromVictim(unit, sourceBuild);
+    try { unit.remove(); } catch (e2) {}
+    return true;
+}
+
+// Keep Sovereign in EmpathyDamage.exclude while alive so Empathy deals real damagePierce instead of silent Groups.all deletion
+function protectSovereignFromEmpathy(sov, empathyHint) {
+    if (sov == null || sov.dead) return;
+    var api = getEmpathyDamageApi(empathyHint);
+    if (api == null) return;
+    try {
+        if (api.exclude != null && !api.exclude.contains(sov.id)) {
+            api.exclude.add(sov.id);
+            if (api.excludeSeq != null) api.excludeSeq.add(sov);
+            if (api.excludeTime != null) api.excludeTime.put(sov.id, Math.floor(Time.millis() / 1000));
+        }
+        if (api.damageMap != null && api.damageMap.containsKey(sov.id)) {
+            var ad = api.damageMap.remove(sov.id);
+            if (ad != null && api.damages != null) api.damages.remove(ad);
+        }
+        // Guard against any leaked NaN position/vel/reload corruption
+        if (!isFinite(sov.vel.x)) sov.vel.x = 0;
+        if (!isFinite(sov.vel.y)) sov.vel.y = 0;
+        if (!isFinite(sov.rotation)) sov.rotation = 90;
+        if (sov.mounts != null) {
+            for (var i = 0; i < sov.mounts.length; i++) {
+                var m = sov.mounts[i];
+                if (m != null && !isFinite(m.reload)) m.reload = 0;
+            }
+        }
+    } catch (e) {}
+}
+
+function unprotectSovereignFromEmpathy(sov) {
+    if (sov == null || empathyDamageApi == null) return;
+    try {
+        if (empathyDamageApi.exclude != null) empathyDamageApi.exclude.remove(sov.id);
+        if (empathyDamageApi.excludeSeq != null) empathyDamageApi.excludeSeq.remove(sov);
+        if (empathyDamageApi.excludeTime != null) empathyDamageApi.excludeTime.remove(sov.id);
+    } catch (e) {}
+}
+
+// Qualify FlameOut Empathy as a modded boss so Dominion targeting & Void Corrosion lock onto it
+var _v2253PrevIsModdedBossUnit = isModdedBossUnit;
+isModdedBossUnit = function(unit) {
+    if (isFlameEmpathy(unit)) return true;
+    return _v2253PrevIsModdedBossUnit(unit);
+};
+
+// Never let generic forceAnnihilateUnit call unit.remove() early on Empathy (that would trigger unit.duplicate())
+var _v2253PrevForceAnnihilateUnit = forceAnnihilateUnit;
+forceAnnihilateUnit = function(unit) {
+    if (isFlameEmpathy(unit)) {
+        var cur = readEmpathyHealth(unit);
+        if (cur.hp <= 0) finishEmpathyCleanly(unit, null);
+        return;
+    }
+    return _v2253PrevForceAnnihilateUnit(unit);
+};
+
+// Route Sovereign Void damage cleanly to Empathy's real health with balanced boss-duel pacing
+var _v2253PrevDealVoidTrueDamage = dealVoidTrueDamage;
+dealVoidTrueDamage = function(unit, amount, sourceBuild) {
+    if (unit != null && amount > 0 && isSovereignUnit(sourceBuild) && isFlameEmpathy(unit)) {
+        if (unit.dead) return;
+        markSovereignVictim(unit, sourceBuild);
+        var cur = readEmpathyHealth(unit);
+        if (!(cur.hp > 0)) {
+            finishEmpathyCleanly(unit, sourceBuild);
+            return;
+        }
+        var decoy = isEmpathyDecoy(unit);
+        var scaledDmg = amount;
+        if (!decoy) {
+            // Normalize Sovereign damage into Empathy's HP scale and pace with EMPATHY_KILL_SECONDS
+            var perSecond = cur.max / EMPATHY_KILL_SECONDS;
+            var key = sourceBuild.id + ":" + unit.id;
+            var b = empathyVoidBudget[key];
+            if (!b) b = empathyVoidBudget[key] = { left: perSecond, time: Time.time };
+            b.left = Math.min(perSecond, b.left + perSecond * (Time.time - b.time) / 60);
+            b.time = Time.time;
+            // Convert raw Sovereign hit damage into a proportional bite of Empathy's max HP
+            var desired = Math.min(perSecond, Math.max(cur.max * 0.004, (amount / 20000) * (cur.max * 0.012)));
+            scaledDmg = Math.min(desired, b.left);
+            if (scaledDmg <= 0) return;
+            b.left -= scaledDmg;
+        } else {
+            scaledDmg = Math.max(cur.max * 0.25, amount);
+        }
+        var nextHp = Math.max(0, cur.hp - scaledDmg);
+        writeEmpathyHealth(unit, nextHp);
+        var rKey = String(unit.id);
+        empathyRatchet[rKey] = { unit: unit, minHp: nextHp, expires: Time.time + 360 };
+        if (nextHp <= 0) {
+            finishEmpathyCleanly(unit, sourceBuild);
+        }
+        return;
+    }
+    return _v2253PrevDealVoidTrueDamage(unit, amount, sourceBuild);
+};
+
+// Execute FlameOut Empathy cleanly once it drops to <= 10% real HP
+var _v2253PrevTryExecuteUnit = tryExecuteUnit;
+tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
+    if (unit != null && isSovereignUnit(sourceBuild) && isFlameEmpathy(unit)) {
+        if (unit.dead) return false;
+        var cur = readEmpathyHealth(unit);
+        var thresh = isEmpathyDecoy(unit) ? 0.35 : EMPATHY_EXECUTE_AT;
+        if (!(cur.hp > 0) || cur.hp > cur.max * thresh) return false;
+        if (!Vars.headless) {
+            executeEffect.at(unit.x, unit.y, Math.max(60, unit.hitSize || 40));
+            executeSfx.at(unit.x, unit.y);
+        }
+        delete empathyRatchet[String(unit.id)];
+        finishEmpathyCleanly(unit, sourceBuild);
+        return true;
+    }
+    return _v2253PrevTryExecuteUnit(unit, execPct, sourceBuild, chainDepth);
+};
+
+// Keep live Sovereigns protected from EmpathyDamage.annihilate and clamp Empathy parry-healing
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying() || Vars.net.client()) return;
+    var activeEmpathy = null;
+    var liveSovs = [];
+    Groups.unit.each(cons(function(u) {
+        if (u == null || u.dead) return;
+        if (activeEmpathy == null && isFlameEmpathy(u)) activeEmpathy = u;
+        else if (isSovereignUnit(u)) liveSovs.push(u);
+    }));
+    if (activeEmpathy != null) {
+        for (var i = 0; i < liveSovs.length; i++) {
+            var gs = sovereignGuardState[String(liveSovs[i].id)];
+            if (!gs || gs.trueHp > 0) {
+                protectSovereignFromEmpathy(liveSovs[i], activeEmpathy);
+            }
+        }
+    }
+    var exp = [];
+    for (var k in empathyRatchet) {
+        if (!Object.prototype.hasOwnProperty.call(empathyRatchet, k)) continue;
+        var rec = empathyRatchet[k];
+        if (!rec || rec.unit == null || rec.unit.dead || !rec.unit.isAdded() || Time.time > rec.expires) {
+            exp.push(k);
+            continue;
+        }
+        var cur = readEmpathyHealth(rec.unit);
+        if (cur.hp > rec.minHp + 0.001) {
+            writeEmpathyHealth(rec.unit, rec.minHp);
+        } else {
+            rec.minHp = Math.min(rec.minHp, cur.hp);
+        }
+    }
+    for (var j = 0; j < exp.length; j++) delete empathyRatchet[exp[j]];
+});
+
