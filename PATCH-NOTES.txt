@@ -313,6 +313,19 @@ Changes:
 - **Multi-Stage Subspace Sky-Rift Spectacle**: Added an atmospheric anomaly shadow dome, 3 tightening counter-rotating lock-on rings, 4 converging orbital energy pillars, escalating spatial fracture lightning bolts, 24 high-speed inward gravitational shards, a 520 wu golden-violet abyssal sky-rift, screen-wide horizontal anamorphic lens flare, triple expanding emergence shockwaves, 20 radial plasma blast rays, and 3.4 seconds of lingering starlight embers around the flagship.
 - **Cinema HUD & Multi-Beat Boss Title Card**: Upgraded widescreen letterbox bars with double pale-gold trim, viewport corner targeting brackets, a top live archival telemetry header + filling signal lock bar, 3 escalating pre-emergence caption beats, and a grand post-emergence `ANCIENT SOVEREIGN` reveal card with an expanding ornamental golden divider, rotating center diamond emblem, and archival designation tag.
 
+Apex Reaper v2.25.18 - Bespoke Derelict & Powered Ancient Beacon Sound FX
+
+Changes:
+- **Derelict Ancient Beacon SFX**:
+  - `sounds/beacon-derelict-loop.ogg`: Seamless 4-second spatial ambient loop of hollow desolate wind and cold groaning ancient alloy when near a dormant or unpowered Beacon.
+  - `sounds/beacon-derelict-spark.ogg`: Sputtering short-circuit electrical crackle and dying capacitor fizz synced to broken-pylon sparks.
+  - `sounds/beacon-derelict-pulse.ogg`: Hollow subterranean dying capacitor heartbeat synced to the dormant pit's residual flicker.
+- **Powered Ancient Beacon SFX**:
+  - `sounds/beacon-powered-loop.ogg`: Seamless 4-second spatial ambient loop of a deep ancient-gold subspace reactor hum with shimmering harmonic fifths (swells louder while actively summoning).
+  - `sounds/beacon-powered-ping.ogg`: Resonant Pre-Serpulo harmonic sonar chime synced to expanding subspace ping rings.
+  - `sounds/beacon-powered-arc.ogg`: Crisp golden plasma-arc discharge snap synced to energized pylon sparks.
+  - `sounds/beacon-awaken.ogg`: Dramatic turbine spin-up and resonant golden lock-in chord played when awakening a wild Derelict Beacon or powering up a Beacon from cold.
+
 
 
 

@@ -53,6 +53,28 @@ var ionHitSfx      = pickSound(["shockBullet", "spark", "shock"]);
 var prismShootSfx  = loadModSound("ancient-prism-pd",       ["shootSap", "shootPointDefense", "spark", "lasershoot"]);
 var arcSfx         = pickSound(["shootArc", "spark", "shock"]);
 
+// 7 Bespoke Ancient Beacon Sound Effects (Derelict & Powered ambient loops + spatial one-shots)
+var beaconDerelictLoopSfx  = loadModSound("beacon-derelict-loop",  ["loopHum", "hum", "wind"]);
+var beaconDerelictSparkSfx = loadModSound("beacon-derelict-spark", ["spark", "shock", "shootArc"]);
+var beaconDerelictPulseSfx = loadModSound("beacon-derelict-pulse", ["explosionDull", "dullExplosion", "hum"]);
+var beaconPoweredLoopSfx   = loadModSound("beacon-powered-loop",   ["loopFlux", "loopHum", "flux", "hum"]);
+var beaconPoweredPingSfx   = loadModSound("beacon-powered-ping",   ["message", "respawn", "lasercharge"]);
+var beaconPoweredArcSfx    = loadModSound("beacon-powered-arc",    ["spark", "shock", "shootArc"]);
+var beaconAwakenSfx        = loadModSound("beacon-awaken",         ["lasercharge", "respawn", "corexplode"]);
+
+function playBeaconSfx(sfx, x, y, pitch, vol, maxDist) {
+    if (Vars.headless || sfx == null || sfx === Sounds.none) return;
+    if (Vars.state != null && Vars.state.isPaused()) return;
+    if (Core.camera != null && Core.camera.position != null && maxDist > 0) {
+        if (Mathf.dst(Core.camera.position.x, Core.camera.position.y, x, y) > maxDist) return;
+    }
+    try {
+        sfx.at(x, y, pitch || 1.0, vol || 0.3);
+    } catch (err) {
+        // Safe ignore
+    }
+}
+
 // Reusable zero-GC colors
 var COL_VOID_DARK = Color.valueOf("6d28d9");
 var COL_VOID_MID = Color.valueOf("a855f7");
@@ -7258,12 +7280,20 @@ ancientJumpGate.buildType = function() {
 
             // Derelict / Dormant ambient effects (works on both Team.derelict ruins and unpowered Beacons)
             if (isDerelictState) {
+                st.wasPowered = false;
                 var idOff = (this.id % 197);
+                if (!paused && !Vars.headless && Vars.control != null && Vars.control.sound != null && beaconDerelictLoopSfx !== Sounds.none) {
+                    try { Vars.control.sound.loop(beaconDerelictLoopSfx, this, 0.36); } catch (sndErr) {}
+                }
                 // 1) Ghostly dim residual pit heartbeat (brief dying flicker inside empty octagonal pit)
                 var hbWave = Math.sin((t + idOff) * 0.026);
                 if (hbWave > 0.72) {
                     var hb = (hbWave - 0.72) / 0.28;
                     var stutter = 0.65 + 0.35 * Math.sin(t * 0.85);
+                    if (!paused && !Vars.headless && (st.nextDerelictPulseSfx == null || t >= st.nextDerelictPulseSfx)) {
+                        st.nextDerelictPulseSfx = t + 210;
+                        playBeaconSfx(beaconDerelictPulseSfx, this.x, this.y, Mathf.random(0.92, 1.05), 0.28, 440);
+                    }
                     Draw.z(Layer.blockOver + 0.02);
                     Draw.blend(Blending.additive);
                     Tmp.c2.set(COL_ANCIENT_ORANGE);
@@ -7324,6 +7354,7 @@ ancientJumpGate.buildType = function() {
                         var spAng = leftPylon ? 135 : 45;
                         derelictDeadSparkFx.at(spx, spy, spAng);
                         if (Mathf.chance(0.75)) derelictEmberShowerFx.at(spx, spy, spAng);
+                        playBeaconSfx(beaconDerelictSparkSfx, spx, spy, Mathf.random(0.88, 1.14), 0.34, 460);
                     }
                 }
                 Draw.reset();
@@ -7342,6 +7373,15 @@ ancientJumpGate.buildType = function() {
 
             // Powered state: crisp Powered sprite + breathing heat glow + live pylon lightning + 4-corner conduit pulses + living pit vortex
             if (warm > 0.02) {
+                if (!paused && !Vars.headless) {
+                    if (Vars.control != null && Vars.control.sound != null && beaconPoweredLoopSfx !== Sounds.none) {
+                        try { Vars.control.sound.loop(beaconPoweredLoopSfx, this, (st.charging ? 0.56 : 0.38) * warm); } catch (sndErr2) {}
+                    }
+                    if (!st.wasPowered && warm > 0.35) {
+                        st.wasPowered = true;
+                        playBeaconSfx(beaconAwakenSfx, this.x, this.y, 1.0, 0.46, 560);
+                    }
+                }
                 var poweredReg = Core.atlas.find("scaling-turret-ancient-jump-gate-powered");
                 if (poweredReg != null && poweredReg.found()) {
                     Draw.color(Color.white, Mathf.clamp(warm * 1.15, 0, 1));
@@ -7417,11 +7457,15 @@ ancientJumpGate.buildType = function() {
                     if (st.nextPowSpark == null || t >= st.nextPowSpark) {
                         st.nextPowSpark = t + (st.charging ? Mathf.random(16, 30) : Mathf.random(28, 54));
                         var isLeft = Mathf.chance(0.55);
-                        beaconPylonSparkFx.at(this.x + (isLeft ? -21 : 21), this.y + 21, isLeft ? 135 : 45, arcCol);
+                        var psx = this.x + (isLeft ? -21 : 21);
+                        var psy = this.y + 21;
+                        beaconPylonSparkFx.at(psx, psy, isLeft ? 135 : 45, arcCol);
+                        playBeaconSfx(beaconPoweredArcSfx, psx, psy, Mathf.random(0.92, 1.16), st.charging ? 0.30 : 0.22, 480);
                     }
                     if (st.nextPingFx == null || t >= st.nextPingFx) {
                         st.nextPingFx = t + (st.charging ? 58 : 88);
                         beaconHarmonicPingFx.at(this.x, this.y, 0, arcCol);
+                        playBeaconSfx(beaconPoweredPingSfx, this.x, this.y, st.charging ? 1.08 : 0.98, st.charging ? 0.34 : 0.26, 540);
                     }
                 }
             }
@@ -7641,6 +7685,7 @@ ancientJumpGate.buildType = function() {
                     st.commandPos = null;
                 }
             }
+            st.wasPowered = (st.warmup > 0.35);
         }
     });
 };
@@ -11428,7 +11473,7 @@ Events.run(Trigger.update, function() {
             b.health = b.maxHealth;
             if (!Vars.headless) {
                 beaconAwakenFx.at(b.x, b.y);
-                lanceChargeSfx.at(b.x, b.y, 0.72, 1.0);
+                try { beaconAwakenSfx.at(b.x, b.y, 1.0, 0.85); } catch (awErr) {}
                 if (Vars.player != null && Vars.player.team() === awakener) {
                     showGateToast("Ancient Beacon awakened! Connect 120 power/t to recall a Sovereign.");
                 }
