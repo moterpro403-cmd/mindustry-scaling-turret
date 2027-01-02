@@ -232,6 +232,15 @@ Changes:
 - Completely revamped the 8x8 **Ancient Beacon** base sprite (`sprites/blocks/ancient-jump-gate.png`) and additive glow/heat map (`sprites/blocks/ancient-jump-gate-heat.png`) to match the exact Ancient Sovereign pixel-art style and Mindustry Derelict palette (`#989aa4`, `#6e7080`, `#4a4b53`, `#3c3d42`, `#2d2f39` outline, `#f2e878`/`#ffa664`/`#dc804e` louver vents).
 - Added authentic derelict battle-wear and weathering: shattered upper-left pylon with exposed struts, fractured upper-right pylon, diagonal internal trusses, cracked/chipped armor plating, exposed vents, edge antennae, and a dead-centered octagonal recall pit.
 
+Apex Reaper v2.25.10 - Dual Derelict & Powered Ancient Beacon Sprites
+
+Changes:
+- Split the **Ancient Beacon** visuals into two pixel-aligned states:
+  - **Derelict (Unpowered)** (`sprites/blocks/ancient-jump-gate.png`): Cold, dormant ancient ruin with extinguished charcoal vents, shattered pylons, cracked plating, and zero glow until power is connected.
+  - **Powered (Active)** (`sprites/blocks/ancient-jump-gate-powered.png`): Smoothly fades in as power warms up — igniting the four diagonal louver vents, octagonal recall collar, perimeter power conduits, internal truss cores, and crackling pale-gold lightning arcs across the broken derelict pylons.
+- Updated `sprites/blocks/ancient-jump-gate-heat.png` and `draw()` so the additive golden glow pulses cleanly over all energized conduits, vents, and pylon arcs while powered or charging.
+
+
 
 
 

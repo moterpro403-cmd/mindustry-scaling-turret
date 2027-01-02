@@ -6594,13 +6594,21 @@ ancientJumpGate.buildType = function() {
             var t = Time.time;
 
             if (warm > 0.02) {
+                var poweredReg = Core.atlas.find("scaling-turret-ancient-jump-gate-powered");
+                if (poweredReg != null && poweredReg.found()) {
+                    Draw.color(Color.white, Mathf.clamp(warm * 1.15, 0, 1));
+                    Draw.rect(poweredReg, this.x, this.y);
+                    Draw.color();
+                }
                 var heatReg = Core.atlas.find("scaling-turret-ancient-jump-gate-heat");
                 if (heatReg != null && heatReg.found()) {
                     Draw.blend(Blending.additive);
-                    var hCol = st.cooling ? Pal.lancerLaser : (st.charging ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
-                    Draw.color(hCol, warm * (st.charging ? (0.45 + 0.55 * prog) : 0.36));
+                    var hCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
+                    var pulse = 0.85 + 0.15 * Mathf.sin(t * (st.charging ? 0.18 : 0.08));
+                    Draw.color(hCol, warm * pulse * (st.charging ? (0.48 + 0.52 * prog) : 0.28));
                     Draw.rect(heatReg, this.x, this.y);
                     Draw.blend();
+                    Draw.color();
                 }
             }
 
