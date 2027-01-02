@@ -226,6 +226,13 @@ Changes:
 - Replaced all old mod descriptions and database details across `mod.hjson`, `bundles/bundle.properties`, and `README.md` with unified Sovereign Remnant lore covering the Apex Reaper, Void Corrosion, Void Disruption, Ancient Beacon, and Ancient Sovereign.
 - Renamed the 8x8 flagship summoning block and all of its in-game UI titles, tooltips, and toast messages from `Ancient Jump Gate` / `Ancient Hyper Jump Gate` to **Ancient Beacon** (preserving the internal block ID `ancient-jump-gate` for full save and schematic compatibility).
 
+Apex Reaper v2.25.9 - Derelict Ancient Beacon Sprite Revamp
+
+Changes:
+- Completely revamped the 8x8 **Ancient Beacon** base sprite (`sprites/blocks/ancient-jump-gate.png`) and additive glow/heat map (`sprites/blocks/ancient-jump-gate-heat.png`) to match the exact Ancient Sovereign pixel-art style and Mindustry Derelict palette (`#989aa4`, `#6e7080`, `#4a4b53`, `#3c3d42`, `#2d2f39` outline, `#f2e878`/`#ffa664`/`#dc804e` louver vents).
+- Added authentic derelict battle-wear and weathering: shattered upper-left pylon with exposed struts, fractured upper-right pylon, diagonal internal trusses, cracked/chipped armor plating, exposed vents, edge antennae, and a dead-centered octagonal recall pit.
+
+
 
 
 

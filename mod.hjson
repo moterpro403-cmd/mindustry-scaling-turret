@@ -9,5 +9,5 @@ Long before the wars of Serpulo and Erekir, a vanished stellar dynasty forged we
 - [gold]Ancient Beacon[]: An 8x8 subspace recall array that pierces the void to summon drifting flagships onto a linked drop zone.
 - [gold]Ancient Sovereign[]: The last surviving dreadnought of the forgotten fleet — assimilating the strength of every enemy it sinks, and warping back into hyperspace if ever pushed to the brink.
 '''
-version: "2.25.8"
+version: "2.25.9"
 minGameVersion: "136"
