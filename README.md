@@ -1,12 +1,14 @@
 # Apex Reaper
 
-A Mindustry mod adding the **Apex Reaper** turret and the **Ancient Sovereign** flagship.
+> *Long before the wars of Serpulo and Erekir, a vanished stellar dynasty forged weapons to hunt anomalies that broke the laws of reality. Their remnants still wait in the dark.*
 
-## Content
+A Mindustry mod adding the **Apex Reaper** turret, the **Ancient Beacon** subspace recall array, and the **Ancient Sovereign** flagship.
 
-- **Apex Reaper**: Siege turret that starts weak and ramps up permanently as it hits enemies. Leaves a lingering armor-ignoring corrosion effect and finishes off low-health targets.
-- **Ancient Sovereign**: Heavy relic flagship built at the Ancient Ship Dock. Carries a spine-mounted Apex Reaper alongside twin heavy cannons, missile pods, rail turrets, and point defense. Gains stats from every enemy it destroys.
-- **Ancient Ship Dock**: Shipyard pad used to build the Ancient Sovereign.
+## Lore & Content
+
+- **Apex Reaper**: Salvaged from the dorsal spine of a fallen pre-collapse dreadnought. Powered by an Abyssal Resonance Core, it starts weak and awakens permanently with every hit — unraveling armor with **Void Corrosion** and executing weakened targets.
+- **Ancient Beacon**: A colossal 8×8 subspace recall array whose four golden pylons broadcast an imperial frequency across the void, pulling drifting Ancient Sovereigns down onto a linked drop zone. Supports batch recalls, a summon queue, looping, and core resource pulling.
+- **Ancient Sovereign**: The last surviving dreadnought of the forgotten fleet — not manufactured on-planet, only recalled from deep-space drift. Carries a dorsal Apex Reaper, spinal Prow Cannon, solar broadsides, chrono-missile bays, ion lances, prism point-defense, and stern disruptors. Assimilates stats from every enemy it sinks and executes an emergency hyperspace escape if brought to the brink of destruction.
 
 ## Install
 

@@ -220,5 +220,12 @@ Changes:
   - Preserved compact `reaperVoidTickEffect` and `reaperVoidPulseEffect` for Void Corrosion applied by the Apex Reaper turret, reserving Sovereign's Ancient Gold diamond embers and giant hex-fang seal exclusively for Ancient Sovereign.
   - Gated Sovereign's dark-core `voidSlashHitFx` shuttle-slash strictly to Ancient Sovereign hits so Apex Reaper turret shots use only their own turret bullet impact effects.
 
+Apex Reaper v2.25.8 - New Sovereign Remnant Lore & Ancient Beacon Rename
+
+Changes:
+- Replaced all old mod descriptions and database details across `mod.hjson`, `bundles/bundle.properties`, and `README.md` with unified Sovereign Remnant lore covering the Apex Reaper, Void Corrosion, Void Disruption, Ancient Beacon, and Ancient Sovereign.
+- Renamed the 8x8 flagship summoning block and all of its in-game UI titles, tooltips, and toast messages from `Ancient Jump Gate` / `Ancient Hyper Jump Gate` to **Ancient Beacon** (preserving the internal block ID `ancient-jump-gate` for full save and schematic compatibility).
+
+
 
 

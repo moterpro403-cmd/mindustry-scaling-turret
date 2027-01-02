@@ -6091,7 +6091,7 @@ function openAncientGateConsole(build) {
     if (Vars.headless || build == null || !build.isValid() || gateConsoleOpen) return;
     try {
     gateConsoleOpen = true;
-    var dialog = new BaseDialog("Ancient Hyper Jump Gate");
+    var dialog = new BaseDialog("Ancient Beacon");
     dialog.hidden(run(function() { gateConsoleOpen = false; }));
     dialog.addCloseButton();
 
@@ -6205,7 +6205,7 @@ function openAncientGateConsole(build) {
     var buildResourcesSection = function(parent) {
         return parent.table(Tex.pane, cons(function(resBox) {
             resBox.top().left().margin(8);
-            resBox.add("[#f2e878]Core & Gate Stock").left().padBottom(6).row();
+            resBox.add("[#f2e878]Core & Beacon Stock").left().padBottom(6).row();
             resBox.table(cons(function(grid) {
                 for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
                     (function(req, idx) {
@@ -6275,7 +6275,7 @@ function openAncientGateConsole(build) {
                     var wasCharging = st && st.charging;
                     build.configure("enqueue:" + selCount + ":" + (selLoop ? "1" : "0"));
                     if (!wasCharging && st && st.charging) {
-                        showGateToast("Hyper Warp Lock Engaged: Sovereign x" + selCount);
+                        showGateToast("Beacon Lock Engaged: Sovereign x" + selCount);
                     } else if (!gateHasPower(build)) {
                         showGateToast("Queued x" + selCount + " — Connect 45 power/t to start!");
                     } else if (!Units.canCreate(build.team, ancientSovereign)) {
@@ -6304,12 +6304,12 @@ function openAncientGateConsole(build) {
                 btns.button("Reset Drop", Icon.units, run(function() {
                     if (build.isValid()) {
                         build.configure("reset");
-                        showGateToast("Drop Zone reset to Jump Gate");
+                        showGateToast("Drop Zone reset to Ancient Beacon");
                     }
                 })).width(btnW);
             })).growX().row();
 
-            right.add("[lightgray]How to aim Drop Zone: Close this menu while the gate is selected, then tap any tile within 40 tiles.").padTop(8).wrap().width(colW - 18);
+            right.add("[lightgray]How to aim Drop Zone: Close this menu while the beacon is selected, then tap any tile within 40 tiles.").padTop(8).wrap().width(colW - 18);
         })).width(colW);
     };
 
@@ -6332,7 +6332,7 @@ function openAncientGateConsole(build) {
     dialog.show();
     } catch (uiErr) {
         gateConsoleOpen = false;
-        showGateToast("Gate Console Error: " + String(uiErr));
+        showGateToast("Beacon Console Error: " + String(uiErr));
     }
 }
 
@@ -6447,14 +6447,14 @@ ancientJumpGate.buildType = function() {
             var self = this;
             table.button(Icon.units, Styles.cleari, run(function() {
                 openAncientGateConsole(self);
-            })).size(48).tooltip("Open Hyper Jump Gate Console");
+            })).size(48).tooltip("Open Ancient Beacon Console");
 
             table.button(Icon.play, Styles.cleari, run(function() {
                 var st = getGateState(self);
                 var wasCharging = st && st.charging;
                 self.configure("enqueue:1:0");
                 if (!wasCharging && st && st.charging) {
-                    showGateToast("Hyper Warp Lock Engaged: Sovereign x1");
+                    showGateToast("Beacon Lock Engaged: Sovereign x1");
                 } else if (!gateHasPower(self)) {
                     showGateToast("Queued x1 — Connect 45 power/t to start!");
                 } else if (!Units.canCreate(self.team, ancientSovereign)) {

@@ -3,10 +3,11 @@ displayName: "Apex Reaper"
 author: "moterpro403-cmd"
 repo: "moterpro403-cmd/mindustry-scaling-turret"
 description: '''
-Adds the [accent]Apex Reaper[] turret and the [gold]Ancient Sovereign[] flagship.
+Long before the wars of Serpulo and Erekir, a vanished stellar dynasty forged weapons to hunt anomalies that broke the laws of reality. Their remnants still wait in the dark.
 
-The Apex Reaper starts weak, then ramps up permanently the more targets it hits.
-The Ancient Sovereign is a heavy relic capital ship summoned through the Ancient Jump Gate. Every enemy it sinks makes the ship stronger.
+- [accent]Apex Reaper[]: A salvaged dorsal relic that awakens permanently with every strike, unraveling armor with Void Corrosion and executing weakened foes.
+- [gold]Ancient Beacon[]: An 8x8 subspace recall array that pierces the void to summon drifting flagships onto a linked drop zone.
+- [gold]Ancient Sovereign[]: The last surviving dreadnought of the forgotten fleet — assimilating the strength of every enemy it sinks, and warping back into hyperspace if ever pushed to the brink.
 '''
-version: "2.25.7"
+version: "2.25.8"
 minGameVersion: "136"
