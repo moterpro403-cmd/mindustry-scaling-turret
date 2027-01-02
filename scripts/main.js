@@ -5698,6 +5698,363 @@ if (ancientSovereign.shownPlanets != null) {
     }));
 }
 
+// ============================================================================
+// v2.26.0 PRE-SERPULO ESCORT & SUPPORT FLEET — ANCIENT WARDEN & RELIC MENDER
+// ============================================================================
+var COL_MENDER_MINT = Color.valueOf("84f491");
+
+var escortWarpInFx = new Effect(42, 160, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    var grow = Interp.pow3Out.apply(fin);
+    Draw.z(Layer.effect + 0.04);
+    Draw.blend(Blending.additive);
+    Tmp.c2.set(col);
+    Tmp.c2.a = fout * 0.65;
+    Fill.light(e.x, e.y, 18, (14 + 34 * grow), Tmp.c2, Color.clear);
+    Draw.color(col, fout * 0.9);
+    Lines.stroke(2.6 * fout);
+    Lines.poly(e.x, e.y, 8, 8 + 30 * grow, 22.5 + fin * 45);
+    Draw.color(Color.white, fout * 0.95);
+    Lines.stroke(1.2 * fout);
+    Lines.circle(e.x, e.y, 6 + 22 * grow);
+    Drawf.tri(e.x, e.y, 6 * fout, 24 * fout, e.rotation);
+    Drawf.tri(e.x, e.y, 6 * fout, 24 * fout, e.rotation + 180);
+    Draw.blend();
+    Draw.reset();
+}));
+
+// --- 1. Ancient Warden (Pre-Serpulo Autonomous Escort Interceptor) ---
+var wardenBolt = extend(BasicBulletType, {
+    hitEntity: function(b, entity, health) {
+        this.super$hitEntity(b, entity, health);
+        if (entity != null && entity.apply != null) {
+            entity.apply(voidCorrosion, 90);
+        }
+    }
+});
+wardenBolt.speed = 11.5;
+wardenBolt.lifetime = 27;
+wardenBolt.damage = 78;
+wardenBolt.splashDamage = 24;
+wardenBolt.splashDamageRadius = 18;
+wardenBolt.pierce = true;
+wardenBolt.pierceCap = 2;
+wardenBolt.pierceBuilding = false;
+wardenBolt.width = 5.5;
+wardenBolt.height = 16;
+wardenBolt.shrinkY = 0;
+wardenBolt.frontColor = Color.white;
+wardenBolt.backColor = COL_ANCIENT_GOLD;
+wardenBolt.trailColor = COL_ANCIENT_GOLD;
+wardenBolt.trailLength = 7;
+wardenBolt.trailWidth = 1.6;
+wardenBolt.hitColor = COL_ANCIENT_GOLD;
+wardenBolt.hitEffect = Fx.hitLaserColor;
+wardenBolt.despawnEffect = Fx.hitLaserColor;
+wardenBolt.shootEffect = Fx.shootSmallColor;
+wardenBolt.smokeEffect = Fx.none;
+
+var wardenLanceWeapon = new Weapon();
+wardenLanceWeapon.mirror = true;
+wardenLanceWeapon.alternate = true;
+wardenLanceWeapon.x = 4.5;
+wardenLanceWeapon.y = 14.5;
+wardenLanceWeapon.shootY = 4;
+wardenLanceWeapon.reload = 11;
+wardenLanceWeapon.recoil = 1.2;
+wardenLanceWeapon.inaccuracy = 1.5;
+wardenLanceWeapon.shootSound = ionShootSfx;
+wardenLanceWeapon.shootSoundVolume = 0.28;
+wardenLanceWeapon.bullet = wardenBolt;
+
+var wardenPdWeapon = new PointDefenseWeapon("scaling-turret-ancient-aegis-pd");
+wardenPdWeapon.mirror = false;
+wardenPdWeapon.x = 0;
+wardenPdWeapon.y = -3.5;
+wardenPdWeapon.reload = 10;
+wardenPdWeapon.targetInterval = 5;
+wardenPdWeapon.targetSwitchInterval = 6;
+wardenPdWeapon.color = COL_ANCIENT_GOLD;
+wardenPdWeapon.shootSound = prismShootSfx;
+wardenPdWeapon.shootSoundVolume = 0.22;
+var wardenPdBullet = new BulletType();
+wardenPdBullet.shootEffect = Fx.sparkShoot;
+wardenPdBullet.hitEffect = Fx.pointHit;
+wardenPdBullet.maxRange = 175;
+wardenPdBullet.damage = 42;
+wardenPdWeapon.bullet = wardenPdBullet;
+
+var ancientWarden = extend(UnitType, "ancient-warden", {
+    draw: function(unit) {
+        this.super$draw(unit);
+        if (unit == null || unit.dead) return;
+        var scale = unit.elevation;
+        if (scale <= 0.01) return;
+        var rot = unit.rotation - 90;
+        var t = Time.time;
+        var maxSpd = Math.max(0.1, this.speed);
+        var spdRoot = Math.sqrt(Mathf.clamp(unit.vel.len2() / (maxSpd * maxSpd), 0, 1));
+        var breath = 0.5 + 0.5 * Mathf.sin(t * 0.08 + (unit.id % 23) * 0.9);
+        var backAng = unit.rotation + 180;
+
+        // Twin stern plasma vernier jets (+/-4.5, -20.5)
+        Draw.z(Layer.flyingUnitLow - 0.01);
+        Draw.blend(Blending.additive);
+        var jLen = (7.5 + 9.5 * spdRoot + 1.4 * breath) * scale;
+        var jWid = (2.2 + 0.7 * spdRoot) * scale;
+        for (var side = -1; side <= 1; side += 2) {
+            var tx = unit.x + Angles.trnsx(rot, side * 4.5, -20.5);
+            var ty = unit.y + Angles.trnsy(rot, side * 4.5, -20.5);
+            Tmp.c2.set(COL_ANCIENT_GOLD);
+            Tmp.c2.a = (0.42 + 0.22 * spdRoot) * scale;
+            Fill.light(tx, ty, 10, (5.5 + 2.5 * spdRoot) * scale, Tmp.c2, Color.clear);
+            Draw.color(COL_ANCIENT_GOLD, 0.88 * scale);
+            Drawf.tri(tx, ty, jWid, jLen, backAng);
+            Draw.color(Color.white, 0.94 * scale);
+            Drawf.tri(tx, ty, jWid * 0.45, jLen * 0.62, backAng);
+
+            // Breathing hull orange louver vents (+/-5.5, -2.5)
+            var vx = unit.x + Angles.trnsx(rot, side * 5.5, -2.5);
+            var vy = unit.y + Angles.trnsy(rot, side * 5.5, -2.5);
+            Tmp.c2.set(COL_ANCIENT_ORANGE);
+            Tmp.c2.a = (0.24 + 0.26 * breath) * scale;
+            Fill.light(vx, vy, 10, (4.2 + 1.4 * breath) * scale, Tmp.c2, Color.clear);
+
+            // Wingtip navigation strobe (+/-19.0, -7.5)
+            var sc = ((t + (unit.id % 19) * 13) % 120) / 120.0;
+            var sInt = sc < 0.08 ? Math.sin((sc / 0.08) * Math.PI) : 0;
+            if (sInt > 0.05) {
+                var nx = unit.x + Angles.trnsx(rot, side * 19.0, -7.5);
+                var ny = unit.y + Angles.trnsy(rot, side * 19.0, -7.5);
+                Draw.z(Layer.flyingUnit + 0.04);
+                Draw.color(Color.white, 0.9 * sInt * scale);
+                Fill.circle(nx, ny, 1.1 * sInt * scale);
+                Tmp.c2.set(COL_ANCIENT_GOLD);
+                Tmp.c2.a = 0.45 * sInt * scale;
+                Fill.light(nx, ny, 10, 4.5 * sInt * scale, Tmp.c2, Color.clear);
+                Draw.z(Layer.flyingUnitLow - 0.01);
+            }
+        }
+        // Bow canyon conduit pulse
+        var pOsc = 0.5 + 0.5 * Mathf.sin(t * 0.09);
+        var bx = unit.x + Angles.trnsx(rot, 0, 8.0 + 4.5 * pOsc);
+        var by = unit.y + Angles.trnsy(rot, 0, 8.0 + 4.5 * pOsc);
+        Draw.z(Layer.flyingUnit + 0.03);
+        Draw.color(COL_ANCIENT_GOLD, 0.55 * scale);
+        Fill.poly(bx, by, 4, 1.3 * scale, unit.rotation + 45);
+        Draw.blend();
+        Draw.reset();
+    }
+});
+ancientWarden.constructor = prov(function() { return UnitEntity.create(); });
+ancientWarden.flying = true;
+ancientWarden.lowAltitude = true;
+ancientWarden.health = 7200;
+ancientWarden.armor = 9;
+ancientWarden.hitSize = 24;
+ancientWarden.speed = 3.15;
+ancientWarden.accel = 0.09;
+ancientWarden.drag = 0.045;
+ancientWarden.rotateSpeed = 4.6;
+ancientWarden.range = 295;
+ancientWarden.engineSize = 0;
+ancientWarden.fogRadius = 38;
+ancientWarden.circleTarget = true;
+ancientWarden.outlineColor = Color.valueOf("2d2f39");
+ancientWarden.outlineRadius = 2;
+ancientWarden.alwaysUnlocked = true;
+ancientWarden.envEnabled = Env.any;
+ancientWarden.weapons.add(wardenLanceWeapon);
+ancientWarden.weapons.add(wardenPdWeapon);
+var wardenShield = new ShieldArcAbility();
+wardenShield.radius = 28;
+wardenShield.angle = 130;
+wardenShield.regen = 2.8;
+wardenShield.cooldown = 60 * 5;
+wardenShield.max = 1800;
+wardenShield.width = 4.5;
+wardenShield.whenShooting = false;
+wardenShield.color = COL_ANCIENT_GOLD;
+ancientWarden.abilities.add(wardenShield);
+modRefs.warden = ancientWarden;
+
+// --- 2. Relic Mender (Pre-Serpulo Autonomous Repair & Shield Support Drone) ---
+var menderBeam = new RepairBeamWeapon();
+menderBeam.mirror = true;
+menderBeam.x = 2.75;
+menderBeam.y = 10.5;
+menderBeam.shootY = 2.5;
+menderBeam.beamWidth = 0.72;
+menderBeam.repairSpeed = 2.6;
+menderBeam.fractionRepairSpeed = 0.045;
+menderBeam.targetBuildings = true;
+menderBeam.targetUnits = true;
+menderBeam.laserColor = COL_ANCIENT_GOLD;
+menderBeam.laserTopColor = Color.white;
+menderBeam.healColor = COL_MENDER_MINT;
+var menderBeamBullet = new BulletType();
+menderBeamBullet.maxRange = 195;
+menderBeam.bullet = menderBeamBullet;
+
+var relicMender = extend(UnitType, "relic-mender", {
+    draw: function(unit) {
+        this.super$draw(unit);
+        if (unit == null || unit.dead) return;
+        var scale = unit.elevation;
+        if (scale <= 0.01) return;
+        var rot = unit.rotation - 90;
+        var t = Time.time;
+        var breath = 0.5 + 0.5 * Mathf.sin(t * 0.075 + (unit.id % 19) * 1.1);
+        var backAng = unit.rotation + 180;
+
+        // Soft recessed stern thruster glow (0, -11.5)
+        Draw.z(Layer.flyingUnitLow - 0.01);
+        Draw.blend(Blending.additive);
+        var tx = unit.x + Angles.trnsx(rot, 0, -11.5);
+        var ty = unit.y + Angles.trnsy(rot, 0, -11.5);
+        Tmp.c2.set(COL_MENDER_MINT);
+        Tmp.c2.a = (0.38 + 0.22 * breath) * scale;
+        Fill.light(tx, ty, 10, (5.5 + 2.0 * breath) * scale, Tmp.c2, Color.clear);
+        Draw.color(COL_ANCIENT_GOLD, 0.78 * scale);
+        Drawf.tri(tx, ty, 2.2 * scale, (6.5 + 2.5 * breath) * scale, backAng);
+
+        // Rotating octagonal golden repair-field halo + glowing central core
+        Draw.z(Layer.flyingUnit + 0.03);
+        Tmp.c2.set(COL_MENDER_MINT);
+        Tmp.c2.a = (0.30 + 0.28 * breath) * scale;
+        Fill.light(unit.x, unit.y, 12, (8.0 + 2.5 * breath) * scale, Tmp.c2, Color.clear);
+        Draw.color(COL_ANCIENT_GOLD, (0.34 + 0.20 * breath) * scale);
+        Lines.stroke(1.0 * scale);
+        Lines.poly(unit.x, unit.y, 8, (14.5 + 1.2 * breath) * scale, t * 0.75 + 22.5);
+        Draw.blend();
+        Draw.reset();
+    }
+});
+relicMender.constructor = prov(function() { return UnitEntity.create(); });
+try {
+    relicMender.aiController = prov(function() { return new RepairAI(); });
+} catch (aiErr) {}
+relicMender.flying = true;
+relicMender.lowAltitude = true;
+relicMender.isEnemy = false;
+relicMender.health = 3400;
+relicMender.armor = 6;
+relicMender.hitSize = 16;
+relicMender.speed = 3.6;
+relicMender.accel = 0.11;
+relicMender.drag = 0.055;
+relicMender.rotateSpeed = 6.0;
+relicMender.range = 195;
+relicMender.engineSize = 0;
+relicMender.fogRadius = 30;
+relicMender.outlineColor = Color.valueOf("2d2f39");
+relicMender.outlineRadius = 2;
+relicMender.alwaysUnlocked = true;
+relicMender.envEnabled = Env.any;
+relicMender.weapons.add(menderBeam);
+relicMender.abilities.add(new RepairFieldAbility(280, 150, 145));
+// Gentle periodic golden shield recharge pulse for nearby allies (including Sovereign & Wardens!)
+var menderShieldPulse = extend(Ability, {
+    update: function(unit) {
+        if (unit == null || unit.dead || Vars.net.client()) return;
+        var k = String(unit.id);
+        var now = Time.time;
+        if (menderShieldPulse._next[k] == null) menderShieldPulse._next[k] = now + 90;
+        if (now < menderShieldPulse._next[k]) return;
+        menderShieldPulse._next[k] = now + 180;
+        var boosted = false;
+        Units.nearby(unit.team, unit.x, unit.y, 140, cons(function(ally) {
+            if (ally == null || ally.dead || ally === unit) return;
+            var maxSh = isSovereignUnit(ally) ? 260000 : Math.max(900, ally.maxHealth * 0.35);
+            if (ally.shield < maxSh) {
+                ally.shield = Math.min(maxSh, ally.shield + (isSovereignUnit(ally) ? 1400 : 220));
+                boosted = true;
+            }
+        }));
+        if (boosted && !Vars.headless) {
+            beaconHarmonicPingFx.at(unit.x, unit.y, 0, COL_MENDER_MINT);
+        }
+    }
+});
+menderShieldPulse._next = {};
+menderShieldPulse.display = false;
+relicMender.abilities.add(menderShieldPulse);
+modRefs.mender = relicMender;
+
+// --- 3. Ancient Sovereign Autonomous Escort Bay (maintains 2 Wardens + 2 Relic Menders around itself!) ---
+var sovereignEscortTimers = {};
+Events.on(ResetEvent, cons(function() {
+    sovereignEscortTimers = {};
+    menderShieldPulse._next = {};
+}));
+
+var sovereignEscortBayAbility = extend(Ability, {
+    update: function(unit) {
+        if (unit == null || unit.dead || Vars.net.client() || !Vars.state.isPlaying()) return;
+        var k = String(unit.id);
+        var rec = sovereignEscortTimers[k];
+        if (!rec) {
+            rec = { wardenTimer: 60 * 14, menderTimer: 60 * 8 };
+            sovereignEscortTimers[k] = rec;
+        }
+        var dt = Time.delta;
+        rec.wardenTimer -= dt;
+        rec.menderTimer -= dt;
+
+        if (rec.wardenTimer <= 0) {
+            rec.wardenTimer = 60 * 36;
+            if (Units.canCreate(unit.team, ancientWarden)) {
+                var nearW = 0;
+                Units.nearby(unit.team, unit.x, unit.y, 480, cons(function(u) {
+                    if (u != null && !u.dead && u.type === ancientWarden) nearW++;
+                }));
+                if (nearW < 2) {
+                    var side = nearW % 2 === 0 ? -1 : 1;
+                    var rot = unit.rotation - 90;
+                    var sx = unit.x + Angles.trnsx(rot, side * 112, -52);
+                    var sy = unit.y + Angles.trnsy(rot, side * 112, -52);
+                    var wUnit = ancientWarden.create(unit.team);
+                    wUnit.set(sx, sy);
+                    wUnit.rotation = unit.rotation;
+                    wUnit.add();
+                    if (!Vars.headless) {
+                        escortWarpInFx.at(sx, sy, unit.rotation, COL_ANCIENT_GOLD);
+                        playBeaconSfx(beaconPoweredArcSfx, sx, sy, 1.12, 0.28, 520);
+                    }
+                }
+            }
+        }
+
+        if (rec.menderTimer <= 0) {
+            rec.menderTimer = 60 * 26;
+            if (Units.canCreate(unit.team, relicMender)) {
+                var nearM = 0;
+                Units.nearby(unit.team, unit.x, unit.y, 380, cons(function(u) {
+                    if (u != null && !u.dead && u.type === relicMender) nearM++;
+                }));
+                if (nearM < 2) {
+                    var mSide = nearM % 2 === 0 ? -1 : 1;
+                    var mRot = unit.rotation - 90;
+                    var mx = unit.x + Angles.trnsx(mRot, mSide * 64, -150);
+                    var my = unit.y + Angles.trnsy(mRot, mSide * 64, -150);
+                    var mUnit = relicMender.create(unit.team);
+                    mUnit.set(mx, my);
+                    mUnit.rotation = unit.rotation;
+                    mUnit.add();
+                    if (!Vars.headless) {
+                        escortWarpInFx.at(mx, my, unit.rotation, COL_MENDER_MINT);
+                        playBeaconSfx(beaconPoweredArcSfx, mx, my, 1.25, 0.24, 520);
+                    }
+                }
+            }
+        }
+    }
+});
+sovereignEscortBayAbility.display = false;
+ancientSovereign.abilities.add(sovereignEscortBayAbility);
+
 // --- Legacy Ancient Ship Dock (kept hidden for save compatibility; replaced by Ancient Jump Gate!) ---
 var ancientDock = new UnitFactory("ancient-dock");
 ancientDock.size = 4;
@@ -5762,6 +6119,77 @@ var SOVEREIGN_SUMMON_COST_VANILLA = [
 ];
 var SOVEREIGN_SUMMON_COST = SOVEREIGN_SUMMON_COST_VANILLA;
 
+var WARDEN_SUMMON_COST_VANILLA = [
+    { item: Items.silicon,     amount: 320 },
+    { item: Items.titanium,    amount: 260 },
+    { item: Items.thorium,     amount: 180 },
+    { item: Items.plastanium,  amount: 120 },
+    { item: Items.surgeAlloy,  amount: 90 }
+];
+var MENDER_SUMMON_COST_VANILLA = [
+    { item: Items.silicon,     amount: 180 },
+    { item: Items.titanium,    amount: 140 },
+    { item: Items.plastanium,  amount: 90 },
+    { item: Items.phaseFabric, amount: 70 }
+];
+
+var BEACON_ROSTER_KEYS = ["sovereign", "warden", "mender"];
+var BEACON_ROSTER = {
+    sovereign: {
+        key: "sovereign",
+        shortName: "Sovereign",
+        role: "Flagship",
+        unit: ancientSovereign,
+        time: SOVEREIGN_SUMMON_TIME,
+        cooldown: GATE_COOLDOWN_TIME,
+        maxBatch: GATE_MAX_BATCH,
+        fleetCap: MAX_ACTIVE_SOVEREIGNS_PER_TEAM,
+        dropDelay: GATE_SPAWNER_DELAY,
+        cinematic: true,
+        color: COL_ANCIENT_GOLD,
+        cost: SOVEREIGN_SUMMON_COST_VANILLA
+    },
+    warden: {
+        key: "warden",
+        shortName: "Warden",
+        role: "Escort Interceptor",
+        unit: ancientWarden,
+        time: 35 * 60,
+        cooldown: 8 * 60,
+        maxBatch: 4,
+        fleetCap: 12,
+        dropDelay: 90,
+        cinematic: false,
+        color: COL_ANCIENT_GOLD,
+        cost: WARDEN_SUMMON_COST_VANILLA
+    },
+    mender: {
+        key: "mender",
+        shortName: "Mender",
+        role: "Repair & Shield Drone",
+        unit: relicMender,
+        time: 18 * 60,
+        cooldown: 5 * 60,
+        maxBatch: 6,
+        fleetCap: 16,
+        dropDelay: 60,
+        cinematic: false,
+        color: COL_MENDER_MINT,
+        cost: MENDER_SUMMON_COST_VANILLA
+    }
+};
+
+function getBeaconPlan(unitKey) {
+    if (unitKey != null && BEACON_ROSTER[unitKey] != null) return BEACON_ROSTER[unitKey];
+    return BEACON_ROSTER.sovereign;
+}
+
+function getBeaconCost(unitKey) {
+    var plan = getBeaconPlan(unitKey);
+    if (plan.key === "sovereign") return SOVEREIGN_SUMMON_COST;
+    return plan.cost;
+}
+
 function getGateState(build) {
     if (build == null) return null;
     var k = String(build.id);
@@ -5769,15 +6197,17 @@ function getGateState(build) {
     if (!st) {
         st = {
             charging: false,
+            activeUnitKey: "sovereign",
             buildProgress: 0,
             totalProgress: 0,
             warmup: 0,
             cooling: false,
             releasing: false,
             cooldown: 0,
+            cooldownTotal: GATE_COOLDOWN_TIME,
             batchCount: 1,
             buildingLoop: false,
-            queue: [], // Array of { count: int, loop: bool }
+            queue: [], // Array of { unitKey: string, count: int, loop: bool }
             linkX: -1,
             linkY: -1,
             commandPos: null,
@@ -5787,13 +6217,16 @@ function getGateState(build) {
         };
         jumpGateStates[k] = st;
     }
+    if (!st.activeUnitKey) st.activeUnitKey = "sovereign";
+    if (!st.cooldownTotal || st.cooldownTotal < 60) st.cooldownTotal = GATE_COOLDOWN_TIME;
     return st;
 }
 
-// Balanced linear charge time per flagship (batching is convenience, not a speed exploit)
-function getGateBatchTime(count) {
+// Balanced linear charge time per unit (batching is convenience, not a speed exploit)
+function getGateBatchTime(count, unitKey) {
+    var plan = getBeaconPlan(unitKey);
     var n = Math.max(1, count || 1);
-    return SOVEREIGN_SUMMON_TIME * n;
+    return plan.time * n;
 }
 
 function formatSecondsMMSS(sec) {
@@ -6353,30 +6786,41 @@ var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
     Draw.reset();
 }));
 
-// Spawn a Hyperspace Arrival Beacon (NH Spawner.java faithful implementation, supports staggered batch drops!)
-function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos, delayTicks) {
+// Spawn a Hyperspace Arrival Beacon (supports Ancient Sovereign, Ancient Warden & Relic Mender drops!)
+function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos, delayTicks, unitKey) {
+    var plan = getBeaconPlan(unitKey);
+    var isBig = plan.cinematic;
     var beacon = {
         gate: gateBuild,
         team: team,
+        unitKey: plan.key,
+        unitType: plan.unit,
+        color: plan.color || COL_ANCIENT_GOLD,
+        cinematic: isBig,
         x: tx,
         y: ty,
         rotation: angle,
         time: 0,
-        lifetime: delayTicks || GATE_SPAWNER_DELAY,
+        lifetime: delayTicks || plan.dropDelay || GATE_SPAWNER_DELAY,
         surviveTime: 0,
         surviveLifetime: 3000,
-        drawSize: ancientSovereign.hitSize || 210,
+        drawSize: Math.max(46, plan.unit.hitSize || 64),
         trailProgress: Mathf.random(360),
         seed: Math.floor(Mathf.random(99999)),
         commandPos: commandPos != null ? commandPos.cpy() : null,
-        trails: Vars.headless ? null : [new Trail(30), new Trail(50), new Trail(70)]
+        trails: Vars.headless ? null : (isBig ? [new Trail(30), new Trail(50), new Trail(70)] : [new Trail(18), new Trail(26)])
     };
     activeGateSpawners.push(beacon);
     if (!Vars.headless) {
-        gateReleaseFx.at(tx, ty, 130, COL_ANCIENT_GOLD);
-        playSovereignArrivalMusic();
-        if (typeof startSovereignArrivalCutscene === "function") {
-            startSovereignArrivalCutscene(tx, ty, null, (beacon.lifetime || GATE_SPAWNER_DELAY) / 60.0);
+        if (isBig) {
+            gateReleaseFx.at(tx, ty, 130, COL_ANCIENT_GOLD);
+            playSovereignArrivalMusic();
+            if (typeof startSovereignArrivalCutscene === "function") {
+                startSovereignArrivalCutscene(tx, ty, null, (beacon.lifetime || GATE_SPAWNER_DELAY) / 60.0);
+            }
+        } else {
+            escortWarpInFx.at(tx, ty, angle, beacon.color);
+            playBeaconSfx(beaconPoweredArcSfx, tx, ty, 1.05, 0.30, 560);
         }
     }
     return beacon;
@@ -6389,7 +6833,8 @@ function updateGateSpawners(dt) {
             activeGateSpawners.splice(i, 1);
             continue;
         }
-        var canCreate = Units.canCreate(sp.team, ancientSovereign) || sp.team === Vars.state.rules.waveTeam;
+        var uType = sp.unitType || ancientSovereign;
+        var canCreate = Units.canCreate(sp.team, uType) || sp.team === Vars.state.rules.waveTeam;
         if (canCreate) {
             sp.time += dt;
             sp.surviveTime = 0;
@@ -6421,13 +6866,15 @@ function updateGateSpawners(dt) {
         }
 
         if (sp.time >= sp.lifetime) {
-            var spawned = ancientSovereign.create(sp.team);
+            var spawned = uType.create(sp.team);
             spawned.set(sp.x, sp.y);
             spawned.rotation = sp.rotation;
             if (!Vars.net.client()) {
                 spawned.add();
             }
-            spawned.apply(StatusEffects.slow, 120);
+            if (sp.cinematic) {
+                spawned.apply(StatusEffects.slow, 120);
+            }
             if (sp.commandPos != null && spawned.isCommandable && spawned.isCommandable()) {
                 try {
                     var cmdAi = new CommandAI();
@@ -6437,7 +6884,7 @@ function updateGateSpawners(dt) {
                     // Safe fallback
                 }
             }
-            if (typeof sovereignCutscene !== "undefined" && sovereignCutscene.active && sovereignCutscene.unit == null) {
+            if (sp.cinematic && typeof sovereignCutscene !== "undefined" && sovereignCutscene.active && sovereignCutscene.unit == null) {
                 sovereignCutscene.unit = spawned;
                 sovereignCutscene.x = spawned.x;
                 sovereignCutscene.y = spawned.y;
@@ -6445,12 +6892,19 @@ function updateGateSpawners(dt) {
             Events.fire(new UnitCreateEvent(spawned, isEntityAlive(sp.gate) ? sp.gate : null));
 
             if (!Vars.headless) {
-                Effect.shake(26, 48, sp.x, sp.y);
-                sovereignJumpInFx.at(sp.x, sp.y, sp.rotation, COL_ANCIENT_GOLD, ancientSovereign);
-                playLayeredSfx(sp.x, sp.y, voidPulseSfx, 0.85, 1.35, lanceSfx, 0.9, 1.1);
+                if (sp.cinematic) {
+                    Effect.shake(26, 48, sp.x, sp.y);
+                    sovereignJumpInFx.at(sp.x, sp.y, sp.rotation, COL_ANCIENT_GOLD, ancientSovereign);
+                    playLayeredSfx(sp.x, sp.y, voidPulseSfx, 0.85, 1.35, lanceSfx, 0.9, 1.1);
+                } else {
+                    Effect.shake(4.5, 14, sp.x, sp.y);
+                    escortWarpInFx.at(sp.x, sp.y, sp.rotation, sp.color || COL_ANCIENT_GOLD);
+                    playBeaconSfx(beaconPoweredArcSfx, sp.x, sp.y, 1.14, 0.36, 560);
+                }
                 if (sp.trails != null) {
+                    var trW = sp.cinematic ? 4.0 : 2.2;
                     for (var tf = 0; tf < sp.trails.length; tf++) {
-                        Fx.trailFade.at(sp.x, sp.y, 4.0, tf === 1 ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD, sp.trails[tf].copy());
+                        Fx.trailFade.at(sp.x, sp.y, trW, tf === 1 ? COL_VOID_BRIGHT : (sp.color || COL_ANCIENT_GOLD), sp.trails[tf].copy());
                     }
                 }
             }
@@ -6467,32 +6921,38 @@ function drawGateSpawners() {
         if (!sp || sp.team == null) continue;
         var fin = Mathf.clamp(sp.time / sp.lifetime, 0, 1);
         var fout = 1.0 - fin;
-        var canCreate = Units.canCreate(sp.team, ancientSovereign) || sp.team === Vars.state.rules.waveTeam;
-        var baseCol = canCreate ? COL_ANCIENT_GOLD : Tmp.c1.set(COL_ANCIENT_GOLD).lerp(Pal.ammo, Mathf.absin(t, 8, 0.45) + 0.15);
+        var uType = sp.unitType || ancientSovereign;
+        var isBig = !!sp.cinematic;
+        var spCol = sp.color || COL_ANCIENT_GOLD;
+        var canCreate = Units.canCreate(sp.team, uType) || sp.team === Vars.state.rules.waveTeam;
+        var baseCol = canCreate ? spCol : Tmp.c1.set(spCol).lerp(Pal.ammo, Mathf.absin(t, 8, 0.45) + 0.15);
+        var scl = isBig ? 1.0 : 0.42;
 
-        Drawf.light(sp.x, sp.y, 340 * fout + 120, baseCol, 0.75);
-        gateBloom(sp.x, sp.y, 110 + 150 * fin + Mathf.absin(t, 4, 14), baseCol, 0.25 + 0.5 * fin);
+        Drawf.light(sp.x, sp.y, (340 * fout + 120) * scl, baseCol, 0.75);
+        gateBloom(sp.x, sp.y, (110 + 150 * fin + Mathf.absin(t, 4, 14)) * scl, baseCol, 0.25 + 0.5 * fin);
         Draw.z(Layer.effect - 0.5);
 
-        for (var r = -4; r <= 4; r++) {
-            if (r === 0) continue;
-            var rx = sp.x + Angles.trnsx(sp.rotation, r * 26);
-            var ry = sp.y + Angles.trnsy(sp.rotation, r * 26);
-            var rf = (100 - (((t - 12.5 * r) % 100) + 100) % 100) / 100;
-            drawNhArrow(rx, ry, sp.rotation, 1.45 * rf, r % 2 === 0 ? COL_VOID_BRIGHT : baseCol, 0.85 * rf);
+        if (isBig) {
+            for (var r = -4; r <= 4; r++) {
+                if (r === 0) continue;
+                var rx = sp.x + Angles.trnsx(sp.rotation, r * 26);
+                var ry = sp.y + Angles.trnsy(sp.rotation, r * 26);
+                var rf = (100 - (((t - 12.5 * r) % 100) + 100) % 100) / 100;
+                drawNhArrow(rx, ry, sp.rotation, 1.45 * rf, r % 2 === 0 ? COL_VOID_BRIGHT : baseCol, 0.85 * rf);
+            }
         }
 
-        var ringR = (sp.drawSize * 0.55) * (0.28 + 0.72 * Interp.pow2Out.apply(fout));
+        var ringR = (sp.drawSize * (isBig ? 0.55 : 0.75)) * (0.28 + 0.72 * Interp.pow2Out.apply(fout));
         Draw.color(baseCol, 0.88);
-        Lines.stroke(3.2 * (0.5 + 0.5 * fin));
+        Lines.stroke((isBig ? 3.2 : 1.8) * (0.5 + 0.5 * fin));
         Lines.circle(sp.x, sp.y, ringR);
-        Draw.color(COL_VOID_BRIGHT, 0.75);
-        Lines.stroke(2.2);
+        Draw.color(isBig ? COL_VOID_BRIGHT : baseCol, 0.75);
+        Lines.stroke(isBig ? 2.2 : 1.3);
         Lines.square(sp.x, sp.y, ringR * 0.78, t * 1.4 + sp.rotation);
         Lines.square(sp.x, sp.y, ringR * 0.56, -t * 2.0 + sp.rotation + 45);
 
-        var coreR = 8 + Interp.pow3In.apply(fin) * 44;
-        Draw.color(COL_ANCIENT_GOLD, 0.85);
+        var coreR = (8 + Interp.pow3In.apply(fin) * 44) * scl;
+        Draw.color(spCol, 0.85);
         Fill.circle(sp.x, sp.y, coreR * 1.25);
         Draw.color(Color.white, 0.92);
         Fill.circle(sp.x, sp.y, coreR * 0.95);
@@ -6501,25 +6961,28 @@ function drawGateSpawners() {
 
         if (canCreate) {
             if (sp.trails != null) {
+                var trW = isBig ? 4.0 : 2.2;
                 for (var ti = 0; ti < sp.trails.length; ti++) {
-                    var tCol = ti === 1 ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD;
-                    sp.trails[ti].drawCap(tCol, 4.0);
-                    sp.trails[ti].draw(tCol, 4.0);
+                    var tCol = (isBig && ti === 1) ? COL_VOID_BRIGHT : spCol;
+                    sp.trails[ti].drawCap(tCol, trW);
+                    sp.trails[ti].draw(tCol, trW);
                 }
             }
-            var secLeft = String(Math.max(1, Math.ceil((sp.lifetime - sp.time) / 60)));
-            var font = (typeof Fonts !== "undefined" && Fonts.tech != null) ? Fonts.tech : Fonts.outline;
-            if (font != null) {
-                Draw.z(Layer.effect + 0.2);
-                font.getData().setScale(0.35);
-                font.setColor(Color.white);
-                font.draw(secLeft, sp.x, sp.y + 4, 0, Align.center, false);
-                font.getData().setScale(1.0);
+            if (isBig) {
+                var secLeft = String(Math.max(1, Math.ceil((sp.lifetime - sp.time) / 60)));
+                var font = (typeof Fonts !== "undefined" && Fonts.tech != null) ? Fonts.tech : Fonts.outline;
+                if (font != null) {
+                    Draw.z(Layer.effect + 0.2);
+                    font.getData().setScale(0.35);
+                    font.setColor(Color.white);
+                    font.draw(secLeft, sp.x, sp.y + 4, 0, Align.center, false);
+                    font.getData().setScale(1.0);
+                }
             }
         } else {
             Draw.z(Layer.effect + 0.1);
             Draw.color(Pal.ammo);
-            Draw.rect(Icon.warning.getRegion(), sp.x, sp.y, 24, 24);
+            Draw.rect(Icon.warning.getRegion(), sp.x, sp.y, 24 * scl, 24 * scl);
         }
         Draw.reset();
     }
@@ -6555,27 +7018,29 @@ function getGateAvailableItem(build, item) {
         ((build.items != null && build.items !== coreItems) ? build.items.get(item) : 0);
 }
 
-function gateHasResources(build, count) {
+function gateHasResources(build, count, unitKey) {
     if (build == null) return false;
     if (Vars.state != null && Vars.state.rules != null && Vars.state.rules.infiniteResources) return true;
+    var cost = getBeaconCost(unitKey);
     var n = Math.max(1, count || 1);
     var mult = getGateCostMultiplier(build.team) * n;
-    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-        var req = SOVEREIGN_SUMMON_COST[i];
+    for (var i = 0; i < cost.length; i++) {
+        var req = cost[i];
         var need = Math.ceil(req.amount * mult);
         if (getGateAvailableItem(build, req.item) < need) return false;
     }
     return true;
 }
 
-function gateConsumeResources(build, count) {
+function gateConsumeResources(build, count, unitKey) {
     if (build == null) return;
     if (Vars.state != null && Vars.state.rules != null && Vars.state.rules.infiniteResources) return;
+    var cost = getBeaconCost(unitKey);
     var n = Math.max(1, count || 1);
     var coreItems = getGateItemSource(build);
     var mult = getGateCostMultiplier(build.team) * n;
-    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-        var req = SOVEREIGN_SUMMON_COST[i];
+    for (var i = 0; i < cost.length; i++) {
+        var req = cost[i];
         var need = Math.ceil(req.amount * mult);
         if (build.items != null && build.items !== coreItems) {
             var fromGate = Math.min(need, build.items.get(req.item));
@@ -6590,16 +7055,17 @@ function gateConsumeResources(build, count) {
     }
 }
 
-function gateRefundResources(build, count, remainFrac) {
+function gateRefundResources(build, count, remainFrac, unitKey) {
     if (build == null || remainFrac <= 0.01) return;
     if (Vars.state != null && Vars.state.rules != null && Vars.state.rules.infiniteResources) return;
+    var cost = getBeaconCost(unitKey);
     var n = Math.max(1, count || 1);
     var target = (build.team != null && build.team.data() != null && build.team.data().hasCore() && build.team.core() != null)
         ? build.team.core()
         : build;
     var mult = getGateCostMultiplier(build.team) * n * remainFrac;
-    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-        var req = SOVEREIGN_SUMMON_COST[i];
+    for (var i = 0; i < cost.length; i++) {
+        var req = cost[i];
         var back = Math.floor(req.amount * mult);
         if (back > 0 && target.items != null) {
             var cap = target.getMaximumAccepted(req.item);
@@ -6615,13 +7081,16 @@ function gatePullFromCore(build) {
     if (Vars.net.client() || Vars.state.rules.infiniteResources) return;
     var st = getGateState(build);
     if (st.charging || st.cooling || st.queue.length === 0) return;
-    if (!Units.canCreate(build.team, ancientSovereign) || gateHasResources(build, st.queue[0].count)) return;
+    var head = st.queue[0];
+    var plan = getBeaconPlan(head.unitKey);
+    if (!Units.canCreate(build.team, plan.unit) || gateHasResources(build, head.count, plan.key)) return;
     var coreItems = getGateItemSource(build);
     if (coreItems == null || coreItems === build.items) return;
-    var mult = getGateCostMultiplier(build.team) * Math.max(1, st.queue[0].count);
-    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-        var item = SOVEREIGN_SUMMON_COST[i].item;
-        var want = Math.ceil(SOVEREIGN_SUMMON_COST[i].amount * mult) - build.items.get(item);
+    var cost = getBeaconCost(plan.key);
+    var mult = getGateCostMultiplier(build.team) * Math.max(1, head.count);
+    for (var i = 0; i < cost.length; i++) {
+        var item = cost[i].item;
+        var want = Math.ceil(cost[i].amount * mult) - build.items.get(item);
         var take = Math.min(want, coreItems.get(item), build.getMaximumAccepted(item) - build.items.get(item));
         if (take > 0) {
             coreItems.remove(item, take);
@@ -6631,10 +7100,11 @@ function gatePullFromCore(build) {
 }
 
 // "Need 2000 Silicon" for the first item the next batch is short of
-function gateMissingText(build, count) {
+function gateMissingText(build, count, unitKey) {
+    var cost = getBeaconCost(unitKey);
     var mult = getGateCostMultiplier(build.team) * count;
-    for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-        var req = SOVEREIGN_SUMMON_COST[i];
+    for (var i = 0; i < cost.length; i++) {
+        var req = cost[i];
         var missing = Math.ceil(req.amount * mult) - getGateAvailableItem(build, req.item);
         if (missing > 0) return "Need " + missing + " " + req.item.localizedName;
     }
@@ -6645,36 +7115,41 @@ function gateIsConsuming(build) {
     if (build == null) return false;
     var st = getGateState(build);
     if (!st) return false;
-    return (st.charging && gateCanRecall(build.team, 1)) || st.cooling || st.queue.length > 0;
+    return (st.charging && gateCanRecall(build.team, 1, st.activeUnitKey)) || st.cooling || st.queue.length > 0;
 }
 
-function countTeamSovereigns(team) {
+function countTeamBeaconUnits(team, unitKey) {
     if (team == null) return 0;
+    var plan = getBeaconPlan(unitKey);
     var cnt = 0;
     var un = Groups.unit.size();
     for (var i = 0; i < un; i++) {
         var u = Groups.unit.index(i);
-        if (u != null && !u.dead && u.team === team && isSovereignUnit(u)) cnt++;
+        if (u != null && !u.dead && u.team === team && u.type === plan.unit) cnt++;
     }
     for (var j = 0; j < activeGateSpawners.length; j++) {
         var sp = activeGateSpawners[j];
-        if (sp != null && sp.team === team) cnt++;
+        if (sp != null && sp.team === team && (sp.unitType || ancientSovereign) === plan.unit) cnt++;
     }
     return cnt;
 }
 
-function gateCanRecall(team, addCount) {
+function countTeamSovereigns(team) {
+    return countTeamBeaconUnits(team, "sovereign");
+}
+
+function gateCanRecall(team, addCount, unitKey) {
     if (team == null) return false;
-    if (!Units.canCreate(team, ancientSovereign)) return false;
+    var plan = getBeaconPlan(unitKey);
+    if (!Units.canCreate(team, plan.unit)) return false;
     var need = Math.max(1, addCount || 1);
-    return (countTeamSovereigns(team) + need) <= MAX_ACTIVE_SOVEREIGNS_PER_TEAM;
+    return (countTeamBeaconUnits(team, plan.key) + need) <= plan.fleetCap;
 }
 
 function gateHasPower(build) {
     if (build == null) return false;
     if (build.power == null) return true;
     if (build.power.status >= 0.50) return true;
-    // Also check if connected power graph is producing real power (handles first tick after idle conditional power)
     if (build.power.graph != null && build.power.graph.getSatisfaction() >= 0.50 &&
         (build.power.graph.getLastPowerProduced() >= 15 || build.power.graph.getBatteryStored() >= 600)) {
         return true;
@@ -6688,24 +7163,27 @@ function gateStatusText(build) {
     var st = getGateState(build);
     if (!st) return "Standby";
     if (st.cooling) {
-        return (st.releasing ? "[#a9d8ff]Releasing: " : "[#a9d8ff]Venting: ") + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
+        var cTot = Math.max(60, st.cooldownTotal || GATE_COOLDOWN_TIME);
+        return (st.releasing ? "[#a9d8ff]Releasing: " : "[#a9d8ff]Venting: ") + Math.ceil((cTot - st.cooldown) / 60) + "s";
     }
     if (st.charging) {
+        var ap = getBeaconPlan(st.activeUnitKey);
         if (!gateHasPower(build)) return "[scarlet]No Power (120/t)!";
-        if (!gateCanRecall(build.team, 1)) return "[scarlet]Fleet Cap (" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ")";
-        var tot = getGateBatchTime(st.batchCount);
+        if (!gateCanRecall(build.team, 1, ap.key)) return "[scarlet]" + ap.shortName + " Cap (" + countTeamBeaconUnits(build.team, ap.key) + "/" + ap.fleetCap + ")";
+        var tot = getGateBatchTime(st.batchCount, ap.key);
         var remSec = (tot - st.buildProgress) / (60 * getGateBuildSpeed(build.team));
-        return "[#f2e878]Warp x" + st.batchCount + ": " + formatSecondsMMSS(remSec);
+        return "[#f2e878]" + ap.shortName + " x" + st.batchCount + ": " + formatSecondsMMSS(remSec);
     }
     if (st.queue.length > 0) {
-        var nextN = Math.max(1, st.queue[0].count || 1);
-        if (!gateHasPower(build)) return "[scarlet]Queued x" + nextN + " — Need 120/t!";
-        if (!gateCanRecall(build.team, nextN)) return "[scarlet]Fleet Cap (" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ")";
-        if (!gateHasResources(build, nextN)) return "[scarlet]Queued x" + nextN + " — " + gateMissingText(build, nextN);
-        return "[#f2e878]Starting x" + nextN + "...";
+        var head = st.queue[0];
+        var qp = getBeaconPlan(head.unitKey);
+        var nextN = Math.max(1, head.count || 1);
+        if (!gateHasPower(build)) return "[scarlet]Queued " + qp.shortName + " x" + nextN + " — Need 120/t!";
+        if (!gateCanRecall(build.team, nextN, qp.key)) return "[scarlet]" + qp.shortName + " Cap (" + countTeamBeaconUnits(build.team, qp.key) + "/" + qp.fleetCap + ")";
+        if (!gateHasResources(build, nextN, qp.key)) return "[scarlet]Queued " + qp.shortName + " x" + nextN + " — " + gateMissingText(build, nextN, qp.key);
+        return "[#f2e878]Starting " + qp.shortName + " x" + nextN + "...";
     }
     if (!gateHasPower(build)) return "[scarlet]No Power (120/t)";
-    if (!gateCanRecall(build.team, 1)) return "[lightgray]Fleet Cap (" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ")";
     return "[stat]Standby — Ready";
 }
 
@@ -6737,25 +7215,27 @@ function gateTryStartNext(build) {
         st.queue.shift();
         return false;
     }
-    var n = Math.max(1, Math.min(GATE_MAX_BATCH, head.count || 1));
-    if (!gateHasResources(build, n) || !gateCanRecall(build.team, n)) {
+    var plan = getBeaconPlan(head.unitKey);
+    var n = Math.max(1, Math.min(plan.maxBatch, head.count || 1));
+    if (!gateHasResources(build, n, plan.key) || !gateCanRecall(build.team, n, plan.key)) {
         return false;
     }
 
     st.queue.shift();
-    gateConsumeResources(build, n);
+    gateConsumeResources(build, n, plan.key);
     st.charging = true;
+    st.activeUnitKey = plan.key;
     st.releasing = false;
     st.buildProgress = 1;
     st.batchCount = n;
     st.buildingLoop = !!head.loop;
     if (!Vars.headless) {
-        playLayeredSfx(build.x, build.y, lanceChargeSfx, 0.70, 0.9, null, 1, 0);
+        playLayeredSfx(build.x, build.y, lanceChargeSfx, plan.cinematic ? 0.70 : 0.92, plan.cinematic ? 0.9 : 0.65, null, 1, 0);
     }
     return true;
 }
 
-// Authentic New Horizon Hyper Jump Gate Console — Responsive for BOTH Portrait Mobile & Landscape Desktop!
+// Ancient Beacon Fleet Recall Console — Supports Sovereign, Warden & Relic Mender (Mobile Portrait + Desktop Landscape!)
 function openAncientGateConsole(build) {
     if (Vars.headless || build == null || !build.isValid() || gateConsoleOpen) return;
     if (build.team === Team.derelict) {
@@ -6768,10 +7248,65 @@ function openAncientGateConsole(build) {
     dialog.hidden(run(function() { gateConsoleOpen = false; }));
     dialog.addCloseButton();
 
+    var selUnitKey = "sovereign";
     var selCount = 1;
     var selLoop = false;
     var portrait = Core.graphics != null && (Core.graphics.getWidth() < 760 || Core.graphics.getWidth() < Core.graphics.getHeight());
-    var colW = portrait ? Math.min(350, Math.max(290, Core.graphics.getWidth() - 40)) : 330;
+    var colW = portrait ? Math.min(350, Math.max(290, Core.graphics.getWidth() - 40)) : 340;
+
+    var resGrid = new Table();
+    resGrid.top().left();
+    var unitHdr = new Table();
+    unitHdr.left();
+
+    var rebuildResourcesGrid = function() {
+        resGrid.clearChildren();
+        var cost = getBeaconCost(selUnitKey);
+        for (var i = 0; i < cost.length; i++) {
+            (function(req, idx) {
+                resGrid.table(cons(function(cell) {
+                    cell.left();
+                    cell.image(req.item.uiIcon).size(22).padRight(5);
+                    cell.label(prov(function() {
+                        if (!build.isValid()) return "";
+                        var have = getGateAvailableItem(build, req.item);
+                        var need = Math.ceil(req.amount * getGateCostMultiplier(build.team) * selCount);
+                        var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
+                        return col + have + "[lightgray]/" + need;
+                    })).left();
+                })).width(Math.floor((colW - 24) / 2)).pad(3).left();
+                if (idx % 2 === 1) resGrid.row();
+            })(cost[i], i);
+        }
+    };
+
+    var rebuildUnitHeader = function() {
+        unitHdr.clearChildren();
+        var plan = getBeaconPlan(selUnitKey);
+        unitHdr.image(plan.unit.fullIcon).size(58).scaling(Scaling.fit).padRight(10);
+        unitHdr.table(cons(function(info) {
+            info.left();
+            info.add("[#f2e878]" + plan.unit.localizedName).left().row();
+            info.add("[lightgray]" + plan.role).left().padTop(1).row();
+            info.label(prov(function() {
+                var pNow = getBeaconPlan(selUnitKey);
+                var bSec = Math.round(getGateBatchTime(selCount, pNow.key) / (60 * getGateBuildSpeed(build.team)));
+                return "[lightgray]Time: [accent]" + bSec + "s (" + formatSecondsMMSS(bSec) + ")";
+            })).left().padTop(2).row();
+            info.label(prov(function() {
+                var pNow = getBeaconPlan(selUnitKey);
+                return "[lightgray]Fleet Cap: [accent]" + countTeamBeaconUnits(build.team, pNow.key) + "/" + pNow.fleetCap + "  [lightgray]| 120/t";
+            })).left().padTop(2).row();
+        })).left();
+    };
+
+    var selectUnit = function(key) {
+        selUnitKey = key;
+        var p = getBeaconPlan(selUnitKey);
+        selCount = Math.max(1, Math.min(p.maxBatch, selCount));
+        rebuildUnitHeader();
+        rebuildResourcesGrid();
+    };
 
     var buildQueueSection = function(parent) {
         return parent.table(Tex.pane, cons(function(qBox) {
@@ -6795,20 +7330,23 @@ function openAncientGateConsole(build) {
                         prov(function() {
                             if (!build.isValid()) return "";
                             var s2 = getGateState(build);
+                            var ap = getBeaconPlan(s2.activeUnitKey);
                             if (!gateHasPower(build)) return "[scarlet]NO POWER";
-                            if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]UNIT CAP";
-                            var tot = getGateBatchTime(s2.batchCount);
+                            if (!Units.canCreate(build.team, ap.unit)) return "[scarlet]UNIT CAP";
+                            var tot = getGateBatchTime(s2.batchCount, ap.key);
                             var rem = Math.max(0, (tot - s2.buildProgress) / (60 * getGateBuildSpeed(build.team)));
-                            return "Sovereign x" + s2.batchCount + (s2.buildingLoop ? " (Loop)" : "") + " - " + formatSecondsMMSS(rem);
+                            return ap.shortName + " x" + s2.batchCount + (s2.buildingLoop ? " (Loop)" : "") + " - " + formatSecondsMMSS(rem);
                         }),
                         prov(function() {
                             if (!build.isValid()) return Pal.redderDust;
-                            return (gateHasPower(build) && Units.canCreate(build.team, ancientSovereign)) ? COL_ANCIENT_GOLD : Pal.redderDust;
+                            var s2 = getGateState(build);
+                            var ap = getBeaconPlan(s2.activeUnitKey);
+                            return (gateHasPower(build) && Units.canCreate(build.team, ap.unit)) ? ap.color : Pal.redderDust;
                         }),
                         floatp(function() {
                             if (!build.isValid()) return 0;
                             var s2 = getGateState(build);
-                            return Mathf.clamp(s2.buildProgress / Math.max(1, getGateBatchTime(s2.batchCount)), 0, 1);
+                            return Mathf.clamp(s2.buildProgress / Math.max(1, getGateBatchTime(s2.batchCount, s2.activeUnitKey)), 0, 1);
                         })
                     );
                     qList.add(activeBar).growX().height(34).padBottom(4).row();
@@ -6817,13 +7355,15 @@ function openAncientGateConsole(build) {
                         prov(function() {
                             if (!build.isValid()) return "";
                             var s2 = getGateState(build);
-                            return (s2.releasing ? "RELEASING... " : "VENTING... ") + Math.ceil((GATE_COOLDOWN_TIME - s2.cooldown) / 60) + "s";
+                            var cTot = Math.max(60, s2.cooldownTotal || GATE_COOLDOWN_TIME);
+                            return (s2.releasing ? "RELEASING... " : "VENTING... ") + Math.ceil((cTot - s2.cooldown) / 60) + "s";
                         }),
                         prov(function() { return Pal.lancerLaser; }),
                         floatp(function() {
                             if (!build.isValid()) return 0;
                             var s2 = getGateState(build);
-                            return Mathf.clamp(s2.cooldown / GATE_COOLDOWN_TIME, 0, 1);
+                            var cTot = Math.max(60, s2.cooldownTotal || GATE_COOLDOWN_TIME);
+                            return Mathf.clamp(s2.cooldown / cTot, 0, 1);
                         })
                     );
                     qList.add(coolBar).growX().height(34).padBottom(4).row();
@@ -6831,10 +7371,11 @@ function openAncientGateConsole(build) {
 
                 for (var qi = 0; qi < st.queue.length; qi++) {
                     (function(idx, entry) {
+                        var ep = getBeaconPlan(entry.unitKey);
                         qList.table(Tex.button, cons(function(row) {
                             row.left().margin(4);
-                            row.image(ancientSovereign.uiIcon).size(24).scaling(Scaling.fit).padRight(6);
-                            row.add("[lightgray]Sovereign x" + entry.count + (entry.loop ? " [accent](Loop)" : "")).growX().left();
+                            row.image(ep.unit.uiIcon).size(24).scaling(Scaling.fit).padRight(6);
+                            row.add("[lightgray]" + ep.shortName + " x" + entry.count + (entry.loop ? " [accent](Loop)" : "")).growX().left();
                             if (idx > 0) {
                                 row.button(Icon.upOpen, Styles.cleari, run(function() {
                                     if (build.isValid()) build.configure("moveq:" + idx + ":" + (idx - 1));
@@ -6848,20 +7389,20 @@ function openAncientGateConsole(build) {
                 }
 
                 if (!st.charging && !st.cooling && st.queue.length === 0) {
-                    qList.add("[lightgray]Queue empty — tap Queue Summon").wrap().width(colW - 30).pad(10);
+                    qList.add("[lightgray]Queue empty — choose a unit and tap Queue Summon").wrap().width(colW - 30).pad(10);
                 }
             };
 
             rebuildQueueUI();
 
-            // NOTE: Cell.update takes Cons<T>, NOT Runnable!
-            qBox.pane(qList).growX().height(portrait ? 140 : 190).update(cons(function(sp) {
+            qBox.pane(qList).growX().height(portrait ? 135 : 190).update(cons(function(sp) {
                 if (!build.isValid()) return;
                 var st = getGateState(build);
-                var sig = (st.charging ? "1" : "0") + "|" + (st.cooling ? "1" : "0") + "|" + (st.releasing ? "1" : "0") +
+                var sig = (st.charging ? "1" : "0") + "|" + (st.activeUnitKey || "sovereign") + "|" +
+                    (st.cooling ? "1" : "0") + "|" + (st.releasing ? "1" : "0") +
                     "|" + st.batchCount + "|" + (st.buildingLoop ? "1" : "0") + "|" + st.queue.length;
                 for (var i = 0; i < st.queue.length; i++) {
-                    sig += "," + st.queue[i].count + ":" + (st.queue[i].loop ? 1 : 0);
+                    sig += "," + (st.queue[i].unitKey || "sovereign") + ":" + st.queue[i].count + ":" + (st.queue[i].loop ? 1 : 0);
                 }
                 if (sig !== lastSig) {
                     lastSig = sig;
@@ -6879,24 +7420,8 @@ function openAncientGateConsole(build) {
         return parent.table(Tex.pane, cons(function(resBox) {
             resBox.top().left().margin(8);
             resBox.add("[#f2e878]Core & Beacon Stock").left().padBottom(6).row();
-            resBox.table(cons(function(grid) {
-                for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-                    (function(req, idx) {
-                        grid.table(cons(function(cell) {
-                            cell.left();
-                            cell.image(req.item.uiIcon).size(22).padRight(5);
-                            cell.label(prov(function() {
-                                if (!build.isValid()) return "";
-                                var have = getGateAvailableItem(build, req.item);
-                                var need = Math.ceil(req.amount * getGateCostMultiplier(build.team) * selCount);
-                                var col = (Vars.state.rules.infiniteResources || have >= need) ? "[stat]" : "[scarlet]";
-                                return col + have + "[lightgray]/" + need;
-                            })).left();
-                        })).width(Math.floor((colW - 24) / 2)).pad(3).left();
-                        if (idx % 2 === 1) grid.row();
-                    })(SOVEREIGN_SUMMON_COST[i], i);
-                }
-            })).growX().left();
+            rebuildResourcesGrid();
+            resBox.add(resGrid).growX().left();
         })).width(colW);
     };
 
@@ -6904,24 +7429,30 @@ function openAncientGateConsole(build) {
         return parent.table(Tex.pane, cons(function(right) {
             right.top().left().margin(8);
 
-            right.table(cons(function(hdr) {
-                hdr.left();
-                hdr.image(ancientSovereign.fullIcon).size(62).scaling(Scaling.fit).padRight(10);
-                hdr.table(cons(function(info) {
-                    info.left();
-                    info.add("[#f2e878]" + ancientSovereign.localizedName).left().row();
-                    info.label(prov(function() {
-                        var bSec = Math.round(getGateBatchTime(selCount) / (60 * getGateBuildSpeed(build.team)));
-                        return "[lightgray]Time: [accent]" + bSec + "s (" + formatSecondsMMSS(bSec) + ")";
-                    })).left().padTop(3).row();
-                    info.add("[lightgray]Power: [accent]120/t | [lightgray]Range: [accent]28 tiles").left().padTop(2).row();
-                    info.label(prov(function() {
-                        return "[lightgray]Fleet Cap: [accent]" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM;
-                    })).left().padTop(2).row();
-                })).left();
+            // 3-Unit Fleet Roster Picker (Sovereign | Warden | Mender)
+            right.add("[#f2e878]Select Fleet Unit").left().padBottom(4).row();
+            var tabW = Math.floor((colW - 28) / 3);
+            right.table(cons(function(tabs) {
+                for (var ti = 0; ti < BEACON_ROSTER_KEYS.length; ti++) {
+                    (function(rk) {
+                        var rp = BEACON_ROSTER[rk];
+                        var btn = tabs.button(cons(function(b) {
+                            b.image(rp.unit.uiIcon).size(26).scaling(Scaling.fit).padBottom(2).row();
+                            b.add(rp.shortName).fontScale(0.78);
+                        }), Styles.togglet, run(function() {
+                            selectUnit(rk);
+                        })).width(tabW).height(54).pad(2).get();
+                        btn.update(run(function() {
+                            btn.setChecked(selUnitKey === rk);
+                        }));
+                    })(BEACON_ROSTER_KEYS[ti]);
+                }
             })).growX().padBottom(8).row();
 
-            // Batch Quantity Controls (x1..x2)
+            rebuildUnitHeader();
+            right.add(unitHdr).growX().padBottom(8).row();
+
+            // Dynamic Batch Quantity Controls (x1 .. maxBatch for selected unit)
             right.table(cons(function(batchRow) {
                 batchRow.left();
                 batchRow.add("[lightgray]Batch: ").padRight(4);
@@ -6933,13 +7464,16 @@ function openAncientGateConsole(build) {
                 })).width(38).get();
                 cntLbl.setAlignment(Align.center);
                 batchRow.button("+", run(function() {
-                    selCount = Math.min(GATE_MAX_BATCH, selCount + 1);
+                    var p = getBeaconPlan(selUnitKey);
+                    selCount = Math.min(p.maxBatch, selCount + 1);
                 })).size(36).padLeft(3).padRight(8);
                 batchRow.button("x1", run(function() { selCount = 1; })).size(38, 36).padRight(3);
-                batchRow.button("x2", run(function() { selCount = 2; })).size(38, 36);
+                batchRow.button("Max", run(function() {
+                    selCount = getBeaconPlan(selUnitKey).maxBatch;
+                })).size(48, 36);
             })).growX().padBottom(8).row();
 
-            // Action Buttons (fit cleanly in 2x2 grid!)
+            // Action Buttons (2x2 grid)
             var btnW = Math.floor((colW - 28) / 2);
             right.table(cons(function(btns) {
                 btns.defaults().height(46).pad(3);
@@ -6947,18 +7481,19 @@ function openAncientGateConsole(build) {
                 btns.button("Queue Summon", Icon.play, run(function() {
                     if (!build.isValid()) return;
                     var st = getGateState(build);
+                    var plan = getBeaconPlan(selUnitKey);
                     var wasCharging = st && st.charging;
-                    build.configure("enqueue:" + selCount + ":" + (selLoop ? "1" : "0"));
+                    build.configure("enqueue:" + plan.key + ":" + selCount + ":" + (selLoop ? "1" : "0"));
                     if (!wasCharging && st && st.charging) {
-                        showGateToast("Beacon Lock Engaged: Sovereign x" + selCount);
+                        showGateToast("Beacon Lock Engaged: " + plan.shortName + " x" + selCount);
                     } else if (!gateHasPower(build)) {
-                        showGateToast("Queued x" + selCount + " — Connect 120 power/t to start!");
-                    } else if (!gateCanRecall(build.team, selCount)) {
-                        showGateToast("Queued x" + selCount + " — Fleet cap (" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ") reached!");
-                    } else if (!gateHasResources(build, selCount)) {
-                        showGateToast("Queued x" + selCount + " — " + gateMissingText(build, selCount));
+                        showGateToast("Queued " + plan.shortName + " x" + selCount + " — Connect 120 power/t!");
+                    } else if (!gateCanRecall(build.team, selCount, plan.key)) {
+                        showGateToast("Queued " + plan.shortName + " x" + selCount + " — Fleet cap (" + plan.fleetCap + ") reached!");
+                    } else if (!gateHasResources(build, selCount, plan.key)) {
+                        showGateToast("Queued " + plan.shortName + " x" + selCount + " — " + gateMissingText(build, selCount, plan.key));
                     } else {
-                        showGateToast("Queued Sovereign x" + selCount);
+                        showGateToast("Queued " + plan.shortName + " x" + selCount);
                     }
                 })).width(btnW);
 
@@ -7023,13 +7558,17 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
                 prov(function() {
                     var st = getGateState(entity);
                     if (!gateHasPower(entity)) return Pal.redderDust;
-                    if (st && st.charging && !Units.canCreate(entity.team, ancientSovereign)) return Pal.redderDust;
-                    if (st && st.queue.length > 0 && !st.charging && !gateHasResources(entity, st.queue[0].count)) return Pal.redderDust;
-                    return COL_ANCIENT_GOLD;
+                    var aPlan = getBeaconPlan(st ? st.activeUnitKey : "sovereign");
+                    if (st && st.charging && !Units.canCreate(entity.team, aPlan.unit)) return Pal.redderDust;
+                    if (st && st.queue.length > 0 && !st.charging) {
+                        var q0 = st.queue[0];
+                        if (!gateHasResources(entity, q0.count, q0.unitKey)) return Pal.redderDust;
+                    }
+                    return (st && st.charging && aPlan.color != null) ? aPlan.color : COL_ANCIENT_GOLD;
                 }),
                 floatp(function() {
                     var st = getGateState(entity);
-                    return (st && st.charging) ? Mathf.clamp(st.buildProgress / Math.max(1, getGateBatchTime(st.batchCount)), 0, 1) : 0;
+                    return (st && st.charging) ? Mathf.clamp(st.buildProgress / Math.max(1, getGateBatchTime(st.batchCount, st.activeUnitKey)), 0, 1) : 0;
                 })
             );
         }));
@@ -7038,14 +7577,16 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
                 prov(function() {
                     var st = getGateState(entity);
                     if (!st || !st.cooling) return "Hyper Core: Ready";
-                    return (st.releasing ? "Releasing: " : "Venting: ") + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
+                    var cdTot = Math.max(60, st.cooldownTotal || GATE_COOLDOWN_TIME);
+                    return (st.releasing ? "Releasing: " : "Venting: ") + Math.ceil(Math.max(0, cdTot - st.cooldown) / 60) + "s";
                 }),
                 prov(function() {
                     return Pal.lancerLaser;
                 }),
                 floatp(function() {
                     var st = getGateState(entity);
-                    return (st && st.cooling) ? Mathf.clamp(st.cooldown / GATE_COOLDOWN_TIME, 0, 1) : 0;
+                    var cdTot = Math.max(60, (st && st.cooldownTotal) ? st.cooldownTotal : GATE_COOLDOWN_TIME);
+                    return (st && st.cooling) ? Mathf.clamp(st.cooldown / cdTot, 0, 1) : 0;
                 })
             );
         }));
@@ -7082,12 +7623,28 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
     }
 });
 
+function beaconUnitKeyToByte(unitKey) {
+    if (unitKey === "warden") return 1;
+    if (unitKey === "mender") return 2;
+    return 0;
+}
+
+function beaconByteToUnitKey(b) {
+    if (b === 1) return "warden";
+    if (b === 2) return "mender";
+    return "sovereign";
+}
+
 ancientJumpGate.buildType = function() {
     return extend(Building, {
         acceptItem: function(source, item) {
-            for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
-                if (SOVEREIGN_SUMMON_COST[i].item === item) {
-                    return this.items.get(item) < this.getMaximumAccepted(item);
+            for (var ri = 0; ri < BEACON_ROSTER_KEYS.length; ri++) {
+                var list = getBeaconCost(BEACON_ROSTER_KEYS[ri]);
+                if (list == null) continue;
+                for (var i = 0; i < list.length; i++) {
+                    if (list[i].item === item) {
+                        return this.items.get(item) < this.getMaximumAccepted(item);
+                    }
                 }
             }
             return false;
@@ -7141,20 +7698,20 @@ ancientJumpGate.buildType = function() {
             var self = this;
             table.button(Icon.units, Styles.cleari, run(function() {
                 openAncientGateConsole(self);
-            })).size(48).tooltip("Open Ancient Beacon Console");
+            })).size(48).tooltip("Open Ancient Beacon Fleet Console");
 
             table.button(Icon.play, Styles.cleari, run(function() {
                 var st = getGateState(self);
                 var wasCharging = st && st.charging;
-                self.configure("enqueue:1:0");
+                self.configure("enqueue:sovereign:1:0");
                 if (!wasCharging && st && st.charging) {
                     showGateToast("Beacon Lock Engaged: Sovereign x1");
                 } else if (!gateHasPower(self)) {
-                    showGateToast("Queued x1 — Connect 120 power/t to start!");
-                } else if (!gateCanRecall(self.team, 1)) {
-                    showGateToast("Queued x1 — Fleet cap (" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ") reached!");
-                } else if (!gateHasResources(self, 1)) {
-                    showGateToast("Queued x1 — " + gateMissingText(self, 1));
+                    showGateToast("Queued Sovereign x1 — Connect 120 power/t to start!");
+                } else if (!gateCanRecall(self.team, 1, "sovereign")) {
+                    showGateToast("Queued Sovereign x1 — Fleet cap (" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ") reached!");
+                } else if (!gateHasResources(self, 1, "sovereign")) {
+                    showGateToast("Queued Sovereign x1 — " + gateMissingText(self, 1, "sovereign"));
                 } else {
                     showGateToast("Queued Sovereign x1");
                 }
@@ -7162,8 +7719,8 @@ ancientJumpGate.buildType = function() {
 
             table.button(Icon.cancel, Styles.cleari, run(function() {
                 self.configure("cancel");
-                showGateToast("Summon canceled — remaining resources refunded");
-            })).size(48).tooltip("Cancel Active Summon (Refund)").disabled(boolf(function(b) {
+                showGateToast("Recall canceled — remaining resources refunded");
+            })).size(48).tooltip("Cancel Active Recall (Refund)").disabled(boolf(function(b) {
                 var st = getGateState(self);
                 return !st || !st.charging;
             }));
@@ -7193,16 +7750,17 @@ ancientJumpGate.buildType = function() {
 
             st.totalProgress += (activeEff + st.warmup * (st.charging ? 1.85 : 0.72)) * dt;
 
-            // Active Warp Charge Sequence (480s per flagship, stalls if power drops or fleet cap reached)
-            if (!st.cooling && st.charging && powOk && gateCanRecall(this.team, 1)) {
-                var totTime = getGateBatchTime(st.batchCount);
+            // Active Warp Charge Sequence (supports Sovereign flagship, Ancient Warden & Relic Mender)
+            var activePlan = getBeaconPlan(st.activeUnitKey);
+            if (!st.cooling && st.charging && powOk && gateCanRecall(this.team, 1, activePlan.key)) {
+                var totTime = getGateBatchTime(st.batchCount, activePlan.key);
                 st.buildProgress += Math.max(0.1, activeEff) * getGateBuildSpeed(this.team) * dt * Math.max(0.25, st.warmup);
 
                 if (!Vars.headless && st.warmup > 0.4) {
                     st.sparkTimer += dt;
                     if (st.sparkTimer >= 14) {
                         st.sparkTimer = 0;
-                        gateDataSparkFx.at(this.x, this.y, 0, Mathf.chance(0.55) ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
+                        gateDataSparkFx.at(this.x, this.y, 0, Mathf.chance(0.55) ? activePlan.color : COL_VOID_BRIGHT);
                     }
                 }
 
@@ -7216,26 +7774,34 @@ ancientJumpGate.buildType = function() {
                     var count = Math.max(1, st.batchCount);
 
                     if (!Vars.headless) {
-                        gateReleaseFx.at(this.x, this.y, 128, COL_ANCIENT_GOLD);
-                        Effect.shake(12, 30, this.x, this.y);
-                        playLayeredSfx(this.x, this.y, voidPulseSfx, 1.02, 1.05, null, 1, 0);
+                        if (activePlan.cinematic) {
+                            gateReleaseFx.at(this.x, this.y, 128, COL_ANCIENT_GOLD);
+                            Effect.shake(12, 30, this.x, this.y);
+                            playLayeredSfx(this.x, this.y, voidPulseSfx, 1.02, 1.05, null, 1, 0);
+                        } else {
+                            gateReleaseFx.at(this.x, this.y, 76, activePlan.color);
+                            Effect.shake(5, 16, this.x, this.y);
+                            playBeaconSfx(beaconPoweredPingSfx, this.x, this.y, 1.08, 0.48, 560);
+                        }
                     }
 
-                    // Launch staggered Hyperspace Arrival Beacons spread around drop zone (NH spawnRange = 96 wu!)
+                    // Launch staggered Hyperspace Arrival Beacons spread around drop zone
+                    var stagger = activePlan.cinematic ? GATE_BATCH_STAGGER : 14;
                     for (var bi = 0; bi < count; bi++) {
                         var px = baseX;
                         var py = baseY;
                         if (count > 1) {
                             var spreadAng = heading + (bi * (360 / count)) + Mathf.range(18);
-                            var spreadDst = Math.min(GATE_SPAWN_RANGE * 0.85, 36 + bi * 14);
+                            var spreadDst = Math.min(GATE_SPAWN_RANGE * 0.85, (activePlan.cinematic ? 36 : 22) + bi * (activePlan.cinematic ? 14 : 9));
                             px = Mathf.clamp(baseX + Angles.trnsx(spreadAng, spreadDst), 0, Vars.world.unitWidth());
                             py = Mathf.clamp(baseY + Angles.trnsy(spreadAng, spreadDst), 0, Vars.world.unitHeight());
                         }
-                        spawnGateBeacon(this, this.team, px, py, heading, st.commandPos, GATE_SPAWNER_DELAY + bi * GATE_BATCH_STAGGER);
+                        spawnGateBeacon(this, this.team, px, py, heading, st.commandPos, activePlan.dropDelay + bi * stagger, activePlan.key);
                     }
 
                     var wasLoop = st.buildingLoop;
                     var loopCount = count;
+                    var loopUnitKey = activePlan.key;
 
                     st.charging = false;
                     st.buildProgress = 0;
@@ -7243,10 +7809,11 @@ ancientJumpGate.buildType = function() {
                     st.cooling = true;
                     st.releasing = true;
                     st.cooldown = 0;
+                    st.cooldownTotal = activePlan.cooldown;
 
                     // NH JumpGate loop behavior: re-insert looped batch at front of queue!
                     if (wasLoop) {
-                        st.queue.unshift({ count: loopCount, loop: true });
+                        st.queue.unshift({ unitKey: loopUnitKey, count: loopCount, loop: true });
                     }
                 }
             }
@@ -7266,8 +7833,9 @@ ancientJumpGate.buildType = function() {
                         }
                     }
                 }
+                var cdTot = Math.max(60, st.cooldownTotal || GATE_COOLDOWN_TIME);
                 st.cooldown += Math.max(0.35, st.warmup) * dt;
-                if (st.cooldown >= GATE_COOLDOWN_TIME) {
+                if (st.cooldown >= cdTot) {
                     st.cooling = false;
                     st.releasing = false;
                     st.cooldown = 0;
@@ -7289,8 +7857,9 @@ ancientJumpGate.buildType = function() {
             var st = getGateState(this);
             if (!st) return;
 
+            var activePlan = getBeaconPlan(st.activeUnitKey);
             var warm = st.warmup;
-            var totTime = Math.max(1, getGateBatchTime(st.batchCount));
+            var totTime = Math.max(1, getGateBatchTime(st.batchCount, activePlan.key));
             var prog = st.charging ? Mathf.clamp(st.buildProgress / totTime, 0, 1) : 0;
             var rot = st.totalProgress;
             var t = Time.time;
@@ -7328,6 +7897,25 @@ ancientJumpGate.buildType = function() {
                     Fill.light(this.x + 21, this.y + 21, 14, 8, Tmp.c2, Color.clear);
                     Draw.blend();
                     Draw.color();
+                }
+
+                // 1b) Wild Derelict Beacon faint archival radar ping (slow expanding sonar pulse every 6s)
+                if (this.team === Team.derelict) {
+                    var pingCycle = ((t + idOff * 3) % 360) / 360.0;
+                    if (pingCycle < 0.36) {
+                        var pf = pingCycle / 0.36;
+                        var pfOut = 1.0 - pf;
+                        Draw.z(Layer.effect + 0.02);
+                        Draw.blend(Blending.additive);
+                        Draw.color(COL_ANCIENT_GOLD, 0.36 * pfOut * pfOut);
+                        Lines.stroke(1.6 * pfOut);
+                        Lines.circle(this.x, this.y, 26 + 96 * Interp.pow2Out.apply(pf));
+                        Draw.color(COL_ANCIENT_ORANGE, 0.24 * pfOut * pfOut);
+                        Lines.stroke(1.0 * pfOut);
+                        Lines.poly(this.x, this.y, 8, 22 + 64 * Interp.pow2Out.apply(pf), 22.5);
+                        Draw.blend();
+                        Draw.color();
+                    }
                 }
 
                 // 2) Intermittent sputtering short-circuit micro-arc inside the shattered top pylons
@@ -7381,10 +7969,11 @@ ancientJumpGate.buildType = function() {
                 return;
             }
 
+            var chargeCol = (st.charging && activePlan.color != null) ? activePlan.color : COL_ANCIENT_GOLD;
             var mainCol = st.cooling ? Pal.lancerLaser
-                : (st.charging && !Units.canCreate(this.team, ancientSovereign)
-                    ? Tmp.c1.set(COL_ANCIENT_GOLD).lerp(Pal.ammo, Mathf.absin(t, 8, 0.45) + 0.15)
-                    : COL_ANCIENT_GOLD);
+                : (st.charging && !Units.canCreate(this.team, activePlan.unit)
+                    ? Tmp.c1.set(chargeCol).lerp(Pal.ammo, Mathf.absin(t, 8, 0.45) + 0.15)
+                    : chargeCol);
 
             var sizeWu = this.block.size * Vars.tilesize; // 64 wu (8x8!)
             var halfWu = sizeWu * 0.5;                    // 32 wu
@@ -7411,7 +8000,7 @@ ancientJumpGate.buildType = function() {
                 var heatReg = Core.atlas.find("scaling-turret-ancient-jump-gate-heat");
                 if (heatReg != null && heatReg.found()) {
                     Draw.blend(Blending.additive);
-                    var hCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
+                    var hCol = st.cooling ? Pal.lancerLaser : chargeCol;
                     var pulse = 0.80 + 0.20 * Mathf.sin(t * (st.charging ? 0.18 : 0.09));
                     Draw.color(hCol, warm * pulse * (st.charging ? (0.50 + 0.50 * prog) : 0.42));
                     Draw.rect(heatReg, this.x, this.y);
@@ -7419,7 +8008,7 @@ ancientJumpGate.buildType = function() {
                     Draw.color();
                 }
 
-                var arcCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
+                var arcCol = st.cooling ? Pal.lancerLaser : chargeCol;
                 var arcSeed = Math.floor(t / 4) * 31 + this.id * 17;
                 var arcAlpha = warm * (0.62 + 0.34 * (st.charging ? (0.4 + 0.6 * prog) : Mathf.absin(t, 5, 0.5)));
 
@@ -7498,7 +8087,7 @@ ancientJumpGate.buildType = function() {
             // 1) Central Subspace Pit Vortex (always visibly swirling when Powered, expanding into a black hole when Charging!)
             var pitRad = (7.2 + prog * 13.5 + Mathf.absin(t, 3.8, 1.5)) * warm;
             Draw.blend(Blending.additive);
-            Tmp.c2.set(st.charging ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
+            Tmp.c2.set(st.charging ? chargeCol : COL_VOID_BRIGHT);
             Tmp.c2.a = (0.34 + 0.48 * prog) * warm;
             Fill.light(this.x, this.y, Lines.circleVertices(pitRad * 2.3), pitRad * 2.3, Tmp.c2, Color.clear);
             // Swirling subspace energy rim & counter-rotating octagonal containment runes inside the pit
@@ -7519,7 +8108,7 @@ ancientJumpGate.buildType = function() {
             Draw.blend();
 
             if (st.charging) {
-                Draw.color(COL_ANCIENT_GOLD, 0.92 * warm);
+                Draw.color(chargeCol, 0.92 * warm);
                 Fill.circle(this.x, this.y, pitRad);
                 Draw.color(Color.white, 0.95 * warm);
                 Fill.circle(this.x, this.y, pitRad * 0.74);
@@ -7565,7 +8154,7 @@ ancientJumpGate.buildType = function() {
                         var f = (100 - (((rot * 1.4 - 25 * c) % 100) + 100) % 100) / 100;
                         var cx = this.x + Angles.trnsx(diagAng, -dist);
                         var cy = this.y + Angles.trnsy(diagAng, -dist);
-                        drawNhArrow(cx, cy, diagAng, 0.84 * sizeScl * f * warm, c % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, 0.86 * f * warm);
+                        drawNhArrow(cx, cy, diagAng, 0.84 * sizeScl * f * warm, c % 2 === 0 ? chargeCol : COL_VOID_BRIGHT, 0.86 * f * warm);
                     }
                 }
                 drawCirclePercent(this.x, this.y, circleR, prog, 90, mainCol, 3.2 * warm);
@@ -7590,7 +8179,8 @@ ancientJumpGate.buildType = function() {
                 Draw.blend();
 
                 if (st.cooling) {
-                    var coolProg = 1.0 - Mathf.clamp(st.cooldown / GATE_COOLDOWN_TIME, 0, 1);
+                    var cdTot = Math.max(60, st.cooldownTotal || GATE_COOLDOWN_TIME);
+                    var coolProg = 1.0 - Mathf.clamp(st.cooldown / cdTot, 0, 1);
                     drawCirclePercent(this.x, this.y, circleR, coolProg, 90, Pal.lancerLaser, 2.8 * warm);
                 }
             }
@@ -7638,22 +8228,25 @@ ancientJumpGate.buildType = function() {
         },
 
         version: function() {
-            return 2;
+            return 3;
         },
 
         write: function(write) {
             this.super$write(write);
             var st = getGateState(this);
             write.bool(st.charging);
+            write.b(beaconUnitKeyToByte(st.activeUnitKey));
             write.f(st.buildProgress);
             write.f(st.warmup);
             write.bool(st.cooling);
             write.bool(st.releasing);
             write.f(st.cooldown);
+            write.f(Math.max(60, st.cooldownTotal || GATE_COOLDOWN_TIME));
             write.i(st.batchCount);
             write.bool(st.buildingLoop);
             write.i(st.queue.length);
             for (var i = 0; i < st.queue.length; i++) {
+                write.b(beaconUnitKeyToByte(st.queue[i].unitKey));
                 write.i(st.queue[i].count);
                 write.bool(st.queue[i].loop);
             }
@@ -7669,19 +8262,45 @@ ancientJumpGate.buildType = function() {
         read: function(read, revision) {
             this.super$read(read, revision);
             var st = getGateState(this);
-            if (revision >= 2) {
+            if (revision >= 3) {
                 st.charging = read.bool();
+                st.activeUnitKey = beaconByteToUnitKey(read.b());
                 st.buildProgress = read.f();
                 st.warmup = read.f();
                 st.cooling = read.bool();
                 st.releasing = read.bool();
                 st.cooldown = read.f();
+                st.cooldownTotal = Math.max(60, read.f());
+                st.batchCount = Math.max(1, read.i());
+                st.buildingLoop = read.bool();
+                st.queue.length = 0;
+                var qLen3 = read.i();
+                for (var i3 = 0; i3 < qLen3; i3++) {
+                    var uKey = beaconByteToUnitKey(read.b());
+                    st.queue.push({ unitKey: uKey, count: Math.max(1, read.i()), loop: read.bool() });
+                }
+                st.linkX = read.f();
+                st.linkY = read.f();
+                if (read.bool()) {
+                    st.commandPos = new Vec2(read.f(), read.f());
+                } else {
+                    st.commandPos = null;
+                }
+            } else if (revision >= 2) {
+                st.charging = read.bool();
+                st.activeUnitKey = "sovereign";
+                st.buildProgress = read.f();
+                st.warmup = read.f();
+                st.cooling = read.bool();
+                st.releasing = read.bool();
+                st.cooldown = read.f();
+                st.cooldownTotal = GATE_COOLDOWN_TIME;
                 st.batchCount = Math.max(1, read.i());
                 st.buildingLoop = read.bool();
                 st.queue.length = 0;
                 var qLen = read.i();
                 for (var i = 0; i < qLen; i++) {
-                    st.queue.push({ count: Math.max(1, read.i()), loop: read.bool() });
+                    st.queue.push({ unitKey: "sovereign", count: Math.max(1, read.i()), loop: read.bool() });
                 }
                 st.linkX = read.f();
                 st.linkY = read.f();
@@ -7692,11 +8311,13 @@ ancientJumpGate.buildType = function() {
                 }
             } else if (revision === 1) {
                 st.charging = read.bool();
+                st.activeUnitKey = "sovereign";
                 st.buildProgress = read.f();
                 st.warmup = read.f();
                 st.cooling = read.bool();
                 st.releasing = false;
                 st.cooldown = read.f();
+                st.cooldownTotal = GATE_COOLDOWN_TIME;
                 st.batchCount = 1;
                 st.buildingLoop = read.bool();
                 st.queue.length = 0;
@@ -7766,27 +8387,40 @@ ancientJumpGate.config(java.lang.String, new Cons2({ get: function(tile, action)
 
     if (cmd === "summon") {
         // Legacy/quick single summon shortcut
-        st.queue.push({ count: 1, loop: false });
+        st.queue.push({ unitKey: "sovereign", count: 1, loop: false });
         gateTryStartNext(tile);
     } else if (cmd.indexOf("enqueue:") === 0) {
         var parts = cmd.split(":");
-        var cnt = Math.max(1, Math.min(GATE_MAX_BATCH, parseInt(parts[1], 10) || 1));
-        var lp = parts[2] === "1";
+        var uKey = "sovereign";
+        var rawCnt = 1;
+        var lp = false;
+        if (parts.length >= 4 && BEACON_ROSTER[parts[1]] != null) {
+            uKey = parts[1];
+            rawCnt = parseInt(parts[2], 10) || 1;
+            lp = parts[3] === "1";
+        } else {
+            rawCnt = parseInt(parts[1], 10) || 1;
+            lp = parts[2] === "1";
+        }
+        var ePlan = getBeaconPlan(uKey);
+        var cnt = Math.max(1, Math.min(ePlan.maxBatch, rawCnt));
         if (st.queue.length < 16) {
-            st.queue.push({ count: cnt, loop: lp });
+            st.queue.push({ unitKey: ePlan.key, count: cnt, loop: lp });
         }
         gateTryStartNext(tile);
     } else if (cmd === "cancel") {
         if (st.charging) {
-            var tot = Math.max(1, getGateBatchTime(st.batchCount));
+            var cPlan = getBeaconPlan(st.activeUnitKey);
+            var tot = Math.max(1, getGateBatchTime(st.batchCount, cPlan.key));
             var remainFrac = Mathf.clamp((tot - st.buildProgress) / tot, 0, 1);
-            gateRefundResources(tile, st.batchCount, remainFrac);
+            gateRefundResources(tile, st.batchCount, remainFrac, cPlan.key);
             st.charging = false;
             st.releasing = false;
             st.buildProgress = 0;
             st.buildingLoop = false;
             st.cooling = true;
             st.cooldown = 0;
+            st.cooldownTotal = Math.min(GATE_COOLDOWN_TIME, cPlan.cooldown);
         }
     } else if (cmd === "clearq") {
         st.queue.length = 0;
@@ -11364,6 +11998,8 @@ var _v22520MidanthaPlanet = null;
 var _v22520RingWorldPlanet = null;
 var _v22520BeaconMidanthaBuild = null;
 var _v22520SovereignMidanthaSummon = null;
+var _v22520WardenMidanthaSummon = null;
+var _v22520MenderMidanthaSummon = null;
 var _v22520ReaperVanillaBuild = null;
 var _v22520ReaperMidanthaBuild = null;
 var _v22520ActiveMode = "vanilla";
@@ -11424,6 +12060,8 @@ function initNewHorizonMidanthaSupport() {
     // Ensure all Apex Reaper content is visible on every planet (Serpulo, Erekir, Midantha, etc.)
     addContentToAllPlanets(ancientJumpGate);
     addContentToAllPlanets(ancientSovereign);
+    addContentToAllPlanets(ancientWarden);
+    addContentToAllPlanets(relicMender);
     addContentToAllPlanets(apexReaper);
     if (typeof ancientDock !== "undefined") addContentToAllPlanets(ancientDock);
 
@@ -11468,7 +12106,7 @@ function initNewHorizonMidanthaSupport() {
         nhSeton,  600
     );
 
-    // Midantha Ancient Sovereign Summon Recipe (for the Ancient Beacon console on Midantha)
+    // Midantha Ancient Sovereign & Escort Recall Recipes (for the Ancient Beacon console on Midantha)
     _v22520SovereignMidanthaSummon = [
         { item: nhPress,  amount: 4500 },
         { item: nhSteel,  amount: 3200 },
@@ -11476,6 +12114,18 @@ function initNewHorizonMidanthaSupport() {
         { item: nhIray,   amount: 1600 },
         { item: nhZeta,   amount: 3600 },
         { item: nhNodex,  amount: 900 }
+    ];
+    _v22520WardenMidanthaSummon = [
+        { item: nhPress,  amount: 220 },
+        { item: nhSteel,  amount: 140 },
+        { item: nhSenior, amount: 90 },
+        { item: nhZeta,   amount: 160 }
+    ];
+    _v22520MenderMidanthaSummon = [
+        { item: nhPress,  amount: 140 },
+        { item: nhSenior, amount: 60 },
+        { item: nhIray,   amount: 45 },
+        { item: nhZeta,   amount: 100 }
     ];
 
     // Also allow Midantha New Horizon items as Apex Reaper turret ammo
@@ -11488,7 +12138,7 @@ function initNewHorizonMidanthaSupport() {
         if (nhNodex !== Items.surgeAlloy) apexReaper.ammoTypes.put(nhNodex, surgeBullet);
     } catch (amErr) {}
 
-    // Attach Ancient Beacon, Ancient Sovereign & Apex Reaper directly to Midantha's Tech Tree!
+    // Attach Ancient Beacon, Sovereign, Escorts & Apex Reaper directly to Midantha's Tech Tree!
     try {
         var root = _v22520MidanthaPlanet.techTree;
         if (root != null) {
@@ -11508,9 +12158,11 @@ function initNewHorizonMidanthaSupport() {
             var beaconNode = attachMidanthaTechNode(_v22520MidanthaPlanet, jumpParent, ancientJumpGate, _v22520BeaconMidanthaBuild);
             if (beaconNode != null) {
                 attachMidanthaTechNode(_v22520MidanthaPlanet, beaconNode, ancientSovereign, ItemStack.empty);
+                attachMidanthaTechNode(_v22520MidanthaPlanet, beaconNode, ancientWarden, ItemStack.empty);
+                attachMidanthaTechNode(_v22520MidanthaPlanet, beaconNode, relicMender, ItemStack.empty);
             }
             attachMidanthaTechNode(_v22520MidanthaPlanet, root, apexReaper, _v22520ReaperMidanthaBuild);
-            Log.info("[Apex Reaper] Registered Ancient Beacon, Sovereign & Apex Reaper on New Horizon Midantha tech tree.");
+            Log.info("[Apex Reaper] Registered Ancient Beacon, Sovereign, Escorts & Apex Reaper on New Horizon Midantha tech tree.");
         }
     } catch (ttErr) {
         Log.err("[Apex Reaper] Midantha tech tree hook error: " + ttErr);
@@ -11569,11 +12221,15 @@ function applyPlanetRecipesForCurrentWorld() {
         if (wantMode === "midantha") {
             ancientJumpGate.requirements = _v22520BeaconMidanthaBuild;
             SOVEREIGN_SUMMON_COST = _v22520SovereignMidanthaSummon;
+            if (_v22520WardenMidanthaSummon != null) BEACON_ROSTER.warden.cost = _v22520WardenMidanthaSummon;
+            if (_v22520MenderMidanthaSummon != null) BEACON_ROSTER.mender.cost = _v22520MenderMidanthaSummon;
             if (_v22520ReaperMidanthaBuild != null) apexReaper.requirements = _v22520ReaperMidanthaBuild;
-            Log.info("[Apex Reaper] Activated New Horizon Midantha build & summon recipes.");
+            Log.info("[Apex Reaper] Activated New Horizon Midantha build & fleet recall recipes.");
         } else {
             ancientJumpGate.requirements = BEACON_BUILD_COST_VANILLA;
             SOVEREIGN_SUMMON_COST = SOVEREIGN_SUMMON_COST_VANILLA;
+            BEACON_ROSTER.warden.cost = WARDEN_SUMMON_COST_VANILLA;
+            BEACON_ROSTER.mender.cost = MENDER_SUMMON_COST_VANILLA;
             if (_v22520ReaperVanillaBuild != null) apexReaper.requirements = _v22520ReaperVanillaBuild;
         }
         refreshBlockStats(ancientJumpGate);
@@ -11736,7 +12392,7 @@ Events.run(Trigger.update, function() {
                 beaconAwakenFx.at(b.x, b.y);
                 try { beaconAwakenSfx.at(b.x, b.y, 1.0, 0.85); } catch (awErr) {}
                 if (Vars.player != null && Vars.player.team() === awakener) {
-                    showGateToast("Ancient Beacon awakened! Connect 120 power/t to recall a Sovereign.");
+                    showGateToast("Ancient Beacon awakened! Connect 120 power/t to open the Fleet Console.");
                 }
             }
             Log.info("[Apex Reaper] Derelict Ancient Beacon at (" + tx0 + ", " + ty0 + ") awakened by team " + awakener);
@@ -11744,7 +12400,87 @@ Events.run(Trigger.update, function() {
     }
 });
 
+// ============================================================================
+// v2.26.0 DERELICT BEACON DISCOVERY EVENT (ARCHIVAL INTERCEPT & EDGE RADAR)
+// ============================================================================
+var derelictDiscovery = {
+    announced: false,
+    cachedBeacon: null,
+    nextScanFrame: 0,
+    bannerTimer: 0,
+    bannerDuration: 7.5,
+    bannerHeader: "",
+    bannerSub: ""
+};
+var _v2260DerelictHudAdded = false;
+
+function resetDerelictDiscovery() {
+    derelictDiscovery.announced = false;
+    derelictDiscovery.cachedBeacon = null;
+    derelictDiscovery.nextScanFrame = 0;
+    derelictDiscovery.bannerTimer = 0;
+    derelictDiscovery.bannerHeader = "";
+    derelictDiscovery.bannerSub = "";
+}
+
+function compassBearingLabel(dx, dy) {
+    var ang = ((Angles.angle(dx, dy) % 360) + 360) % 360;
+    var dirs = ["E", "NE", "N", "NW", "W", "SW", "S", "SE"];
+    var idx = Math.floor(((ang + 22.5) % 360) / 45);
+    return dirs[idx] || "N";
+}
+
+function findNearestDerelictBeacon(refX, refY) {
+    if (Groups.build == null) return null;
+    var best = null;
+    var bestDst2 = 1e18;
+    var bn = Groups.build.size();
+    for (var bi = 0; bi < bn; bi++) {
+        var b = Groups.build.index(bi);
+        if (b == null || !b.isValid() || b.block !== ancientJumpGate || b.team !== Team.derelict) continue;
+        var dx = b.x - refX;
+        var dy = b.y - refY;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < bestDst2) {
+            bestDst2 = d2;
+            best = b;
+        }
+    }
+    return best;
+}
+
+function triggerDerelictDiscoveryIntercept() {
+    if (Vars.headless || derelictDiscovery.announced) return;
+    if (!Vars.state.isPlaying() || Vars.state.isEditor()) return;
+
+    var rx = (Core.camera != null && Core.camera.position != null) ? Core.camera.position.x : 0;
+    var ry = (Core.camera != null && Core.camera.position != null) ? Core.camera.position.y : 0;
+    if (Vars.player != null && Vars.player.core() != null) {
+        rx = Vars.player.core().x;
+        ry = Vars.player.core().y;
+    }
+    var beacon = findNearestDerelictBeacon(rx, ry);
+    if (beacon == null) return;
+
+    derelictDiscovery.announced = true;
+    derelictDiscovery.cachedBeacon = beacon;
+    var distTiles = Math.max(1, Math.round(Mathf.dst(rx, ry, beacon.x, beacon.y) / Vars.tilesize));
+    var dir = compassBearingLabel(beacon.x - rx, beacon.y - ry);
+    derelictDiscovery.bannerHeader = "// SIGNAL INTERCEPT  •  UNIDENTIFIED PRE-SERPULO CARRIER (" + distTiles + "t " + dir + ")";
+    derelictDiscovery.bannerSub = "Dormant Ancient Beacon detected in sector. Route >=1,800/s power nearby to awaken.";
+    derelictDiscovery.bannerTimer = derelictDiscovery.bannerDuration;
+
+    try {
+        if (beaconPoweredPingSfx !== Sounds.none && Core.camera != null && Core.camera.position != null) {
+            beaconPoweredPingSfx.at(Core.camera.position.x, Core.camera.position.y, 0.78, 0.28);
+        }
+    } catch (pingErr) {}
+}
+
+Events.on(ResetEvent, cons(function() { resetDerelictDiscovery(); }));
+
 Events.on(WorldLoadEvent, cons(function() {
+    resetDerelictDiscovery();
     try { applyPlanetRecipesForCurrentWorld(); } catch (err0) {}
     Time.run(2, run(function() {
         try {
@@ -11754,6 +12490,169 @@ Events.on(WorldLoadEvent, cons(function() {
             Log.err("Derelict Ancient Beacon / Midantha init error: " + err);
         }
     }));
+    Time.run(145, run(function() {
+        try {
+            triggerDerelictDiscoveryIntercept();
+        } catch (discErr) {}
+    }));
+}));
+
+Events.on(ClientLoadEvent, cons(function() {
+    if (Vars.headless || _v2260DerelictHudAdded || Vars.ui == null || Vars.ui.hudGroup == null) return;
+    _v2260DerelictHudAdded = true;
+    try {
+        var radarElem = extend(Element, {
+            draw: function() {
+                if (!Vars.state.isPlaying() || Vars.state.isEditor()) return;
+                if (typeof sovereignCutscene !== "undefined" && sovereignCutscene.active) return;
+                if (Vars.ui != null && Vars.ui.hudfrag != null && !Vars.ui.hudfrag.shown) return;
+                if (Core.camera == null || Core.camera.position == null) return;
+
+                var dt = Core.graphics.getDeltaTime();
+                var w = Core.graphics.getWidth();
+                var h = Core.graphics.getHeight();
+                var t = Time.time;
+
+                // 1) Refresh cached dormant Derelict Beacon every ~0.5s (30 ticks)
+                var b = derelictDiscovery.cachedBeacon;
+                if (b != null && (!b.isValid() || b.block !== ancientJumpGate || b.team !== Team.derelict)) {
+                    b = null;
+                    derelictDiscovery.cachedBeacon = null;
+                }
+                if (t >= derelictDiscovery.nextScanFrame) {
+                    derelictDiscovery.nextScanFrame = t + 30;
+                    b = findNearestDerelictBeacon(Core.camera.position.x, Core.camera.position.y);
+                    derelictDiscovery.cachedBeacon = b;
+                    if (b != null && !derelictDiscovery.announced && Vars.state.tick > 150) {
+                        triggerDerelictDiscoveryIntercept();
+                    }
+                }
+
+                // 2) Brief fading Archival Radio Intercept Banner (top-center, non-blocking)
+                if (derelictDiscovery.bannerTimer > 0) {
+                    if (!Vars.state.isPaused()) {
+                        derelictDiscovery.bannerTimer = Math.max(0, derelictDiscovery.bannerTimer - dt);
+                    }
+                    var elapsed = derelictDiscovery.bannerDuration - derelictDiscovery.bannerTimer;
+                    var fadeIn = Mathf.clamp(elapsed / 0.55, 0, 1);
+                    var fadeOut = Mathf.clamp(derelictDiscovery.bannerTimer / 1.15, 0, 1);
+                    var ba = Math.min(fadeIn, fadeOut);
+                    if (ba > 0.01) {
+                        var compact = w < 760;
+                        var bw = Math.min(w - 36, compact ? 420 : 590);
+                        var bh = compact ? 48 : 54;
+                        var bx = w * 0.5;
+                        var by = h - (compact ? 94 : 108);
+
+                        Draw.color(Color.valueOf("0c0e14"), 0.78 * ba);
+                        Fill.rect(bx, by, bw, bh);
+                        Draw.color(COL_ANCIENT_GOLD, 0.72 * ba);
+                        Lines.stroke(1.5);
+                        Lines.line(bx - bw * 0.5, by + bh * 0.5, bx + bw * 0.5, by + bh * 0.5);
+                        Lines.line(bx - bw * 0.5, by - bh * 0.5, bx + bw * 0.5, by - bh * 0.5);
+                        Draw.color(COL_ANCIENT_ORANGE, 0.90 * ba);
+                        Fill.rect(bx - bw * 0.5 + 2.5, by, 4, bh);
+                        Fill.rect(bx + bw * 0.5 - 2.5, by, 4, bh);
+
+                        var bFont = Fonts.outline;
+                        if (bFont != null) {
+                            try {
+                                var prevSclX = bFont.getData().scaleX;
+                                var prevSclY = bFont.getData().scaleY;
+                                bFont.getData().setScale(compact ? 0.76 : 0.90);
+                                bFont.setColor(COL_ANCIENT_GOLD.r, COL_ANCIENT_GOLD.g, COL_ANCIENT_GOLD.b, 0.95 * ba);
+                                bFont.draw(derelictDiscovery.bannerHeader, bx, by + (compact ? 14 : 16), 0, Align.center, false);
+                                bFont.getData().setScale(compact ? 0.68 : 0.80);
+                                bFont.setColor(0.84, 0.86, 0.90, 0.88 * ba);
+                                bFont.draw(derelictDiscovery.bannerSub, bx, by - (compact ? 4 : 5), 0, Align.center, false);
+                                bFont.getData().setScale(prevSclX, prevSclY);
+                                bFont.setColor(Color.white);
+                            } catch (bfErr) {}
+                        }
+                        Draw.reset();
+                    }
+                }
+
+                // 3) Subtle Off-Screen Directional Radar Indicator pointing to nearest dormant Derelict Beacon
+                if (b == null) return;
+                Tmp.v1.set(b.x, b.y);
+                Core.camera.project(Tmp.v1);
+                var sx = Tmp.v1.x;
+                var sy = Tmp.v1.y;
+
+                // Hide cleanly once the dormant Beacon is actually visible inside the camera viewport
+                var viewMargin = 26;
+                if (sx >= viewMargin && sx <= w - viewMargin && sy >= viewMargin && sy <= h - viewMargin) {
+                    return;
+                }
+
+                var cx = w * 0.5;
+                var cy = h * 0.5;
+                var dx = sx - cx;
+                var dy = sy - cy;
+                var len = Math.sqrt(dx * dx + dy * dy);
+                if (len < 1) return;
+                var ux = dx / len;
+                var uy = dy / len;
+
+                var padX = Math.max(46, w * 0.055);
+                var padY = Math.max(76, h * 0.11);
+                var maxX = Math.max(24, cx - padX);
+                var maxY = Math.max(24, cy - padY);
+                var scaleT = 1e9;
+                if (Math.abs(ux) > 0.0001) scaleT = Math.min(scaleT, maxX / Math.abs(ux));
+                if (Math.abs(uy) > 0.0001) scaleT = Math.min(scaleT, maxY / Math.abs(uy));
+
+                var ix = cx + ux * scaleT;
+                var iy = cy + uy * scaleT;
+                var ang = Angles.angle(ux, uy);
+                var pulse = 0.62 + 0.38 * Math.sin(t * 0.085);
+                var distTiles = Math.max(1, Math.round(Mathf.dst(Core.camera.position.x, Core.camera.position.y, b.x, b.y) / Vars.tilesize));
+
+                // Subtle pulsing dark backing disc + golden diamond + outward pointing chevron arrow
+                Draw.color(Color.valueOf("0c0e14"), 0.58);
+                Fill.circle(ix, iy, 13.5);
+                Draw.color(COL_ANCIENT_GOLD, 0.42 * pulse);
+                Lines.stroke(1.4);
+                Lines.poly(ix, iy, 8, 14.5 + 2.2 * pulse, 22.5 + t * 0.6);
+                Draw.color(COL_ANCIENT_ORANGE, 0.85 * pulse);
+                Lines.stroke(1.6);
+                Lines.poly(ix, iy, 4, 7.5, 45);
+                Draw.color(COL_ANCIENT_GOLD, 0.92 * pulse);
+                Fill.poly(ix, iy, 4, 3.6, 45);
+
+                // Directional pointer arrow on the outer side of the reticle
+                var ax = ix + ux * 17.5;
+                var ay = iy + uy * 17.5;
+                Draw.color(COL_ANCIENT_GOLD, 0.92 * pulse);
+                Drawf.tri(ax, ay, 7.5, 10.5, ang);
+                Draw.color(Color.white, 0.85 * pulse);
+                Drawf.tri(ax, ay, 3.4, 5.5, ang);
+
+                // Compact tile distance label tucked inward from the edge
+                var rFont = Fonts.outline;
+                if (rFont != null) {
+                    try {
+                        var pSX = rFont.getData().scaleX;
+                        var pSY = rFont.getData().scaleY;
+                        rFont.getData().setScale(0.70);
+                        rFont.setColor(COL_ANCIENT_GOLD.r, COL_ANCIENT_GOLD.g, COL_ANCIENT_GOLD.b, 0.88);
+                        var lx = ix - ux * 24;
+                        var ly = iy - uy * 18 + 4;
+                        rFont.draw("RELIC " + distTiles + "t", lx, ly, 0, Align.center, false);
+                        rFont.getData().setScale(pSX, pSY);
+                        rFont.setColor(Color.white);
+                    } catch (rfErr) {}
+                }
+                Draw.reset();
+            }
+        });
+        radarElem.touchable = Touchable.disabled;
+        radarElem.setFillParent(true);
+        Vars.ui.hudGroup.addChild(radarElem);
+    } catch (dhErr) {
+        Log.err("[Apex Reaper] Derelict radar HUD error: " + dhErr);
+    }
 }));
 
 // ============================================================================

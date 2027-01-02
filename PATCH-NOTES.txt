@@ -346,13 +346,17 @@ Changes:
 - **Wild Derelict Ancient Beacon Spawning on Midantha**:
   - Fixed `canPlaceDerelictBeaconAt` so campaign sector `bannedBlocks` / planet-rule checks no longer block wild `Team.derelict` Ancient Beacons from spawning on Midantha, and expanded placement search to a 2-pass 900-attempt scan for dense metallic/quantum-ocean Midantha sectors.
 
+Apex Reaper v2.26.0 - Ancient Escort Fleet & Derelict Beacon Discovery Event
 
-
-
-
-
-
-
-
-
-
+Changes:
+- **New Pre-Serpulo Escort & Support Units** (custom hand-crafted sprites matching the Ancient Sovereign palette & aesthetic):
+  - **Ancient Warden** (`ancient-warden`): Fast escort interceptor (`7,200 HP`, `9 Armor`, `3.15 speed`) armed with twin Void-corroding piercing bolt lancers, a dorsal `ancient-aegis-pd` point-defense turret, and a directional `1,800 HP` golden front force-shield arc, with bespoke thruster/vent/wingtip-strobe idle animations.
+  - **Relic Mender** (`relic-mender`): Autonomous octagonal repair & shield support drone (`3,400 HP`, `6 Armor`, `3.6 speed`, `RepairAI`) equipped with twin mint-gold `RepairBeamWeapon`s (repairs both units and structures), a `RepairFieldAbility` pulse, and a periodic allied shield-restoration pulse.
+  - **Ancient Sovereign Escort Bay**: The Ancient Sovereign now passively deploys up to `2` nearby Ancient Wardens (every 36s) and `2` nearby Relic Menders (every 26s) to form a living Pre-Serpulo task force around the flagship.
+- **Upgraded Multi-Unit Ancient Beacon Fleet Console**:
+  - Added a 3-unit Fleet Picker (`Sovereign` / `Warden` / `Mender`) inside the Ancient Beacon Console so you can recall escort squads at a fraction of the Sovereign's cost and charge time (`35s` for Wardens, `18s` for Menders; up to `x4` / `x6` batches), with per-unit icons in the queue, automatic Midantha/New Horizon item recipes + Tech Tree nodes, and backward-compatible v3 save serialization.
+  - Escort drops use crisp warp-in visuals and real CC0 arc audio while preserving the widescreen arrival cutscene & music exclusively for the Ancient Sovereign.
+- **Derelict Beacon Discovery Event**:
+  - **Archival Radio Intercept**: Whenever a map spawns or contains a dormant `Team.derelict` Ancient Beacon, a brief non-blocking archival signal intercept banner (`// SIGNAL INTERCEPT • UNIDENTIFIED PRE-SERPULO CARRIER`) and low-volume CC0 sonar ping alert you to its bearing and distance.
+  - **Faint World Radar Ping**: Dormant wild Derelict Beacons emit a slow, subtle pale-gold sonar ring every 6 seconds.
+  - **Off-Screen Directional Edge Radar**: A sleek, unobtrusive pulsing pale-gold diamond & chevron pointer (`RELIC <N>t`) tracks the nearest off-screen dormant Derelict Beacon along the screen edge and vanishes cleanly the moment it enters view or is awakened.
