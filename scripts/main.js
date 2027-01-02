@@ -5759,9 +5759,9 @@ wardenBolt.smokeEffect = Fx.none;
 var wardenLanceWeapon = new Weapon();
 wardenLanceWeapon.mirror = true;
 wardenLanceWeapon.alternate = true;
-wardenLanceWeapon.x = 4.5;
-wardenLanceWeapon.y = 14.5;
-wardenLanceWeapon.shootY = 4;
+wardenLanceWeapon.x = 2.0;
+wardenLanceWeapon.y = 22.0;
+wardenLanceWeapon.shootY = 4.5;
 wardenLanceWeapon.reload = 11;
 wardenLanceWeapon.recoil = 1.2;
 wardenLanceWeapon.inaccuracy = 1.5;
@@ -5769,10 +5769,10 @@ wardenLanceWeapon.shootSound = ionShootSfx;
 wardenLanceWeapon.shootSoundVolume = 0.28;
 wardenLanceWeapon.bullet = wardenBolt;
 
-var wardenPdWeapon = new PointDefenseWeapon("scaling-turret-ancient-aegis-pd");
+var wardenPdWeapon = new PointDefenseWeapon("scaling-turret-ancient-warden-pd");
 wardenPdWeapon.mirror = false;
 wardenPdWeapon.x = 0;
-wardenPdWeapon.y = -3.5;
+wardenPdWeapon.y = -4.5;
 wardenPdWeapon.reload = 10;
 wardenPdWeapon.targetInterval = 5;
 wardenPdWeapon.targetSwitchInterval = 6;
@@ -5799,48 +5799,48 @@ var ancientWarden = extend(UnitType, "ancient-warden", {
         var breath = 0.5 + 0.5 * Mathf.sin(t * 0.08 + (unit.id % 23) * 0.9);
         var backAng = unit.rotation + 180;
 
-        // Twin stern plasma vernier jets (+/-4.5, -20.5)
+        // Twin stern plasma vernier jets (+/-4.3, -26.2)
         Draw.z(Layer.flyingUnitLow - 0.01);
         Draw.blend(Blending.additive);
-        var jLen = (7.5 + 9.5 * spdRoot + 1.4 * breath) * scale;
-        var jWid = (2.2 + 0.7 * spdRoot) * scale;
+        var jLen = (8.5 + 11.0 * spdRoot + 1.6 * breath) * scale;
+        var jWid = (2.4 + 0.8 * spdRoot) * scale;
         for (var side = -1; side <= 1; side += 2) {
-            var tx = unit.x + Angles.trnsx(rot, side * 4.5, -20.5);
-            var ty = unit.y + Angles.trnsy(rot, side * 4.5, -20.5);
+            var tx = unit.x + Angles.trnsx(rot, side * 4.3, -26.2);
+            var ty = unit.y + Angles.trnsy(rot, side * 4.3, -26.2);
             Tmp.c2.set(COL_ANCIENT_GOLD);
-            Tmp.c2.a = (0.42 + 0.22 * spdRoot) * scale;
-            Fill.light(tx, ty, 10, (5.5 + 2.5 * spdRoot) * scale, Tmp.c2, Color.clear);
+            Tmp.c2.a = (0.42 + 0.24 * spdRoot) * scale;
+            Fill.light(tx, ty, 10, (6.0 + 2.8 * spdRoot) * scale, Tmp.c2, Color.clear);
             Draw.color(COL_ANCIENT_GOLD, 0.88 * scale);
             Drawf.tri(tx, ty, jWid, jLen, backAng);
             Draw.color(Color.white, 0.94 * scale);
             Drawf.tri(tx, ty, jWid * 0.45, jLen * 0.62, backAng);
 
-            // Breathing hull orange louver vents (+/-5.5, -2.5)
-            var vx = unit.x + Angles.trnsx(rot, side * 5.5, -2.5);
-            var vy = unit.y + Angles.trnsy(rot, side * 5.5, -2.5);
+            // Breathing hull orange shoulder louver vents (+/-4.8, +2.75)
+            var vx = unit.x + Angles.trnsx(rot, side * 4.8, 2.75);
+            var vy = unit.y + Angles.trnsy(rot, side * 4.8, 2.75);
             Tmp.c2.set(COL_ANCIENT_ORANGE);
             Tmp.c2.a = (0.24 + 0.26 * breath) * scale;
             Fill.light(vx, vy, 10, (4.2 + 1.4 * breath) * scale, Tmp.c2, Color.clear);
 
-            // Wingtip navigation strobe (+/-19.0, -7.5)
+            // Wingtip navigation strobe (+/-24.0, -16.8)
             var sc = ((t + (unit.id % 19) * 13) % 120) / 120.0;
             var sInt = sc < 0.08 ? Math.sin((sc / 0.08) * Math.PI) : 0;
             if (sInt > 0.05) {
-                var nx = unit.x + Angles.trnsx(rot, side * 19.0, -7.5);
-                var ny = unit.y + Angles.trnsy(rot, side * 19.0, -7.5);
+                var nx = unit.x + Angles.trnsx(rot, side * 24.0, -16.8);
+                var ny = unit.y + Angles.trnsy(rot, side * 24.0, -16.8);
                 Draw.z(Layer.flyingUnit + 0.04);
                 Draw.color(Color.white, 0.9 * sInt * scale);
-                Fill.circle(nx, ny, 1.1 * sInt * scale);
+                Fill.circle(nx, ny, 1.15 * sInt * scale);
                 Tmp.c2.set(COL_ANCIENT_GOLD);
-                Tmp.c2.a = 0.45 * sInt * scale;
-                Fill.light(nx, ny, 10, 4.5 * sInt * scale, Tmp.c2, Color.clear);
+                Tmp.c2.a = 0.46 * sInt * scale;
+                Fill.light(nx, ny, 10, 4.8 * sInt * scale, Tmp.c2, Color.clear);
                 Draw.z(Layer.flyingUnitLow - 0.01);
             }
         }
-        // Bow canyon conduit pulse
+        // Bow canyon conduit pulse gliding cleanly between the twin bow X-trusses
         var pOsc = 0.5 + 0.5 * Mathf.sin(t * 0.09);
-        var bx = unit.x + Angles.trnsx(rot, 0, 8.0 + 4.5 * pOsc);
-        var by = unit.y + Angles.trnsy(rot, 0, 8.0 + 4.5 * pOsc);
+        var bx = unit.x + Angles.trnsx(rot, 0, 11.5 + 6.0 * pOsc);
+        var by = unit.y + Angles.trnsy(rot, 0, 11.5 + 6.0 * pOsc);
         Draw.z(Layer.flyingUnit + 0.03);
         Draw.color(COL_ANCIENT_GOLD, 0.55 * scale);
         Fill.poly(bx, by, 4, 1.3 * scale, unit.rotation + 45);
@@ -5853,7 +5853,7 @@ ancientWarden.flying = true;
 ancientWarden.lowAltitude = true;
 ancientWarden.health = 7200;
 ancientWarden.armor = 9;
-ancientWarden.hitSize = 24;
+ancientWarden.hitSize = 26;
 ancientWarden.speed = 3.15;
 ancientWarden.accel = 0.09;
 ancientWarden.drag = 0.045;
@@ -5869,7 +5869,7 @@ ancientWarden.envEnabled = Env.any;
 ancientWarden.weapons.add(wardenLanceWeapon);
 ancientWarden.weapons.add(wardenPdWeapon);
 var wardenShield = new ShieldArcAbility();
-wardenShield.radius = 28;
+wardenShield.radius = 32;
 wardenShield.angle = 130;
 wardenShield.regen = 2.8;
 wardenShield.cooldown = 60 * 5;
@@ -5883,8 +5883,8 @@ modRefs.warden = ancientWarden;
 // --- 2. Relic Mender (Pre-Serpulo Autonomous Repair & Shield Support Drone) ---
 var menderBeam = new RepairBeamWeapon();
 menderBeam.mirror = true;
-menderBeam.x = 2.75;
-menderBeam.y = 10.5;
+menderBeam.x = 3.1;
+menderBeam.y = 16.5;
 menderBeam.shootY = 2.5;
 menderBeam.beamWidth = 0.72;
 menderBeam.repairSpeed = 2.6;
@@ -5909,25 +5909,25 @@ var relicMender = extend(UnitType, "relic-mender", {
         var breath = 0.5 + 0.5 * Mathf.sin(t * 0.075 + (unit.id % 19) * 1.1);
         var backAng = unit.rotation + 180;
 
-        // Soft recessed stern thruster glow (0, -11.5)
+        // Soft recessed stern thruster glow (0, -18.0)
         Draw.z(Layer.flyingUnitLow - 0.01);
         Draw.blend(Blending.additive);
-        var tx = unit.x + Angles.trnsx(rot, 0, -11.5);
-        var ty = unit.y + Angles.trnsy(rot, 0, -11.5);
+        var tx = unit.x + Angles.trnsx(rot, 0, -18.0);
+        var ty = unit.y + Angles.trnsy(rot, 0, -18.0);
         Tmp.c2.set(COL_MENDER_MINT);
         Tmp.c2.a = (0.38 + 0.22 * breath) * scale;
         Fill.light(tx, ty, 10, (5.5 + 2.0 * breath) * scale, Tmp.c2, Color.clear);
         Draw.color(COL_ANCIENT_GOLD, 0.78 * scale);
-        Drawf.tri(tx, ty, 2.2 * scale, (6.5 + 2.5 * breath) * scale, backAng);
+        Drawf.tri(tx, ty, 2.3 * scale, (6.8 + 2.5 * breath) * scale, backAng);
 
-        // Rotating octagonal golden repair-field halo + glowing central core
+        // Rotating octagonal golden repair-field halo + glowing central mint core
         Draw.z(Layer.flyingUnit + 0.03);
         Tmp.c2.set(COL_MENDER_MINT);
         Tmp.c2.a = (0.30 + 0.28 * breath) * scale;
-        Fill.light(unit.x, unit.y, 12, (8.0 + 2.5 * breath) * scale, Tmp.c2, Color.clear);
+        Fill.light(unit.x, unit.y, 12, (8.8 + 2.6 * breath) * scale, Tmp.c2, Color.clear);
         Draw.color(COL_ANCIENT_GOLD, (0.34 + 0.20 * breath) * scale);
         Lines.stroke(1.0 * scale);
-        Lines.poly(unit.x, unit.y, 8, (14.5 + 1.2 * breath) * scale, t * 0.75 + 22.5);
+        Lines.poly(unit.x, unit.y, 8, (18.5 + 1.4 * breath) * scale, t * 0.75 + 22.5);
         Draw.blend();
         Draw.reset();
     }
@@ -5941,7 +5941,7 @@ relicMender.lowAltitude = true;
 relicMender.isEnemy = false;
 relicMender.health = 3400;
 relicMender.armor = 6;
-relicMender.hitSize = 16;
+relicMender.hitSize = 18;
 relicMender.speed = 3.6;
 relicMender.accel = 0.11;
 relicMender.drag = 0.055;

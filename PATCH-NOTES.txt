@@ -366,3 +366,10 @@ Apex Reaper v2.26.1 - Ancient Beacon Console UI Hotfix
 Changes:
 - Fixed a Rhino method-overload error (`Table.button(Cons, TextButtonStyle, Runnable)`) that prevented the upgraded Ancient Beacon Fleet Console from opening when tapping the Beacon on Android/Desktop.
 
+Apex Reaper v2.26.2 - Ancient Warden & Relic Mender High-Detail Sprite Overhaul
+
+Changes:
+- Completely redrew **Ancient Warden** (`224x224`) and **Relic Mender** (`160x160`) sprites (plus matching `-cell.png` team overlays) to match the exact weathered Pre-Serpulo pixel-art style, cool slate-grey layered armor plates, hairline cracks, transparent open X-truss lattice bays, tiny flank sensor antennae, warm orange-amber recessed louvers, and crisp `#2d2f39` outline of the Ancient Sovereign and Ancient Beacon:
+  - **Ancient Warden**: Sleek swept-wing predatory delta interceptor with twin needle bow lance prongs, open cross-trussed bow canyon, exposed wing-root truss struts, and a bespoke compact dorsal point-defense turret (`ancient-warden-pd.png`, `36x36`) seated cleanly inside its central octagonal deck.
+  - **Relic Mender**: Intricate octagonal support chassis with four Beacon-style diagonal truss stabilizer pylons, twin articulated forward repair-beam prongs, recessed golden-orange louvers, and a luminous mint-emerald central repair iris.
+- Re-aligned all lance muzzles, repair beam emitters, stern thrusters, shoulder louver glows, wingtip navigation strobes, hit sizes, and shield arcs to the exact pixel coordinates of the new sprites.
