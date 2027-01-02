@@ -333,6 +333,19 @@ Changes:
   - **Derelict Beacon**: Deep desolate metallic ruin wind loop (`beacon-derelict-loop.ogg`, 8.2s), crisp electrical short-circuit spark zap (`beacon-derelict-spark.ogg`), and heavy mechanical power-down thud (`beacon-derelict-pulse.ogg`).
   - **Powered Beacon**: Rich resonant sci-fi monolith/reactor ambient hum (`beacon-powered-loop.ogg`, 6.2s), deep reverberating ancient sonar chime (`beacon-powered-ping.ogg`, 5.0s, throttled cleanly to never overlap), crackling high-voltage plasma arc (`beacon-powered-arc.ogg`), and a sweeping ancient monolith awakening chord (`beacon-awaken.ogg`, 4.3s).
 
+Apex Reaper v2.25.20 - New Horizon (Midantha) Planet Support, Recipes & Wild Derelict Spawns
+
+Changes:
+- **New Horizon Midantha Tech Tree & Database Integration**:
+  - Automatically detects New Horizon's `midantha` (and `ring-world`) planets on `ContentInitEvent`/`ClientLoadEvent`, adds all Apex Reaper blocks & units to every planet's `shownPlanets` and `databaseTabs`, and attaches **Ancient Beacon** → **Ancient Sovereign** right under `Hyper Jump Gate` in Midantha's Tech Tree (plus **Apex Reaper** on Midantha's root tree).
+  - Unbans Ancient Beacon and Apex Reaper on Midantha campaign sectors so they are always visible and buildable.
+- **Authentic Midantha / New Horizon Recipes** (auto-switches cleanly on Midantha maps/sectors, keeps Vanilla recipes on Serpulo/Erekir):
+  - **Ancient Beacon Build Recipe (Midantha)**: `2,400 Presstanium`, `1,600 Multiple Steel`, `1,200 Senior Processor`, `800 Irayrond Panel`, `1,800 Zeta`, `600 Seton Alloy` (also removed Midantha-absent Copper/Lead from default build requirements).
+  - **Ancient Sovereign Summon Recipe (Midantha)**: `4,500 Presstanium`, `3,200 Multiple Steel`, `2,400 Senior Processor`, `1,600 Irayrond Panel`, `3,600 Zeta`, `900 Nodex Plate` (also shown directly in the Ancient Beacon's stats panel).
+  - **Apex Reaper (Midantha)**: Uses `70 Titanium`, `60 Tungsten`, `50 Silicon` on Midantha and accepts New Horizon items (`Presstanium`, `Multiple Steel`, `Zeta`, `Irayrond Panel`, `Seton Alloy`, `Nodex Plate`) as turret ammo.
+- **Wild Derelict Ancient Beacon Spawning on Midantha**:
+  - Fixed `canPlaceDerelictBeaconAt` so campaign sector `bannedBlocks` / planet-rule checks no longer block wild `Team.derelict` Ancient Beacons from spawning on Midantha, and expanded placement search to a 2-pass 900-attempt scan for dense metallic/quantum-ocean Midantha sectors.
+
 
 
 

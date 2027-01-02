@@ -5752,7 +5752,7 @@ var GATE_BATCH_STAGGER = 28;           // Stagger between ships in a x2 drop
 var GATE_MAX_BATCH = 2;                // Max ships per single queued batch
 var MAX_ACTIVE_SOVEREIGNS_PER_TEAM = 2; // Hard fleet cap per team (live + inbound beacons)
 
-var SOVEREIGN_SUMMON_COST = [
+var SOVEREIGN_SUMMON_COST_VANILLA = [
     { item: Items.silicon,     amount: 8500 },
     { item: Items.titanium,    amount: 7000 },
     { item: Items.thorium,     amount: 6500 },
@@ -5760,6 +5760,7 @@ var SOVEREIGN_SUMMON_COST = [
     { item: Items.phaseFabric, amount: 3600 },
     { item: Items.surgeAlloy,  amount: 4800 }
 ];
+var SOVEREIGN_SUMMON_COST = SOVEREIGN_SUMMON_COST_VANILLA;
 
 function getGateState(build) {
     if (build == null) return null;
@@ -7054,6 +7055,25 @@ var ancientJumpGate = extend(Block, "ancient-jump-gate", {
         this.super$setStats();
         this.stats.add(Stat.range, GATE_MAX_RANGE / Vars.tilesize, StatUnit.blocks);
         this.stats.add(Stat.productionTime, SOVEREIGN_SUMMON_TIME / 60, StatUnit.seconds);
+        try {
+            if (SOVEREIGN_SUMMON_COST != null && SOVEREIGN_SUMMON_COST.length > 0) {
+                var validList = [];
+                for (var i = 0; i < SOVEREIGN_SUMMON_COST.length; i++) {
+                    if (SOVEREIGN_SUMMON_COST[i] != null && SOVEREIGN_SUMMON_COST[i].item != null) {
+                        validList.push(SOVEREIGN_SUMMON_COST[i]);
+                    }
+                }
+                if (validList.length > 0) {
+                    var stacks = java.lang.reflect.Array.newInstance(ItemStack, validList.length);
+                    for (var j = 0; j < validList.length; j++) {
+                        stacks[j] = new ItemStack(validList[j].item, validList[j].amount);
+                    }
+                    this.stats.add(Stat.input, StatValues.items(stacks));
+                }
+            }
+        } catch (stErr) {
+            // Safe fallback
+        }
     },
 
     drawPlace: function(x, y, rotation, valid) {
@@ -7727,16 +7747,15 @@ ancientJumpGate.envEnabled = Env.any;
 ancientJumpGate.consumePowerCond(120, boolf(function(b) {
     return gateIsConsuming(b);
 }));
-ancientJumpGate.requirements = ItemStack.with(
-    Items.copper, 4500,
-    Items.lead, 4000,
-    Items.silicon, 4200,
-    Items.titanium, 3600,
-    Items.thorium, 3200,
-    Items.plastanium, 2400,
+var BEACON_BUILD_COST_VANILLA = ItemStack.with(
+    Items.silicon, 4500,
+    Items.titanium, 4000,
+    Items.thorium, 3500,
+    Items.plastanium, 2500,
     Items.phaseFabric, 2000,
     Items.surgeAlloy, 2800
 );
+ancientJumpGate.requirements = BEACON_BUILD_COST_VANILLA;
 
 // Multiplayer-safe String & Point2 config handlers (never unboxed by Rhino!)
 ancientJumpGate.config(java.lang.String, new Cons2({ get: function(tile, action) {
@@ -11338,10 +11357,247 @@ Events.on(ServerLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }))
 Events.on(WorldLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
 
 // ============================================================================
+// v2.25.20 NEW HORIZON (MIDANTHA) COMPATIBILITY — TECH TREE, RECIPES & SPAWNS
+// ============================================================================
+var _v22520NhCompatInit = false;
+var _v22520MidanthaPlanet = null;
+var _v22520RingWorldPlanet = null;
+var _v22520BeaconMidanthaBuild = null;
+var _v22520SovereignMidanthaSummon = null;
+var _v22520ReaperVanillaBuild = null;
+var _v22520ReaperMidanthaBuild = null;
+var _v22520ActiveMode = "vanilla";
+
+function findNHItem(shortName, fallbackItem) {
+    try {
+        var it = Vars.content.item("new-horizon-" + shortName);
+        if (it != null) return it;
+        var it2 = Vars.content.item(shortName);
+        if (it2 != null) return it2;
+    } catch (e) {}
+    return fallbackItem;
+}
+
+function findTechNodeByContent(rootNode, targetContent) {
+    if (rootNode == null || targetContent == null) return null;
+    if (rootNode.content === targetContent) return rootNode;
+    if (rootNode.children != null) {
+        for (var i = 0; i < rootNode.children.size; i++) {
+            var found = findTechNodeByContent(rootNode.children.get(i), targetContent);
+            if (found != null) return found;
+        }
+    }
+    return null;
+}
+
+function addContentToAllPlanets(contentObj) {
+    if (contentObj == null) return;
+    try {
+        Vars.content.planets().each(cons(function(p) {
+            if (p == null) return;
+            if (contentObj.shownPlanets != null) contentObj.shownPlanets.add(p);
+            if (contentObj.databaseTabs != null) contentObj.databaseTabs.add(p);
+        }));
+    } catch (e) {}
+}
+
+function attachMidanthaTechNode(planet, parentNode, contentObj, reqStacks) {
+    if (planet == null || parentNode == null || contentObj == null) return null;
+    var existing = findTechNodeByContent(planet.techTree, contentObj);
+    if (existing != null) return existing;
+    try {
+        var node = new TechTree.TechNode(parentNode, contentObj, reqStacks != null ? reqStacks : ItemStack.empty);
+        node.planet = planet;
+        if (typeof node.addPlanet === "function") node.addPlanet(planet);
+        return node;
+    } catch (err) {
+        Log.err("[Apex Reaper] Failed to attach Midantha TechNode for " + contentObj.name + ": " + err);
+        return null;
+    }
+}
+
+function initNewHorizonMidanthaSupport() {
+    if (_v22520NhCompatInit) return;
+    if (Vars.content == null) return;
+    _v22520NhCompatInit = true;
+
+    // Ensure all Apex Reaper content is visible on every planet (Serpulo, Erekir, Midantha, etc.)
+    addContentToAllPlanets(ancientJumpGate);
+    addContentToAllPlanets(ancientSovereign);
+    addContentToAllPlanets(apexReaper);
+    if (typeof ancientDock !== "undefined") addContentToAllPlanets(ancientDock);
+
+    _v22520ReaperVanillaBuild = apexReaper.requirements;
+    _v22520ReaperMidanthaBuild = ItemStack.with(
+        Items.titanium, 70,
+        Items.tungsten != null ? Items.tungsten : Items.graphite, 60,
+        Items.silicon, 50
+    );
+
+    // Detect New Horizon's Midantha & Ring World planets
+    try {
+        _v22520MidanthaPlanet = Vars.content.planet("new-horizon-midantha");
+        _v22520RingWorldPlanet = Vars.content.planet("new-horizon-ring-world");
+        if (_v22520MidanthaPlanet == null) {
+            Vars.content.planets().each(cons(function(p) {
+                if (p != null && p.name != null && String(p.name).toLowerCase().indexOf("midantha") >= 0) {
+                    _v22520MidanthaPlanet = p;
+                }
+            }));
+        }
+    } catch (ep) {}
+
+    if (_v22520MidanthaPlanet == null) return;
+
+    // Resolve authentic Midantha / New Horizon endgame items (safe vanilla fallbacks if an item was renamed)
+    var nhPress   = findNHItem("presstanium",      Items.titanium);
+    var nhSteel   = findNHItem("multiple-steel",   Items.tungsten != null ? Items.tungsten : Items.thorium);
+    var nhSenior  = findNHItem("processor-senior", Items.silicon);
+    var nhIray    = findNHItem("irayrond-panel",   Items.plastanium);
+    var nhZeta    = findNHItem("zeta",             Items.phaseFabric);
+    var nhSeton   = findNHItem("seton-alloy",      Items.surgeAlloy);
+    var nhNodex   = findNHItem("nodex-plate",      Items.surgeAlloy);
+
+    // Midantha Ancient Beacon Build Recipe (tier above New Horizon's Hyper Jump Gate)
+    _v22520BeaconMidanthaBuild = ItemStack.with(
+        nhPress,  2400,
+        nhSteel,  1600,
+        nhSenior, 1200,
+        nhIray,   800,
+        nhZeta,   1800,
+        nhSeton,  600
+    );
+
+    // Midantha Ancient Sovereign Summon Recipe (for the Ancient Beacon console on Midantha)
+    _v22520SovereignMidanthaSummon = [
+        { item: nhPress,  amount: 4500 },
+        { item: nhSteel,  amount: 3200 },
+        { item: nhSenior, amount: 2400 },
+        { item: nhIray,   amount: 1600 },
+        { item: nhZeta,   amount: 3600 },
+        { item: nhNodex,  amount: 900 }
+    ];
+
+    // Also allow Midantha New Horizon items as Apex Reaper turret ammo
+    try {
+        if (nhPress !== Items.titanium)  apexReaper.ammoTypes.put(nhPress,  titaniumBullet);
+        if (nhSteel !== Items.thorium)   apexReaper.ammoTypes.put(nhSteel,  thoriumBullet);
+        if (nhZeta  !== Items.phaseFabric) apexReaper.ammoTypes.put(nhZeta, phaseBullet);
+        if (nhIray  !== Items.plastanium) apexReaper.ammoTypes.put(nhIray,  phaseBullet);
+        if (nhSeton !== Items.surgeAlloy) apexReaper.ammoTypes.put(nhSeton, surgeBullet);
+        if (nhNodex !== Items.surgeAlloy) apexReaper.ammoTypes.put(nhNodex, surgeBullet);
+    } catch (amErr) {}
+
+    // Attach Ancient Beacon, Ancient Sovereign & Apex Reaper directly to Midantha's Tech Tree!
+    try {
+        var root = _v22520MidanthaPlanet.techTree;
+        if (root != null) {
+            var jumpParent = null;
+            var gateCandidates = [
+                "new-horizon-hyper-jump-gate",
+                "new-horizon-standard-jump-gate",
+                "new-horizon-primary-jump-gate",
+                "new-horizon-basic-jump-gate"
+            ];
+            for (var gi = 0; gi < gateCandidates.length && jumpParent == null; gi++) {
+                var blk = Vars.content.block(gateCandidates[gi]);
+                if (blk != null) jumpParent = findTechNodeByContent(root, blk);
+            }
+            if (jumpParent == null) jumpParent = root;
+
+            var beaconNode = attachMidanthaTechNode(_v22520MidanthaPlanet, jumpParent, ancientJumpGate, _v22520BeaconMidanthaBuild);
+            if (beaconNode != null) {
+                attachMidanthaTechNode(_v22520MidanthaPlanet, beaconNode, ancientSovereign, ItemStack.empty);
+            }
+            attachMidanthaTechNode(_v22520MidanthaPlanet, root, apexReaper, _v22520ReaperMidanthaBuild);
+            Log.info("[Apex Reaper] Registered Ancient Beacon, Sovereign & Apex Reaper on New Horizon Midantha tech tree.");
+        }
+    } catch (ttErr) {
+        Log.err("[Apex Reaper] Midantha tech tree hook error: " + ttErr);
+    }
+}
+
+function isMidanthaWorld() {
+    if (_v22520MidanthaPlanet == null) return false;
+    try {
+        if (Vars.state != null && Vars.state.rules != null) {
+            var r = Vars.state.rules;
+            if (r.planet === _v22520MidanthaPlanet || (_v22520RingWorldPlanet != null && r.planet === _v22520RingWorldPlanet)) return true;
+            if (r.planet != null && r.planet.name != null) {
+                var pn = String(r.planet.name).toLowerCase();
+                if (pn.indexOf("midantha") >= 0 || pn.indexOf("ring-world") >= 0) return true;
+            }
+            if (r.sector != null && r.sector.planet != null) {
+                if (r.sector.planet === _v22520MidanthaPlanet || (_v22520RingWorldPlanet != null && r.sector.planet === _v22520RingWorldPlanet)) return true;
+            }
+        }
+        // Fallback for custom Midantha maps: check if any active core is a New Horizon Midantha core
+        if (Vars.state != null && Vars.state.teams != null && Vars.state.teams.present != null) {
+            var teams = Vars.state.teams.present;
+            for (var ti = 0; ti < teams.size; ti++) {
+                var td = teams.get(ti);
+                if (td == null || td.cores == null) continue;
+                for (var cj = 0; cj < td.cores.size; cj++) {
+                    var c = td.cores.get(cj);
+                    if (c != null && c.block != null && c.block.name != null && String(c.block.name).indexOf("new-horizon-") === 0) {
+                        return true;
+                    }
+                }
+            }
+        }
+    } catch (e) {}
+    return false;
+}
+
+function refreshBlockStats(blk) {
+    if (blk == null) return;
+    try {
+        if (blk.stats != null && typeof blk.stats.toMap === "function") {
+            blk.stats.toMap().clear();
+        }
+        if (typeof blk.setStats === "function") blk.setStats();
+    } catch (e) {}
+}
+
+function applyPlanetRecipesForCurrentWorld() {
+    initNewHorizonMidanthaSupport();
+    var onMidantha = isMidanthaWorld();
+    var wantMode = (onMidantha && _v22520BeaconMidanthaBuild != null) ? "midantha" : "vanilla";
+
+    if (wantMode !== _v22520ActiveMode) {
+        _v22520ActiveMode = wantMode;
+        if (wantMode === "midantha") {
+            ancientJumpGate.requirements = _v22520BeaconMidanthaBuild;
+            SOVEREIGN_SUMMON_COST = _v22520SovereignMidanthaSummon;
+            if (_v22520ReaperMidanthaBuild != null) apexReaper.requirements = _v22520ReaperMidanthaBuild;
+            Log.info("[Apex Reaper] Activated New Horizon Midantha build & summon recipes.");
+        } else {
+            ancientJumpGate.requirements = BEACON_BUILD_COST_VANILLA;
+            SOVEREIGN_SUMMON_COST = SOVEREIGN_SUMMON_COST_VANILLA;
+            if (_v22520ReaperVanillaBuild != null) apexReaper.requirements = _v22520ReaperVanillaBuild;
+        }
+        refreshBlockStats(ancientJumpGate);
+        refreshBlockStats(apexReaper);
+    }
+
+    // Ensure Midantha campaign sector banlists never hide or block the Ancient Beacon or Apex Reaper
+    if (onMidantha && Vars.state != null && Vars.state.rules != null && Vars.state.rules.bannedBlocks != null) {
+        try {
+            Vars.state.rules.bannedBlocks.remove(ancientJumpGate);
+            Vars.state.rules.bannedBlocks.remove(apexReaper);
+        } catch (ubErr) {}
+    }
+}
+
+Events.on(ContentInitEvent, cons(function() { initNewHorizonMidanthaSupport(); }));
+Events.on(ClientLoadEvent, cons(function() { initNewHorizonMidanthaSupport(); }));
+Events.on(ServerLoadEvent, cons(function() { initNewHorizonMidanthaSupport(); }));
+
+// ============================================================================
 // v2.25.11 WORLD-WIDE DERELICT ANCIENT BEACON SPAWNER (0.1 / 10% CHANCE)
 // ============================================================================
 // Fits the lore of a vanished Type IV dynasty whose dormant recall beacons still
-// lie scattered across forgotten worlds (Serpulo, Erekir, and custom maps).
+// lie scattered across forgotten worlds (Serpulo, Erekir, Midantha, and custom maps).
 // Rolls once on fresh map/sector load (never duplicates on save reload or editor).
 var DERELICT_BEACON_SPAWN_CHANCE = 0.1;
 
@@ -11355,7 +11611,8 @@ function canPlaceDerelictBeaconAt(tx, ty, cores, spawns, minCoreDist, minSpawnDi
     for (var si = 0; si < spawns.length; si++) {
         if (Mathf.dst(tx, ty, spawns[si].x, spawns[si].y) < minSpawnDist) return false;
     }
-    // 8x8 block footprint spans [-3..4] in Mindustry
+    // 8x8 block footprint spans [-3..4] in Mindustry — check all 64 tiles directly
+    // (avoids campaign bannedBlocks / planet rules rejecting wild Team.derelict ruins on Midantha!)
     for (var dy = -3; dy <= 4; dy++) {
         for (var dx = -3; dx <= 4; dx++) {
             var t = Vars.world.tile(tx + dx, ty + dy);
@@ -11364,13 +11621,6 @@ function canPlaceDerelictBeaconAt(tx, ty, cores, spawns, minCoreDist, minSpawnDi
             var fl = t.floor();
             if (fl == null || fl.isDeep() || !fl.placeableOn) return false;
         }
-    }
-    try {
-        if (!Build.validPlaceIgnoreUnits(ancientJumpGate, Team.derelict, tx, ty, 0, true, false)) return false;
-    } catch (e) {
-        try {
-            if (!Build.validPlace(ancientJumpGate, Team.derelict, tx, ty, 0, false)) return false;
-        } catch (e2) {}
     }
     return true;
 }
@@ -11416,26 +11666,34 @@ function trySpawnDerelictBeacon(force) {
     var w = Vars.world.width();
     var h = Vars.world.height();
     var minDim = Math.min(w, h);
-    var minCoreDist = minDim < 80 ? 14 : 22;
-    var minSpawnDist = minDim < 80 ? 10 : 14;
+    var normalCoreDist = minDim < 80 ? 14 : 22;
+    var normalSpawnDist = minDim < 80 ? 10 : 14;
 
-    for (var attempt = 0; attempt < 450; attempt++) {
-        var tx = Math.floor(Mathf.random(6, w - 7));
-        var ty = Math.floor(Mathf.random(6, h - 7));
-        if (!canPlaceDerelictBeaconAt(tx, ty, cores, spawns, minCoreDist, minSpawnDist)) continue;
-        var centerTile = Vars.world.tile(tx, ty);
-        if (centerTile == null) continue;
-        centerTile.setNet(ancientJumpGate, Team.derelict, 0);
-        if (centerTile.build != null) {
-            centerTile.build.health = centerTile.build.maxHealth * 0.72;
-            var gs = getGateState(centerTile.build);
-            if (gs) {
-                gs.warmup = 0;
-                gs.charging = false;
+    // Two-pass search (550 normal + 350 relaxed spacing for dense Midantha/oceanic sectors)
+    var passes = [
+        { attempts: 550, coreDist: normalCoreDist, spawnDist: normalSpawnDist },
+        { attempts: 350, coreDist: 12, spawnDist: 9 }
+    ];
+    for (var pi = 0; pi < passes.length; pi++) {
+        var pass = passes[pi];
+        for (var attempt = 0; attempt < pass.attempts; attempt++) {
+            var tx = Math.floor(Mathf.random(6, w - 7));
+            var ty = Math.floor(Mathf.random(6, h - 7));
+            if (!canPlaceDerelictBeaconAt(tx, ty, cores, spawns, pass.coreDist, pass.spawnDist)) continue;
+            var centerTile = Vars.world.tile(tx, ty);
+            if (centerTile == null) continue;
+            centerTile.setNet(ancientJumpGate, Team.derelict, 0);
+            if (centerTile.build != null) {
+                centerTile.build.health = centerTile.build.maxHealth * 0.72;
+                var gs = getGateState(centerTile.build);
+                if (gs) {
+                    gs.warmup = 0;
+                    gs.charging = false;
+                }
             }
+            Log.info("[Apex Reaper] Derelict Ancient Beacon spawned at (" + tx + ", " + ty + ")" + (isMidanthaWorld() ? " [Midantha]" : ""));
+            return true;
         }
-        Log.info("[Apex Reaper] Derelict Ancient Beacon spawned at (" + tx + ", " + ty + ")");
-        return true;
     }
     return false;
 }
@@ -11487,11 +11745,13 @@ Events.run(Trigger.update, function() {
 });
 
 Events.on(WorldLoadEvent, cons(function() {
+    try { applyPlanetRecipesForCurrentWorld(); } catch (err0) {}
     Time.run(2, run(function() {
         try {
+            applyPlanetRecipesForCurrentWorld();
             trySpawnDerelictBeacon(false);
         } catch (err) {
-            Log.err("Derelict Ancient Beacon spawn error: " + err);
+            Log.err("Derelict Ancient Beacon / Midantha init error: " + err);
         }
     }));
 }));
