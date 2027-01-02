@@ -203,3 +203,13 @@ Changes:
   - Added a late-registered `Trigger.update` sanitizer (hooked via `ClientLoadEvent`/`ServerLoadEvent`/`WorldLoadEvent` so it runs after FlameOut's `Trigger.update` and immediately before `Logic.updateEntities()`) that strips misplaced `Bullet`, `EffectState`, `Building`, and non-Empathy `Unit` instances from `Groups.all` on Mindustry v8 (leaving `EmpathyUnit` untouched so FlameOut does not trigger `unit.duplicate()`), plus scrubs any null-type bullet from `Groups.bullet`.
 - Updated `protectSovereignFromEmpathy` on Mindustry v8 to register Sovereign only in `EmpathyDamage.exclude` (not `excludeSeq`), preventing FlameOut from re-adding duplicate Sovereign entries into `Groups.unit` and `Groups.draw` every 15 ticks.
 
+Apex Reaper v2.25.6 - FlameOut & Mindustry v8 Performance Optimization
+
+Changes:
+- Removed the per-frame `Groups.bullet.each(cons(...))` scan from the v2.25.5 sanitizer, eliminating thousands of Rhino JS callbacks per frame during FlameOut bullet hell.
+- Replaced `Groups.all.each(cons(...))` + O(N^2) `Groups.all.remove()` with a zero-allocation backward indexed loop using O(1) `Groups.all.removeIndex()`.
+- Throttled FlameOut's v7-era `EmpathyDamage.scanTimer` from 15 ticks (4x/sec) to 90 ticks (1.5s) on Mindustry v8 via cached reflection, cutting FlameOut's redundant `Groups.draw -> Groups.all` dumps by 6x.
+- Added an `EffectState` particle storm cap (>260 -> 220 oldest particles trimmed) while FlameOut Empathy is active to keep Android GPU fill-rate and `Groups.draw` scans smooth.
+- Replaced `Groups.all.each` / `Groups.unit.each` closures in `purgeDespondencySpearsFor`, `cancelDespondencyExecution`, `isStuckEndCorpse`, and the Empathy guard hook with zero-allocation indexed loops, fast type pre-filtering before `getClass().getName()`, and light scan throttling.
+
+

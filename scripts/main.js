@@ -8114,20 +8114,35 @@ function restoreSovereignFromDesSpear(unit) {
 
 purgeDespondencySpearsFor = function(sov) {
     if (sov == null || Groups.all == null) return 0;
-    var doomed = [];
-    Groups.all.each(cons(function(ent) {
-        if (ent == null) return;
+    var n = Groups.all.size();
+    if (n <= 0) return 0;
+    var hasBulletCls = (typeof Bullet !== "undefined");
+    var hasEffectCls = (typeof EffectState !== "undefined");
+    var hasUnitCls = (typeof Unit !== "undefined");
+    var hasBuildCls = (typeof Building !== "undefined");
+    var doomed = null;
+    for (var idx = 0; idx < n; idx++) {
+        var ent = Groups.all.index(idx);
+        if (ent == null) continue;
+        if ((hasBulletCls && (ent instanceof Bullet)) ||
+            (hasEffectCls && (ent instanceof EffectState)) ||
+            (hasUnitCls && (ent instanceof Unit)) ||
+            (hasBuildCls && (ent instanceof Building))) continue;
         var className;
-        try { className = String(ent.getClass().getName()); } catch (e) { return; }
+        try { className = String(ent.getClass().getName()); } catch (e) { continue; }
         if (className !== "zzw.content.units.flame.entities.DesSpearEntity" &&
-            className.indexOf("flame.entities.DesSpearEntity") === -1) return;
+            className.indexOf("flame.entities.DesSpearEntity") === -1) continue;
         var field = getDesSpearTargetField(ent);
-        if (field == null) return;
+        if (field == null) continue;
         try {
             var target = field.get(ent);
-            if (target != null && target.id === sov.id) doomed.push({ spear: ent, collided: !!ent.collided });
+            if (target != null && target.id === sov.id) {
+                if (doomed == null) doomed = [];
+                doomed.push({ spear: ent, collided: !!ent.collided });
+            }
         } catch (e2) {}
-    }));
+    }
+    if (doomed == null) return 0;
     var hadCollision = false;
     for (var i = 0; i < doomed.length; i++) {
         var spear = doomed[i].spear;
@@ -8699,7 +8714,10 @@ function cancelDespondencyExecution(unit) {
 
 Events.run(Trigger.update, function() {
     if (!Vars.state.isPlaying() || Vars.net.client()) return;
-    Groups.unit.each(cons(function(u) {
+    var un = Groups.unit.size();
+    for (var ui = 0; ui < un; ui++) {
+        var u = Groups.unit.index(ui);
+        if (u == null || u.dead) continue;
         try {
             cancelDespondencyExecution(u);
         } catch (e) {
@@ -8708,7 +8726,7 @@ Events.run(Trigger.update, function() {
                 Log.err("Despondency lockout failed: " + e);
             }
         }
-    }));
+    }
 });
 
 // ============================================================================
@@ -8718,6 +8736,7 @@ Events.run(Trigger.update, function() {
 // ============================================================================
 var END_GROUND_CLASS = "zzw.content.units.entities.EndGroundUnit";
 var endCorpseError = false;
+var _v2256EndCorpseTick = 0;
 
 function isStuckEndCorpse(unit) {
     if (unit == null || !unit.dead) return false;
@@ -8734,12 +8753,22 @@ function isStuckEndCorpse(unit) {
 
 Events.run(Trigger.update, function() {
     if (!Vars.state.isPlaying() || Vars.net.client()) return;
-    var corpses = []; // collect first: never remove while iterating the group
+    _v2256EndCorpseTick++;
+    if (_v2256EndCorpseTick < 12) return;
+    _v2256EndCorpseTick = 0;
+    var corpses = null; // collect first: never remove while iterating the group
     try {
-        Groups.unit.each(cons(function(u) {
-            if (isStuckEndCorpse(u)) corpses.push(u);
-        }));
-        for (var i = 0; i < corpses.length; i++) Call.unitDestroy(corpses[i].id);
+        var un = Groups.unit.size();
+        for (var ui = 0; ui < un; ui++) {
+            var u = Groups.unit.index(ui);
+            if (u != null && u.dead && isStuckEndCorpse(u)) {
+                if (corpses == null) corpses = [];
+                corpses.push(u);
+            }
+        }
+        if (corpses != null) {
+            for (var i = 0; i < corpses.length; i++) Call.unitDestroy(corpses[i].id);
+        }
     } catch (e) {
         if (!endCorpseError) {
             endCorpseError = true;
@@ -9965,6 +9994,13 @@ function getEmpathyDamageApi(hintUnit) {
                 api[names[i]] = null;
             }
         }
+        try {
+            var stf = cls.getDeclaredField("scanTimer");
+            stf.setAccessible(true);
+            api.scanTimerField = stf;
+        } catch (fe2) {
+            api.scanTimerField = null;
+        }
         empathyDamageApi = api;
         return api;
     } catch (e) {
@@ -10233,28 +10269,42 @@ tryExecuteUnit = function(unit, execPct, sourceBuild, chainDepth) {
 };
 
 // Keep live Sovereigns protected from EmpathyDamage.annihilate and clamp Empathy parry-healing
+var _v2256EmpathyActive = false;
+var _v2256EmpathyScanTick = 0;
 Events.run(Trigger.update, function() {
     if (!Vars.state.isPlaying() || Vars.net.client()) return;
-    var activeEmpathy = null;
-    var liveSovs = [];
-    Groups.unit.each(cons(function(u) {
-        if (u == null || u.dead) return;
-        if (activeEmpathy == null && isFlameEmpathy(u)) activeEmpathy = u;
-        else if (isSovereignUnit(u)) liveSovs.push(u);
-    }));
-    if (activeEmpathy != null) {
-        for (var i = 0; i < liveSovs.length; i++) {
-            var gs = sovereignGuardState[String(liveSovs[i].id)];
-            if (!gs || gs.trueHp > 0) {
-                protectSovereignFromEmpathy(liveSovs[i], activeEmpathy);
+    _v2256EmpathyScanTick++;
+    if (_v2256EmpathyScanTick >= 8) {
+        _v2256EmpathyScanTick = 0;
+        var activeEmpathy = null;
+        var liveSovs = null;
+        var un = Groups.unit.size();
+        for (var ui = 0; ui < un; ui++) {
+            var u = Groups.unit.index(ui);
+            if (u == null || u.dead) continue;
+            if (activeEmpathy == null && isFlameEmpathy(u)) {
+                activeEmpathy = u;
+            } else if (isSovereignUnit(u)) {
+                if (liveSovs == null) liveSovs = [];
+                liveSovs.push(u);
+            }
+        }
+        _v2256EmpathyActive = (activeEmpathy != null);
+        if (activeEmpathy != null && liveSovs != null) {
+            for (var i = 0; i < liveSovs.length; i++) {
+                var gs = sovereignGuardState[String(liveSovs[i].id)];
+                if (!gs || gs.trueHp > 0) {
+                    protectSovereignFromEmpathy(liveSovs[i], activeEmpathy);
+                }
             }
         }
     }
-    var exp = [];
+    var exp = null;
     for (var k in empathyRatchet) {
         if (!Object.prototype.hasOwnProperty.call(empathyRatchet, k)) continue;
         var rec = empathyRatchet[k];
         if (!rec || rec.unit == null || rec.unit.dead || !rec.unit.isAdded() || Time.time > rec.expires) {
+            if (exp == null) exp = [];
             exp.push(k);
             continue;
         }
@@ -10265,23 +10315,21 @@ Events.run(Trigger.update, function() {
             rec.minHp = Math.min(rec.minHp, cur.hp);
         }
     }
-    for (var j = 0; j < exp.length; j++) delete empathyRatchet[exp[j]];
+    if (exp != null) {
+        for (var j = 0; j < exp.length; j++) delete empathyRatchet[exp[j]];
+    }
 });
 
 // ============================================================================
-// v2.25.5 MINDUSTRY v8 GROUPS.ALL SANITIZER (FLAMEOUT EMPATHY COMPATIBILITY)
+// v2.25.6 MINDUSTRY v8 GROUPS.ALL SANITIZER & FLAMEOUT PERFORMANCE OPTIMIZER
 // ============================================================================
-// In Mindustry v8, Bullet / EffectState / Unit / Building are NOT stored in
-// Groups.all (Bullet.remove() only removes from Groups.bullet & Groups.draw
-// before queueing Pools.free -> bullet.reset() -> type = null).
-// FlameOut's v7-era EmpathyDamage.update() scans Groups.draw every 15 ticks
-// and calls Groups.all.add(d) on anything missing from Groups.all, injecting
-// Bullets and EffectStates into Groups.all. When those bullets later expire
-// and Groups.updatePooling() resets bullet.type = null right before
-// Groups.all.update(), Bullet.update() crashes with an NPE on type.accel.
-// Registering this sanitizer inside ClientLoadEvent / ServerLoadEvent ensures
-// it runs AFTER FlameOut's Trigger.update and IMMEDIATELY BEFORE
-// Logic.updateEntities().
+// - Runs after FlameOut's Trigger.update and immediately before Logic.updateEntities().
+// - Zero-allocation backward indexed loop with O(1) Groups.all.removeIndex().
+// - Removes the heavy per-frame Groups.bullet.each() scan from v2.25.5.
+// - Stretches FlameOut's v7-era EmpathyDamage.scanTimer (15t -> 90t) on v8 so
+//   FlameOut stops dumping 1/3 of Groups.draw into Groups.all 4 times/second.
+// - Caps runaway EffectState particle storms (>260 -> 220) during Empathy fights
+//   to keep Android GPU fill-rate and Groups.draw scans smooth.
 var _v2255SanitizerRegistered = false;
 function registerV8GroupsAllSanitizer() {
     if (_v2255SanitizerRegistered) return;
@@ -10293,11 +10341,13 @@ function registerV8GroupsAllSanitizer() {
     var hasBuildCls = (typeof Building !== "undefined");
 
     Events.run(Trigger.update, function() {
-        if (!Vars.state.isPlaying()) return;
-        if (isV8Groups && Groups.all != null && Groups.all.size() > 0) {
-            var badAll = null;
-            Groups.all.each(cons(function(e) {
-                if (e == null) return;
+        if (!Vars.state.isPlaying() || !isV8Groups) return;
+
+        // 1. O(1) backward swap-remove of misplaced v8 entities from Groups.all
+        if (Groups.all != null) {
+            for (var i = Groups.all.size() - 1; i >= 0; i--) {
+                var e = Groups.all.index(i);
+                if (e == null) continue;
                 var strip = false;
                 if (hasBulletCls && (e instanceof Bullet)) {
                     strip = true;
@@ -10311,31 +10361,34 @@ function registerV8GroupsAllSanitizer() {
                     strip = true;
                 }
                 if (strip) {
-                    if (badAll == null) badAll = [];
-                    badAll.push(e);
-                }
-            }));
-            if (badAll != null) {
-                for (var i = 0; i < badAll.length; i++) {
-                    try { Groups.all.remove(badAll[i]); } catch (err) {}
+                    try { Groups.all.removeIndex(e, i); } catch (err) {
+                        try { Groups.all.remove(e); } catch (err2) {}
+                    }
                 }
             }
         }
-        // Extra safety: scrub any null-type Bullet from Groups.bullet if ever present
-        if (Groups.bullet != null && Groups.bullet.size() > 0) {
-            var badBullets = null;
-            Groups.bullet.each(cons(function(b) {
-                if (b == null || b.type == null) {
-                    if (badBullets == null) badBullets = [];
-                    badBullets.push(b);
+
+        // 2. Throttle FlameOut's v7-era Groups.draw -> Groups.all scan (15t -> 90t)
+        if (_v2256EmpathyActive && empathyDamageApi != null && empathyDamageApi.scanTimerField != null) {
+            try {
+                var st = empathyDamageApi.scanTimerField.getFloat(null);
+                if (st > 13 && st <= 16) {
+                    empathyDamageApi.scanTimerField.setFloat(null, 90);
                 }
-            }));
-            if (badBullets != null) {
-                for (var j = 0; j < badBullets.length; j++) {
-                    var bb = badBullets[j];
-                    try { Groups.bullet.remove(bb); } catch (err2) {}
-                    try { if (Groups.draw != null) Groups.draw.remove(bb); } catch (err3) {}
-                    try { if (Groups.all != null) Groups.all.remove(bb); } catch (err4) {}
+            } catch (err3) {}
+        }
+
+        // 3. Cap EffectState particle storms during FlameOut Empathy fights (Android GPU/draw relief)
+        if (_v2256EmpathyActive && Groups.effect != null) {
+            var efSize = Groups.effect.size();
+            if (efSize > 260) {
+                var toTrim = efSize - 220;
+                for (var k = efSize - 1; k >= 0 && toTrim > 0; k--) {
+                    var ef = Groups.effect.index(k);
+                    if (ef != null && ef.time > ef.lifetime * 0.45) {
+                        try { ef.remove(); } catch (err4) {}
+                        toTrim--;
+                    }
                 }
             }
         }
@@ -10344,5 +10397,6 @@ function registerV8GroupsAllSanitizer() {
 Events.on(ClientLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
 Events.on(ServerLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
 Events.on(WorldLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
+
 
 
