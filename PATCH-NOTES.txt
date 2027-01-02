@@ -431,4 +431,12 @@ Changes:
   - **Phase 1 — Subspace Slip-Corridor & Lorentz-Stretched Streak-In (`drawEscortHyperjumpInbound`)**: Opens a 3D-tilted counter-rotating subspace exit aperture with a 540 wu incoming slipspace guide rail, 4 cascading New Horizon chevron slip-arrows, and a subspace charge swell. In the final 0.35s, a glowing relativistically stretched ghost silhouette of the Warden or Relic Mender screams forward across 520 wu and brakes smoothly into the exit lock — dynamically tracking the moving Ancient Sovereign into wingman formation!
   - **Phase 2 — Realspace Breakout (`escortHyperjumpArrivalFx`)**: At realspace exit, the escort spawns with realistic forward inertial momentum (`vel = 4.4`), a crisp braking star-flare, an expanding 3D tilted dimensional shockwave ring, an additive hull flash, and pixel-aligned **940 wu Golden/Violet (Warden)** or **820 wu Mint/Gold (Relic Mender)** relativistic thruster hyperjump trails with speed-lines and hyperjump snap audio.
 
+Apex Reaper v2.29.2 - Android Loading & Rhino Codegen Crash Fix
+
+Changes:
+- **Modularized `scripts/` for Native Rhino Bytecode Compilation (`opt = 0`)**: Split the monolithic `646 KB` `scripts/main.js` into a lightweight bootstrapper (`scripts/main.js`) + 5 focused modules (`part1-turret.js`, `part2-sovereign.js`, `part3-escorts-beacon.js`, `part4-godslayer-3d.js`, `part5-vfx-events.js`) and extracted `drawSovereignHullLife` and `drawSovereignShipboardDetails` out of `ancientSovereign.draw`.
+- **Fixed Android Interpreter Fallback & Closure Crash (`TypeError: Cannot find function getText in object Button`)**: Previously, the oversized `ancientSovereign.draw` method exceeded Rhino `Codegen`'s 32 KB JVM jump-offset limit (`ClassFileFormatException: Program too complex: too big jump offset`), forcing Android Mindustry to fall back to `rhino.Interpreter` (`opt = -1`), which caused slow loading and triggered an `Anuken/rhino` interpreter scoping bug where the Beacon Console's `"Mender"` tab button (`var btn`) overwrote the Warp HUD button (`var btn`). Every module now compiles cleanly under `Codegen` (`opt = 0`) in ~100–200 ms.
+- **Defensive Hardening**: Renamed `btn` variables to distinct `tabBtn` / `warpHudBtn` with a safe `typeof warpHudBtn.getText === "function"` guard, and replaced the turning RCS angle-wrap `while` loop with bounded loop-free `Mathf.mod` + `isFinite` protection.
+
+
 
