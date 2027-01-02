@@ -39,8 +39,8 @@ function loadModSound(modName, fallbackNames) {
 
 // 11 Bespoke Bundled Ancient Sci-Fi .ogg Sound Effects (auto-fallback on headless)
 var shootSfx       = loadModSound("ancient-reaper-fire",    ["shootSpectre", "shootBig", "shootDuo", "shoot"]);
-var lanceChargeSfx = loadModSound("ancient-lance-charge",   ["lasercharge", "lasercharge2", "chargeCorvus", "chargeLancer"]);
-var lanceSfx       = loadModSound("ancient-lance-fire",     ["shootForeshadow", "railgun", "shootSmite", "shootLancer", "laser"]);
+var lanceChargeSfx = loadModSound("sovereign-lance-charge", ["ancient-lance-charge", "lasercharge", "lasercharge2", "chargeCorvus", "chargeLancer"]);
+var lanceSfx       = loadModSound("sovereign-lance-fire",   ["ancient-lance-fire", "shootForeshadow", "railgun", "shootSmite", "shootLancer", "laser"]);
 var executeSfx     = loadModSound("ancient-execute-shatter",["explosionTitan", "explosionCore", "explosionbig", "plasmaboom", "bang"]);
 var voidPulseSfx   = loadModSound("ancient-void-pulse",     ["shootMalign", "shootAfflict", "laserblast", "plasmaboom"]);
 var tierUpSfx      = voidPulseSfx;
@@ -53,7 +53,7 @@ var ionHitSfx      = pickSound(["shockBullet", "spark", "shock"]);
 var prismShootSfx  = loadModSound("ancient-prism-pd",       ["shootSap", "shootPointDefense", "spark", "lasershoot"]);
 var arcSfx         = pickSound(["shootArc", "spark", "shock"]);
 
-// 7 Bespoke Ancient Beacon Sound Effects (Derelict & Powered ambient loops + spatial one-shots)
+// 7 Curated CC0 Ancient Beacon Sound Effects (Derelict & Powered ambient loops + spatial one-shots)
 var beaconDerelictLoopSfx  = loadModSound("beacon-derelict-loop",  ["loopHum", "hum", "wind"]);
 var beaconDerelictSparkSfx = loadModSound("beacon-derelict-spark", ["spark", "shock", "shootArc"]);
 var beaconDerelictPulseSfx = loadModSound("beacon-derelict-pulse", ["explosionDull", "dullExplosion", "hum"]);
@@ -61,6 +61,19 @@ var beaconPoweredLoopSfx   = loadModSound("beacon-powered-loop",   ["loopFlux", 
 var beaconPoweredPingSfx   = loadModSound("beacon-powered-ping",   ["message", "respawn", "lasercharge"]);
 var beaconPoweredArcSfx    = loadModSound("beacon-powered-arc",    ["spark", "shock", "shootArc"]);
 var beaconAwakenSfx        = loadModSound("beacon-awaken",         ["lasercharge", "respawn", "corexplode"]);
+
+// 5 Curated CC0 Ancient Sovereign Soundscape & Secret Awakening Event SFX
+var sovereignGravHumSfx      = loadModSound("sovereign-grav-hum",      ["loopHum", "hum"]);
+var sovereignLanceChargeSfx  = lanceChargeSfx;
+var sovereignLanceFireSfx    = lanceSfx;
+var sovereignRogueAlarmSfx   = loadModSound("sovereign-rogue-alarm",   ["corexplode", "lasercharge", "warning"]);
+var sovereignSalvageChimeSfx = loadModSound("sovereign-salvage-chime", ["respawn", "message", "lasercharge"]);
+
+// Tracks hostile Rogue Corrupted Sovereign defense-test bosses spawned by Secret Awakening Events
+var rogueSovereignMap = {};
+function isRogueSovereign(unit) {
+    return unit != null && !!rogueSovereignMap[String(unit.id)];
+}
 
 function playBeaconSfx(sfx, x, y, pitch, vol, maxDist) {
     if (Vars.headless || sfx == null || sfx === Sounds.none) return;
@@ -4755,12 +4768,13 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         this.super$draw(unit);
 
         if (unit == null || unit.dead) return;
+        var isRogue = isRogueSovereign(unit);
         var st = getTurretState(unit);
         var s = computeScalingStats(st, unit);
         var rot = unit.rotation - 90;
         var t = Time.time;
         var scale = unit.elevation;
-        var activeCol = s.frenzy ? COL_CRIMSON : s.glowColor;
+        var activeCol = (isRogue || s.frenzy) ? COL_CRIMSON : s.glowColor;
         var paused = Vars.state.isPaused();
 
         // 0. 3-Bank Recessed Ancient Singularity Thrusters (Nucleoid-grade additive Fill.light manifolds + sculpted plumes + Trails!)
@@ -4770,10 +4784,25 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             var spdRoot = Math.sqrt(spdFrac);
             var idleFactor = 1.0 - spdRoot * 0.75;
             var hoverBreath = 0.5 + 0.5 * Mathf.sin(t * 0.048 + (unit.id % 37) * 0.7);
-            var throttle = (0.62 + 0.38 * spdRoot + (hoverBreath - 0.5) * 0.075 * idleFactor) * scale * (s.frenzy ? 1.14 : 1.0);
+            var throttle = (0.62 + 0.38 * spdRoot + (hoverBreath - 0.5) * 0.075 * idleFactor) * scale * ((isRogue || s.frenzy) ? 1.14 : 1.0);
             var alphaBoost = (0.68 + 0.32 * spdRoot + (hoverBreath - 0.5) * 0.08 * idleFactor) * scale;
             var backAng = unit.rotation + 180;
             var engLayer = Layer.flyingUnitLow - 0.015;
+
+            // Subtle Low-Frequency Gravitational Engine Hum when the camera hovers near/over the Sovereign (real CC0 audio!)
+            if (!paused && !Vars.headless && scale > 0.05 && sovereignGravHumSfx !== Sounds.none &&
+                Core.camera != null && Core.camera.position != null &&
+                Vars.control != null && Vars.control.sound != null) {
+                var camDst = Mathf.dst(Core.camera.position.x, Core.camera.position.y, unit.x, unit.y);
+                if (camDst < 660) {
+                    var prox = Interp.pow2Out.apply(Mathf.clamp(1.0 - camDst / 660.0, 0, 1));
+                    var actBoost = 1.0 + 0.34 * spdRoot + (unit.isShooting ? 0.24 : 0.0) + (isRogue ? 0.14 : 0.0);
+                    var humVol = Math.min(0.62, 0.42 * prox * actBoost * scale);
+                    if (humVol > 0.015) {
+                        try { Vars.control.sound.loop(sovereignGravHumSfx, unit, humVol); } catch (humErr) {}
+                    }
+                }
+            }
 
             // Helper: Nucleoid AncientEngine-style smooth additive radial plasma bloom
             var drawBloom = function(bx, by, rad, col, alpha, phase) {
@@ -4796,16 +4825,43 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             var gravY = unit.y + Angles.trnsy(rot, 0, -40.25);
             Draw.z(engLayer - 0.008);
             Draw.blend(Blending.additive);
-            Tmp.c2.set(s.frenzy ? COL_CRIMSON : COL_ANCIENT_GOLD);
-            Tmp.c2.a = (0.10 + 0.09 * hoverBreath) * scale * idleFactor;
-            Fill.light(gravX, gravY, 24, (74 + 14 * hoverBreath) * scale, Tmp.c2, Color.clear);
+            Tmp.c2.set((isRogue || s.frenzy) ? COL_CRIMSON : COL_ANCIENT_GOLD);
+            Tmp.c2.a = (isRogue ? (0.20 + 0.14 * hoverBreath) : (0.10 + 0.09 * hoverBreath)) * scale * (isRogue ? 1.0 : idleFactor);
+            Fill.light(gravX, gravY, 24, (isRogue ? (105 + 18 * hoverBreath) : (74 + 14 * hoverBreath)) * scale, Tmp.c2, Color.clear);
             var gravRipple = ((t * 0.0085 + (unit.id % 17) * 0.11) % 1.0);
             var gravOut = 1.0 - gravRipple;
-            Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, gravRipple);
-            Draw.alpha(gravOut * gravOut * 0.26 * scale * idleFactor);
-            Lines.stroke(1.4 * gravOut * scale);
+            Draw.color(isRogue ? COL_CRIMSON : COL_ANCIENT_GOLD, isRogue ? COL_LOCKON : COL_VOID_BRIGHT, gravRipple);
+            Draw.alpha(gravOut * gravOut * (isRogue ? 0.44 : 0.26) * scale * (isRogue ? 1.0 : idleFactor));
+            Lines.stroke((isRogue ? 2.2 : 1.4) * gravOut * scale);
             Lines.poly(gravX, gravY, 8, (32 + 64 * Interp.pow2Out.apply(gravRipple)) * scale, unit.rotation + 22.5 + t * 0.12);
             Draw.blend();
+
+            // Rogue Corrupted Sovereign visual overlay: crimson glitch arcs & tilted 3D crimson containment ring
+            if (isRogue) {
+                Draw.z(Layer.flyingUnit + 0.06);
+                Draw.blend(Blending.additive);
+                if (typeof draw3DRing === "function") {
+                    draw3DRing(gravX, gravY, 138 * scale, 26, 1.04, 0.24 * Math.sin(t * 0.025), t * 0.022, 460, 12 * scale, 2.8 * scale, COL_CRIMSON, COL_VOID_DARK, 0.78 * scale, 4, 0);
+                }
+                var cSeed = Math.floor(t / 3) * 29 + unit.id * 11;
+                if (typeof drawBeaconPylonArc === "function") {
+                    var bowLX = unit.x + Angles.trnsx(rot, -34, 118);
+                    var bowLY = unit.y + Angles.trnsy(rot, -34, 118);
+                    var bowRX = unit.x + Angles.trnsx(rot,  30, 108);
+                    var bowRY = unit.y + Angles.trnsy(rot,  30, 108);
+                    drawBeaconPylonArc(bowLX, bowLY, bowRX, bowRY, cSeed, COL_CRIMSON, 0.72 * scale, 2.1 * scale);
+                    var wLX = unit.x + Angles.trnsx(rot, -96, -34);
+                    var wLY = unit.y + Angles.trnsy(rot, -96, -34);
+                    var wRX = unit.x + Angles.trnsx(rot,  96, -34);
+                    var wRY = unit.y + Angles.trnsy(rot,  96, -34);
+                    if ((Math.floor(t / 6) % 2) === 0) {
+                        drawBeaconPylonArc(wLX, wLY, gravX, gravY, cSeed + 41, COL_LOCKON, 0.56 * scale, 1.7 * scale);
+                    } else {
+                        drawBeaconPylonArc(wRX, wRY, gravX, gravY, cSeed + 83, COL_LOCKON, 0.56 * scale, 1.7 * scale);
+                    }
+                }
+                Draw.blend();
+            }
 
             // Draw smooth moving thruster slipstream Trail ribbons underneath the hull
             var trSet = sovereignTrails[String(unit.id)];
@@ -5613,6 +5669,7 @@ var sovereignEscapeJumpFx = new Effect(135, 5000, cons(function(e) {
 var sovereignEscapeAbility = extend(Ability, {
     death: function(unit) {
         if (unit == null) return;
+        if (isRogueSovereign(unit)) return;
         if (!Vars.headless) {
             Effect.shake(22, 42, unit.x, unit.y);
             sovereignEscapeJumpFx.at(unit.x, unit.y, unit.rotation, COL_ANCIENT_GOLD, unit.type);
@@ -5993,6 +6050,7 @@ Events.on(ResetEvent, cons(function() {
 var sovereignEscortBayAbility = extend(Ability, {
     update: function(unit) {
         if (unit == null || unit.dead || Vars.net.client() || !Vars.state.isPlaying()) return;
+        if (isRogueSovereign(unit)) return;
         var k = String(unit.id);
         var rec = sovereignEscortTimers[k];
         if (!rec) {
@@ -6685,7 +6743,7 @@ function playSovereignArrivalMusic() {
 }
 
 Events.on(UnitCreateEvent, cons(function(ev) {
-    if (ev != null && isSovereignUnit(ev.unit)) {
+    if (ev != null && isSovereignUnit(ev.unit) && !isRogueSovereign(ev.unit)) {
         playSovereignArrivalMusic();
         if (typeof startSovereignArrivalCutscene === "function") {
             startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 2.4);
@@ -6693,7 +6751,7 @@ Events.on(UnitCreateEvent, cons(function(ev) {
     }
 }));
 Events.on(UnitSpawnEvent, cons(function(ev) {
-    if (ev != null && isSovereignUnit(ev.unit)) {
+    if (ev != null && isSovereignUnit(ev.unit) && !isRogueSovereign(ev.unit)) {
         playSovereignArrivalMusic();
         if (typeof startSovereignArrivalCutscene === "function") {
             startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 2.4);
@@ -9142,6 +9200,18 @@ ancientSovereign.constructor = prov(function() {
     return extend(UnitEntity, {
         update: function() {
             var k = String(this.id);
+            if (isRogueSovereign(this)) {
+                var rRec = rogueSovereignMap[k];
+                if (rRec && rRec.maxHp > 0 && this.maxHealth !== rRec.maxHp) {
+                    this.maxHealth = rRec.maxHp;
+                    if (this.health > this.maxHealth) this.health = this.maxHealth;
+                }
+                this.damageMultiplier = 0.36;
+                this.reloadMultiplier = 0.65;
+                this.speedMultiplier = 0.86;
+                this.super$update();
+                return;
+            }
             var stolen = getStolenStats(this);
             var targetMaxHp = SOVEREIGN_BASE_HP + (stolen ? stolen.hp : 0);
             if (isNaN(this.maxHealth) || !isFinite(this.maxHealth) || this.maxHealth < targetMaxHp) this.maxHealth = targetMaxHp;
@@ -9376,6 +9446,10 @@ ancientSovereign.constructor = prov(function() {
 
         rawDamage: function(amount) {
             if (isNaN(amount) || !isFinite(amount) || amount <= 0) return;
+            if (isRogueSovereign(this)) {
+                this.super$rawDamage(amount);
+                return;
+            }
             var k = String(this.id);
             var gs = sovereignGuardState[k];
             var aegisCap = Math.max(60000, this.maxHealth * 0.08);
@@ -9393,6 +9467,11 @@ ancientSovereign.constructor = prov(function() {
         },
 
         kill: function() {
+            if (isRogueSovereign(this)) {
+                this.elevation = 0;
+                this.super$kill();
+                return;
+            }
             var k = String(this.id);
             var gs = sovereignGuardState[k];
                 // v2.24.8: Despondency's final blow leaves health below zero
@@ -9412,6 +9491,10 @@ ancientSovereign.constructor = prov(function() {
         },
 
         destroy: function() {
+            if (isRogueSovereign(this)) {
+                this.super$destroy();
+                return;
+            }
             var k = String(this.id);
             var gs = sovereignGuardState[k];
             if (Vars.state != null && Vars.state.isPlaying() && gs && gs.trueHp > 0) {
@@ -9425,6 +9508,10 @@ ancientSovereign.constructor = prov(function() {
         },
 
         remove: function() {
+            if (isRogueSovereign(this)) {
+                this.super$remove();
+                return;
+            }
             var k = String(this.id);
             var gs = sovereignGuardState[k];
             if (Vars.state != null && Vars.state.isPlaying() && !this.dead && gs && gs.trueHp > 0 && !gs.allowRemove) {
@@ -12078,7 +12165,7 @@ var sovereignEscapeGrandeurFx = new Effect(95, 5000, guardedFx(function(e) {
 }));
 
 Events.on(UnitDestroyEvent, cons(function(ev) {
-    if (Vars.headless || GRANDEUR <= 0 || ev.unit == null || !isSovereignUnit(ev.unit)) return;
+    if (Vars.headless || GRANDEUR <= 0 || ev.unit == null || !isSovereignUnit(ev.unit) || isRogueSovereign(ev.unit)) return;
     sovereignEscapeGrandeurFx.at(ev.unit.x, ev.unit.y, ev.unit.rotation);
 }));
 
@@ -12923,6 +13010,245 @@ function trySpawnDerelictBeacon(force) {
     return false;
 }
 
+// ============================================================================
+// v2.28.0 SECRET BEACON AWAKENING EVENTS & ROGUE CORRUPTED SOVEREIGN BOSS
+// ============================================================================
+var pendingRogueDrops = [];
+
+function resetRogueAwakeningState() {
+    rogueSovereignMap = {};
+    pendingRogueDrops.length = 0;
+}
+
+function getPreSerpuloSalvageTable() {
+    if (isMidanthaWorld() && _v22520BeaconMidanthaBuild != null) {
+        var nhPress  = findNHItem("presstanium",      Items.titanium);
+        var nhSteel  = findNHItem("multiple-steel",   Items.tungsten != null ? Items.tungsten : Items.thorium);
+        var nhSenior = findNHItem("processor-senior", Items.silicon);
+        var nhIray   = findNHItem("irayrond-panel",   Items.plastanium);
+        var nhZeta   = findNHItem("zeta",             Items.phaseFabric);
+        var nhSeton  = findNHItem("seton-alloy",      Items.surgeAlloy);
+        return [
+            { item: nhPress,  amount: 700 },
+            { item: nhSteel,  amount: 450 },
+            { item: nhSenior, amount: 350 },
+            { item: nhIray,   amount: 250 },
+            { item: nhZeta,   amount: 550 },
+            { item: nhSeton,  amount: 200 }
+        ];
+    }
+    return [
+        { item: Items.silicon,     amount: 1200 },
+        { item: Items.titanium,    amount: 900 },
+        { item: Items.thorium,     amount: 700 },
+        { item: Items.plastanium,  amount: 500 },
+        { item: Items.phaseFabric, amount: 450 },
+        { item: Items.surgeAlloy,  amount: 400 }
+    ];
+}
+
+function grantPreSerpuloSalvage(team, mult, fxX, fxY) {
+    if (team == null) return "";
+    var core = (team.data() != null && team.data().hasCore()) ? team.core() : null;
+    var list = getPreSerpuloSalvageTable();
+    var m = Math.max(1, mult || 1);
+    var summary = [];
+    for (var i = 0; i < list.length; i++) {
+        var it = list[i].item;
+        var amt = Math.round(list[i].amount * m);
+        if (it == null || amt <= 0) continue;
+        if (core != null && core.items != null) {
+            var cap = core.storageCapacity != null ? core.storageCapacity : 999999;
+            var canAdd = Math.max(0, Math.min(amt, cap - core.items.get(it)));
+            if (canAdd > 0) core.items.add(it, canAdd);
+        }
+        if (i < 3) summary.push("+" + amt + " " + it.localizedName);
+    }
+    if (!Vars.headless && fxX != null && fxY != null) {
+        gateReleaseFx.at(fxX, fxY, 96, COL_ANCIENT_GOLD);
+        try { sovereignSalvageChimeSfx.at(fxX, fxY, 1.0, 0.72); } catch (chErr) {}
+    }
+    return summary.join(", ");
+}
+
+function showArchivalBanner(header, sub, accentCol, durationSec) {
+    if (Vars.headless) return;
+    derelictDiscovery.bannerHeader = header;
+    derelictDiscovery.bannerSub = sub;
+    derelictDiscovery.bannerAccent = accentCol || COL_ANCIENT_GOLD;
+    derelictDiscovery.bannerDuration = durationSec || 7.5;
+    derelictDiscovery.bannerTimer = derelictDiscovery.bannerDuration;
+}
+
+function triggerSecretBeaconAwakening(b, awakener) {
+    if (b == null || awakener == null) return;
+    var isPlayerTeam = (Vars.player != null && Vars.player.team() === awakener);
+    var roll = Mathf.random();
+
+    if (roll < 0.50) {
+        // Outcome 1 (50%): Pre-Serpulo Stasis Salvage Vault unseals!
+        var sumTxt = grantPreSerpuloSalvage(awakener, 1.0, b.x, b.y);
+        if (!Vars.headless && isPlayerTeam) {
+            showArchivalBanner(
+                "// PRE-SERPULO STASIS VAULT UNSEALED",
+                "Rare salvage transferred to Core (" + sumTxt + ", & more).",
+                COL_ANCIENT_GOLD,
+                7.8
+            );
+        }
+        Log.info("[Apex Reaper] Secret Awakening Event: Pre-Serpulo Salvage Vault granted to team " + awakener);
+    } else if (roll < 0.75) {
+        // Outcome 2 (25%): Dormant Escort Reserve (2 Ancient Wardens + 1 Relic Mender)
+        if (!Vars.headless) {
+            try { sovereignSalvageChimeSfx.at(b.x, b.y, 1.06, 0.68); } catch (sErr) {}
+        }
+        spawnGateBeacon(b, awakener, b.x - 42, b.y + 34, 90, null, 65, "warden");
+        spawnGateBeacon(b, awakener, b.x + 42, b.y + 34, 90, null, 80, "warden");
+        spawnGateBeacon(b, awakener, b.x,      b.y - 44, 90, null, 55, "mender");
+        if (!Vars.headless && isPlayerTeam) {
+            showArchivalBanner(
+                "// DORMANT ESCORT RESERVE ACTIVATED",
+                "2 Ancient Wardens & 1 Relic Mender emerged from buried hangars under your command.",
+                COL_MENDER_MINT,
+                7.8
+            );
+        }
+        Log.info("[Apex Reaper] Secret Awakening Event: Dormant Escort Reserve warped for team " + awakener);
+    } else {
+        // Outcome 3 (25%): Hostile Rogue Corrupted Sovereign Defense Test!
+        var hostileTeam = (Vars.state != null && Vars.state.rules != null && Vars.state.rules.waveTeam != null && Vars.state.rules.waveTeam !== awakener)
+            ? Vars.state.rules.waveTeam
+            : (awakener === Team.crux ? Team.sharded : Team.crux);
+        pendingRogueDrops.push({
+            x: b.x,
+            y: b.y,
+            hostileTeam: hostileTeam,
+            awakener: awakener,
+            time: 0,
+            duration: 300 // 5.0s ominous crimson 3D rift warning
+        });
+        if (!Vars.headless) {
+            Effect.shake(14, 42, b.x, b.y);
+            try { sovereignRogueAlarmSfx.at(b.x, b.y, 0.94, 0.85); } catch (alErr) {}
+            if (isPlayerTeam) {
+                showArchivalBanner(
+                    "// ANOMALY ALERT  •  DEFENSE PROTOCOL OVERRIDE",
+                    "Rogue Corrupted Sovereign inbound! Defeat it to claim 2x Pre-Serpulo Salvage & rescued escorts.",
+                    COL_CRIMSON,
+                    8.5
+                );
+            }
+        }
+        Log.info("[Apex Reaper] Secret Awakening Event: Rogue Corrupted Sovereign defense test initiated at (" + b.tileX() + ", " + b.tileY() + ")");
+    }
+}
+
+function findActiveRogueSovereign() {
+    for (var rk in rogueSovereignMap) {
+        if (!Object.prototype.hasOwnProperty.call(rogueSovereignMap, rk)) continue;
+        var rec = rogueSovereignMap[rk];
+        if (rec && rec.unit != null && !rec.unit.dead && rec.unit.isAdded()) {
+            return rec;
+        }
+    }
+    return null;
+}
+
+// Tick pending Rogue Corrupted Sovereign crimson 3D rift drops
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying() || Vars.net.client() || pendingRogueDrops.length === 0) return;
+    var dt = Time.delta;
+    for (var i = pendingRogueDrops.length - 1; i >= 0; i--) {
+        var pd = pendingRogueDrops[i];
+        pd.time += dt;
+        if (pd.time >= pd.duration) {
+            pendingRogueDrops.splice(i, 1);
+            var rogue = ancientSovereign.create(pd.hostileTeam);
+            rogue.set(pd.x, pd.y);
+            rogue.rotation = 90;
+            rogue.maxHealth = 95000;
+            rogue.health = 95000;
+            rogue.shield = 16000;
+            rogue.armor = 16;
+            rogue.damageMultiplier = 0.36;
+            rogue.reloadMultiplier = 0.65;
+            rogue.speedMultiplier = 0.86;
+            // Register in rogueSovereignMap BEFORE add() so UnitCreateEvent skips friendly cutscene & constructor applies boss stats!
+            rogueSovereignMap[String(rogue.id)] = {
+                unit: rogue,
+                awakener: pd.awakener,
+                maxHp: 95000,
+                maxShield: 16000
+            };
+            rogue.add();
+            if (!Vars.headless) {
+                Effect.shake(26, 52, pd.x, pd.y);
+                if (typeof reaperExecuteEffect !== "undefined") reaperExecuteEffect.at(pd.x, pd.y, 125);
+                gateReleaseFx.at(pd.x, pd.y, 150, COL_CRIMSON);
+                playLayeredSfx(pd.x, pd.y, voidPulseSfx, 0.72, 1.25, lanceSfx, 0.82, 1.0);
+            }
+            Log.info("[Apex Reaper] Rogue Corrupted Sovereign emerged (id=" + rogue.id + ", hp=95000)");
+        }
+    }
+});
+
+// Draw ominous crimson 3D subspace rift over pending Rogue Corrupted Sovereign drop zones
+Events.run(Trigger.draw, function() {
+    if (Vars.headless || !Vars.state.isPlaying() || pendingRogueDrops.length === 0) return;
+    var t = Time.time;
+    for (var i = 0; i < pendingRogueDrops.length; i++) {
+        var pd = pendingRogueDrops[i];
+        var fin = Mathf.clamp(pd.time / pd.duration, 0, 1);
+        var ease = Interp.pow2In.apply(fin);
+        var rad = 42 + 125 * (1.0 - 0.55 * ease);
+        gateBloom(pd.x, pd.y, 90 + 160 * ease, COL_CRIMSON, 0.32 + 0.52 * ease);
+        Draw.z(Layer.effect + 0.06);
+        Draw.blend(Blending.additive);
+        if (typeof draw3DRing === "function") {
+            draw3DRing(pd.x, pd.y, rad * 1.45, 24, 1.05, fin * 2.4, t * 0.04, 340, 16, 3.0 + 3.2 * ease, COL_CRIMSON, COL_VOID_DARK, 0.92, 4, 0);
+            draw3DRing(pd.x, pd.y, rad * 1.05, 22, 0.65, -fin * 3.2, -t * 0.05, 340, 16, 2.4 + 2.6 * ease, COL_LOCKON, COL_VOID_DARK, 0.88, 0, 0);
+        }
+        if (typeof draw3DOctahedron === "function") {
+            draw3DOctahedron(pd.x, pd.y, 26 + 52 * ease, 0.6 + fin * 2.0, t * 0.06, 0.2, 340, 26 + 18 * ease, 2.2, COL_CRIMSON, COL_VOID_DARK, 0.94, 0.32, true);
+        }
+        Draw.blend();
+        Draw.color(Color.black, 0.94 * ease);
+        Fill.circle(pd.x, pd.y + 16, 10 + 44 * ease);
+        Draw.reset();
+    }
+});
+
+// Victory reward when a Rogue Corrupted Sovereign defense-test boss is defeated!
+Events.on(UnitDestroyEvent, cons(function(ev) {
+    if (ev == null || ev.unit == null) return;
+    var k = String(ev.unit.id);
+    var rec = rogueSovereignMap[k];
+    if (!rec) return;
+    delete rogueSovereignMap[k];
+
+    var u = ev.unit;
+    if (!Vars.headless) {
+        Effect.shake(30, 56, u.x, u.y);
+        executeEffect.at(u.x, u.y, 130);
+        playLayeredSfx(u.x, u.y, executeSfx, 0.85, 1.25, voidPulseSfx, 0.9, 1.0);
+    }
+    if (!Vars.net.client() && rec.awakener != null) {
+        var sumTxt = grantPreSerpuloSalvage(rec.awakener, 2.0, u.x, u.y);
+        // Rescued Pre-Serpulo escort pair joins the victor!
+        spawnGateBeacon(null, rec.awakener, u.x - 40, u.y, 90, null, 60, "warden");
+        spawnGateBeacon(null, rec.awakener, u.x + 40, u.y, 90, null, 50, "mender");
+        if (!Vars.headless && Vars.player != null && Vars.player.team() === rec.awakener) {
+            showArchivalBanner(
+                "// CORRUPTED GUARDIAN NEUTRALIZED",
+                "2x Pre-Serpulo Salvage (" + sumTxt + ", & more) + rescued Warden & Mender transferred!",
+                COL_ANCIENT_GOLD,
+                8.5
+            );
+        }
+        Log.info("[Apex Reaper] Rogue Corrupted Sovereign defeated — 2x salvage & escorts awarded to team " + rec.awakener);
+    }
+}));
+
 // Power-proximity awakening for dormant Team.derelict Ancient Beacons
 // (Runs in Trigger.update because Mindustry skips Building.updateTile on Team.derelict)
 var _v22511DerelictTick = 0;
@@ -12965,6 +13291,7 @@ Events.run(Trigger.update, function() {
                 }
             }
             Log.info("[Apex Reaper] Derelict Ancient Beacon at (" + tx0 + ", " + ty0 + ") awakened by team " + awakener);
+            triggerSecretBeaconAwakening(b, awakener);
         }
     }
 });
@@ -12979,7 +13306,8 @@ var derelictDiscovery = {
     bannerTimer: 0,
     bannerDuration: 7.5,
     bannerHeader: "",
-    bannerSub: ""
+    bannerSub: "",
+    bannerAccent: COL_ANCIENT_GOLD
 };
 var _v2260DerelictHudAdded = false;
 
@@ -12990,6 +13318,8 @@ function resetDerelictDiscovery() {
     derelictDiscovery.bannerTimer = 0;
     derelictDiscovery.bannerHeader = "";
     derelictDiscovery.bannerSub = "";
+    derelictDiscovery.bannerAccent = COL_ANCIENT_GOLD;
+    resetRogueAwakeningState();
 }
 
 function compassBearingLabel(dx, dy) {
@@ -13035,9 +13365,12 @@ function triggerDerelictDiscoveryIntercept() {
     derelictDiscovery.cachedBeacon = beacon;
     var distTiles = Math.max(1, Math.round(Mathf.dst(rx, ry, beacon.x, beacon.y) / Vars.tilesize));
     var dir = compassBearingLabel(beacon.x - rx, beacon.y - ry);
-    derelictDiscovery.bannerHeader = "// SIGNAL INTERCEPT  •  UNIDENTIFIED PRE-SERPULO CARRIER (" + distTiles + "t " + dir + ")";
-    derelictDiscovery.bannerSub = "Dormant Ancient Beacon detected in sector. Route >=1,800/s power nearby to awaken.";
-    derelictDiscovery.bannerTimer = derelictDiscovery.bannerDuration;
+    showArchivalBanner(
+        "// SIGNAL INTERCEPT  •  UNIDENTIFIED PRE-SERPULO CARRIER (" + distTiles + "t " + dir + ")",
+        "Dormant Ancient Beacon detected in sector. Route >=1,800/s power nearby to awaken.",
+        COL_ANCIENT_GOLD,
+        7.5
+    );
 
     try {
         if (beaconPoweredPingSfx !== Sounds.none && Core.camera != null && Core.camera.position != null) {
@@ -13081,6 +13414,7 @@ Events.on(ClientLoadEvent, cons(function() {
                 var w = Core.graphics.getWidth();
                 var h = Core.graphics.getHeight();
                 var t = Time.time;
+                var compact = w < 760;
 
                 // 1) Refresh cached dormant Derelict Beacon every ~0.5s (30 ticks)
                 var b = derelictDiscovery.cachedBeacon;
@@ -13097,7 +13431,49 @@ Events.on(ClientLoadEvent, cons(function() {
                     }
                 }
 
-                // 2) Brief fading Archival Radio Intercept Banner (top-center, non-blocking)
+                // 1b) Live Top-Center Boss Health Bar while a Rogue Corrupted Sovereign is active!
+                var rogueRec = findActiveRogueSovereign();
+                if (rogueRec != null && rogueRec.unit != null) {
+                    var ru = rogueRec.unit;
+                    var hpPct = Mathf.clamp(ru.health / Math.max(1, ru.maxHealth), 0, 1);
+                    var shPct = Mathf.clamp(ru.shield / Math.max(1, rogueRec.maxShield || 16000), 0, 1);
+                    var bossW = Math.min(w - 48, compact ? 320 : 480);
+                    var bossH = 14;
+                    var bossX = w * 0.5;
+                    var bossY = h - (compact ? 64 : 72);
+
+                    Draw.color(Color.valueOf("0c0710"), 0.84);
+                    Fill.rect(bossX, bossY, bossW + 10, bossH + 22);
+                    Draw.color(COL_CRIMSON, 0.85);
+                    Lines.stroke(1.4);
+                    Lines.rect(bossX - bossW * 0.5 - 5, bossY - bossH * 0.5 - 6, bossW + 10, bossH + 22);
+                    // HP bar background + Crimson HP fill + Gold Shield overlay strip
+                    Draw.color(Color.valueOf("221118"), 0.95);
+                    Fill.rect(bossX, bossY - 4, bossW, bossH);
+                    if (hpPct > 0.001) {
+                        Draw.color(COL_CRIMSON, 0.95);
+                        Fill.rect(bossX - bossW * 0.5 + bossW * hpPct * 0.5, bossY - 4, bossW * hpPct, bossH);
+                    }
+                    if (shPct > 0.001) {
+                        Draw.color(COL_ANCIENT_GOLD, 0.90);
+                        Fill.rect(bossX - bossW * 0.5 + bossW * shPct * 0.5, bossY - 4 + bossH * 0.35, bossW * shPct, 3.2);
+                    }
+                    var bossFont = Fonts.outline;
+                    if (bossFont != null) {
+                        try {
+                            var bsx = bossFont.getData().scaleX;
+                            var bsy = bossFont.getData().scaleY;
+                            bossFont.getData().setScale(compact ? 0.68 : 0.78);
+                            bossFont.setColor(COL_CRIMSON.r, COL_CRIMSON.g, COL_CRIMSON.b, 0.96);
+                            bossFont.draw("CORRUPTED PRE-SERPULO GUARDIAN  •  " + Math.ceil(ru.health) + " HP", bossX, bossY + 14, 0, Align.center, false);
+                            bossFont.getData().setScale(bsx, bsy);
+                            bossFont.setColor(Color.white);
+                        } catch (bErr) {}
+                    }
+                    Draw.reset();
+                }
+
+                // 2) Brief fading Archival Radio Intercept / Awakening Banner (top-center, non-blocking)
                 if (derelictDiscovery.bannerTimer > 0) {
                     if (!Vars.state.isPaused()) {
                         derelictDiscovery.bannerTimer = Math.max(0, derelictDiscovery.bannerTimer - dt);
@@ -13107,19 +13483,19 @@ Events.on(ClientLoadEvent, cons(function() {
                     var fadeOut = Mathf.clamp(derelictDiscovery.bannerTimer / 1.15, 0, 1);
                     var ba = Math.min(fadeIn, fadeOut);
                     if (ba > 0.01) {
-                        var compact = w < 760;
-                        var bw = Math.min(w - 36, compact ? 420 : 590);
+                        var accent = derelictDiscovery.bannerAccent || COL_ANCIENT_GOLD;
+                        var bw = Math.min(w - 36, compact ? 420 : 610);
                         var bh = compact ? 48 : 54;
                         var bx = w * 0.5;
-                        var by = h - (compact ? 94 : 108);
+                        var by = h - (rogueRec != null ? (compact ? 124 : 138) : (compact ? 94 : 108));
 
-                        Draw.color(Color.valueOf("0c0e14"), 0.78 * ba);
+                        Draw.color(Color.valueOf("0c0e14"), 0.80 * ba);
                         Fill.rect(bx, by, bw, bh);
-                        Draw.color(COL_ANCIENT_GOLD, 0.72 * ba);
+                        Draw.color(accent, 0.76 * ba);
                         Lines.stroke(1.5);
                         Lines.line(bx - bw * 0.5, by + bh * 0.5, bx + bw * 0.5, by + bh * 0.5);
                         Lines.line(bx - bw * 0.5, by - bh * 0.5, bx + bw * 0.5, by - bh * 0.5);
-                        Draw.color(COL_ANCIENT_ORANGE, 0.90 * ba);
+                        Draw.color(accent, 0.92 * ba);
                         Fill.rect(bx - bw * 0.5 + 2.5, by, 4, bh);
                         Fill.rect(bx + bw * 0.5 - 2.5, by, 4, bh);
 
@@ -13128,11 +13504,11 @@ Events.on(ClientLoadEvent, cons(function() {
                             try {
                                 var prevSclX = bFont.getData().scaleX;
                                 var prevSclY = bFont.getData().scaleY;
-                                bFont.getData().setScale(compact ? 0.76 : 0.90);
-                                bFont.setColor(COL_ANCIENT_GOLD.r, COL_ANCIENT_GOLD.g, COL_ANCIENT_GOLD.b, 0.95 * ba);
+                                bFont.getData().setScale(compact ? 0.74 : 0.88);
+                                bFont.setColor(accent.r, accent.g, accent.b, 0.96 * ba);
                                 bFont.draw(derelictDiscovery.bannerHeader, bx, by + (compact ? 14 : 16), 0, Align.center, false);
-                                bFont.getData().setScale(compact ? 0.68 : 0.80);
-                                bFont.setColor(0.84, 0.86, 0.90, 0.88 * ba);
+                                bFont.getData().setScale(compact ? 0.66 : 0.78);
+                                bFont.setColor(0.86, 0.88, 0.92, 0.90 * ba);
                                 bFont.draw(derelictDiscovery.bannerSub, bx, by - (compact ? 4 : 5), 0, Align.center, false);
                                 bFont.getData().setScale(prevSclX, prevSclY);
                                 bFont.setColor(Color.white);

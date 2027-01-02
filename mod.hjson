@@ -7,5 +7,5 @@ Adds the Apex Reaper siege turret, the Ancient Beacon recall structure, the Anci
 
 Relics of an unnamed pre-Serpulo civilization occasionally turn up across uncharted sectors, left behind long before the current wars began.
 '''
-version: "2.27.0"
+version: "2.28.0"
 minGameVersion: "136"

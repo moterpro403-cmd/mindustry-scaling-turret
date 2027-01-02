@@ -386,3 +386,16 @@ Changes:
 - **3D Void Corrosion DoT (`drawVoidCorrosionAt`, `voidApplyEffect`, `voidPulseEffect`, `voidTickEffect`, `reaperVoidPulseEffect`, `reaperVoidTickEffect`)**:
   - Targets afflicted with Void Corrosion now display a depth-sorted tilted **3D Armillary Orbit Ring** (dim back arc passing behind the target, bright specular front arc sweeping across the front), **3D orbiting faceted crystal shards** with perspective scaling, a hovering translucent **3D spinning Void Octahedron crown** (at 2+ stacks), and an unmistakable **3D Dual-Gyro Execute-Ready Lock-On Prism** with a floating crimson 3D diamond reticle when in Execute range.
   - Periodic DoT ticks emit spiraling **3D tumbling crystal embers**, and periodic pulses radiate ascending **3D harmonic rings + 3D spiral energy filaments**.
+
+Apex Reaper v2.28.0 - Secret Beacon Awakening Events & Real CC0 Sovereign Soundscape
+
+Changes:
+- **Secret Wild Derelict Beacon Awakening Events**: Awakening a dormant wild `Team.derelict` Ancient Beacon via power proximity now triggers one of three high-stakes archival events:
+  - **Pre-Serpulo Stasis Salvage Vault (50%)**: Unseals buried stasis caches and transfers a rare resource windfall straight to your Core (automatically adapts to Vanilla endgame items on Serpulo/Erekir or New Horizon items on Midantha).
+  - **Dormant Escort Reserve (25%)**: Buried hangars activate and immediately warp in `2 Ancient Wardens` and `1 Relic Mender` under your command.
+  - **Rogue Corrupted Sovereign Defense Test (25%)**: Triggers an ominous 5-second crimson 3D subspace rift and spawns a hostile **Corrupted Pre-Serpulo Guardian** (`95,000 HP`, `16,000` shield, fair boss damage, crimson glitch lightning, tilted 3D crimson containment ring, and a live top-center boss health bar). Unlike a player Sovereign, it does not warp-escape on defeat — destroying it triggers a massive 3D collapse and awards **2x Pre-Serpulo Salvage** plus a rescued **Ancient Warden + Relic Mender** escort pair.
+- **Curated Real CC0 Ancient Sovereign Soundscape** (5 auditioned studio CC0-1.0 `.ogg` recordings — zero synthesized audio):
+  - `sounds/sovereign-grav-hum.ogg`: Deep, silky low-frequency gravitational/engine hum that fades in smoothly when the camera hovers near or over an Ancient Sovereign and swells gently while moving or firing.
+  - `sounds/sovereign-lance-charge.ogg` & `sounds/sovereign-lance-fire.ogg`: Authentic sci-fi energy swell and heavy rail-lance discharge polish for the Sovereign's main lances.
+  - `sounds/sovereign-rogue-alarm.ogg`: Deep ominous monolith warning drone for Rogue Corrupted Sovereign defense tests.
+  - `sounds/sovereign-salvage-chime.ogg`: Resonant crystalline vault unlock chime for Pre-Serpulo Salvage & Dormant Escort discoveries.
