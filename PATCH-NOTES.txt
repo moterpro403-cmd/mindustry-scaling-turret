@@ -438,5 +438,13 @@ Changes:
 - **Fixed Android Interpreter Fallback & Closure Crash (`TypeError: Cannot find function getText in object Button`)**: Previously, the oversized `ancientSovereign.draw` method exceeded Rhino `Codegen`'s 32 KB JVM jump-offset limit (`ClassFileFormatException: Program too complex: too big jump offset`), forcing Android Mindustry to fall back to `rhino.Interpreter` (`opt = -1`), which caused slow loading and triggered an `Anuken/rhino` interpreter scoping bug where the Beacon Console's `"Mender"` tab button (`var btn`) overwrote the Warp HUD button (`var btn`). Every module now compiles cleanly under `Codegen` (`opt = 0`) in ~100–200 ms.
 - **Defensive Hardening**: Renamed `btn` variables to distinct `tabBtn` / `warpHudBtn` with a safe `typeof warpHudBtn.getText === "function"` guard, and replaced the turning RCS angle-wrap `while` loop with bounded loop-free `Mathf.mod` + `isFinite` protection.
 
+Apex Reaper v2.30.0 - Emergency Low-HP 5-Mender Hyperjump Squadron
+
+Changes:
+- **Removed Passive Mender Spawns on Sovereign**: The Ancient Sovereign's Escort Bay no longer spawns Relic Menders passively while healthy (Wardens still deploy as escorts, and Relic Menders can still be built manually from the Ancient Beacon Fleet Console).
+- **Emergency 5-Mender Hyperjump Recall (`<= 40% HP`)**: When a friendly Ancient Sovereign drops to `40% HP` or lower (65s cooldown), it emits a mint-gold recall ping and calls in **5 Relic Menders** in a staggered 5-ship protective crescent via the 2-phase relativistic hyperjump (3D subspace apertures, cascading slip-arrows, Lorentz-stretched streak-in, and 820 wu mint-gold entry trails).
+- **Full-Heal Nanite Restoration Tethers & Outward Hyperjump**: All 5 emergency Menders hold tight formation around the moving Sovereign and project glowing mint-gold Nanite Restoration Tethers, restoring up to `17% max HP/sec` combined (`3.4%/s` per Mender + shield boost) to bring the Sovereign all the way back to **100% HP** in ~3.5–4 seconds. Once the Sovereign is fully healed, the squadron performs a synchronized outward hyperjump (`escortHyperjumpDepartFx`) back into hyperspace.
+
+
 
 

@@ -489,14 +489,83 @@ menderShieldPulse.display = false;
 relicMender.abilities.add(menderShieldPulse);
 modRefs.mender = relicMender;
 
-// --- 3. Ancient Sovereign Autonomous Escort Bay (Relativistic Hyperjump Deployment — 2 Wardens + 2 Relic Menders!) ---
+// --- 3. Ancient Sovereign Autonomous Escort Bay ---
+// - Maintains up to 2 Ancient Wardens via relativistic hyperjump.
+// - Relic Menders NO LONGER spawn passively: when the Sovereign drops to <= 40% HP,
+//   an Emergency 5-Mender Repair Squadron hyperjumps in staggered formation, projects
+//   high-output Nanite Restoration Tethers to heal the Sovereign back to 100% HP, and
+//   cleanly hyperjumps back into hyperspace once repairs are complete!
+var SOVEREIGN_EMERGENCY_HP_FRAC = 0.40;
+var SOVEREIGN_EMERGENCY_MENDER_COOLDOWN = 60 * 65; // 65s cooldown between emergency repair waves
+var EMERGENCY_MENDER_SLOTS = [
+    [   0, -174,  0,    0, -110], // Center stern anchor (arrives first)
+    [ -92, -146, 10,  -46,  -84], // Port stern flank
+    [  92, -146, 10,   46,  -84], // Starboard stern flank
+    [-142,  -72, 20,  -58,  -36], // Port mid flank
+    [ 142,  -72, 20,   58,  -36]  // Starboard mid flank
+];
+
 var sovereignEscortTimers = {};
 var pendingEscortJumps = [];
+var emergencyMenderLinks = {};
 var _escortJumpSeq = 1;
 Events.on(ResetEvent, cons(function() {
     sovereignEscortTimers = {};
     pendingEscortJumps = [];
+    emergencyMenderLinks = {};
     menderShieldPulse._next = {};
+}));
+
+// Crisp outward hyperjump departure effect when an emergency Relic Mender warps back into hyperspace!
+var escortHyperjumpDepartFx = new Effect(56, 1600, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var rot = e.rotation;
+    var col = e.color != null ? e.color : COL_MENDER_MINT;
+    var ux = Angles.trnsx(rot, 1);
+    var uy = Angles.trnsy(rot, 1);
+    var ease = Interp.pow3In.apply(fin);
+    var dist = 460.0 * ease;
+    var gx = e.x + ux * dist;
+    var gy = e.y + uy * dist;
+
+    e.scaled(16, cons(function(f) {
+        drawEndFlash(f.x, f.y, 0.58, col, f.fin(), f.fout());
+    }));
+
+    Draw.z(Layer.effect + 0.04);
+    Draw.blend(Blending.additive);
+    // 3D subspace departure aperture collapsing cleanly at launch point
+    var ringR = (26.0 + 38.0 * Interp.pow2Out.apply(fin)) * fout;
+    if (typeof draw3DRing === "function" && ringR > 2.0) {
+        draw3DRing(e.x, e.y, ringR, 18, 1.05, 0.25 * fin, (rot * Math.PI / 180) - fin * 1.8, 240, 0, 2.4 * fout, col, COL_VOID_DARK, 0.85 * fout, 3, 0);
+    }
+    // Forward relativistic departure lance streak
+    var streakLen = (140 + 520 * ease) * fout;
+    Draw.color(COL_ANCIENT_GOLD, 0.48 * fout);
+    Drawf.tri(e.x, e.y, 11.0 * fout, streakLen * 1.12, rot);
+    Draw.color(col, 0.86 * fout);
+    Drawf.tri(e.x, e.y, 7.2 * fout, streakLen, rot);
+    Draw.color(Color.white, 0.94 * fout);
+    Drawf.tri(e.x, e.y, 3.2 * fout, streakLen * 0.78, rot);
+
+    // Lorentz-stretched ghost silhouette streaking away into hyperspace
+    if (e.data != null && e.data.fullIcon != null && fin < 0.78) {
+        var reg = e.data.fullIcon;
+        if (reg.found && reg.found() && reg.width > 0 && reg.height > 0) {
+            var gf = 1.0 - (fin / 0.78);
+            var squishX = 1.0 - 0.34 * (1.0 - gf);
+            var stretchY = 1.0 + 2.6 * (1.0 - gf);
+            Draw.z(Layer.flyingUnit + 0.07);
+            Tmp.c1.set(col).lerp(Color.white, 0.6);
+            Tmp.c1.a = gf * 0.85;
+            Draw.color(Tmp.c1);
+            Draw.rect(reg, gx, gy, reg.width * Draw.scl * squishX, reg.height * Draw.scl * stretchY, rot - 90);
+        }
+    }
+    Draw.blend();
+    Drawf.light(e.x, e.y, 95 * fout, col, 0.75 * fout);
+    Draw.reset();
 }));
 
 function countPendingEscortJumps(carrier, uType) {
@@ -508,7 +577,19 @@ function countPendingEscortJumps(carrier, uType) {
     return cnt;
 }
 
-function queueEscortHyperjump(carrier, uType, offX, offY, col) {
+function countActiveEmergencyMenders(carrier) {
+    var cnt = countPendingEscortJumps(carrier, relicMender);
+    for (var mk in emergencyMenderLinks) {
+        if (!Object.prototype.hasOwnProperty.call(emergencyMenderLinks, mk)) continue;
+        var link = emergencyMenderLinks[mk];
+        if (link && link.carrier === carrier && link.unit != null && !link.unit.dead && link.unit.isAdded()) {
+            cnt++;
+        }
+    }
+    return cnt;
+}
+
+function queueEscortHyperjump(carrier, uType, offX, offY, col, delayTicks, isEmergency, slotIdx) {
     if (carrier == null || carrier.dead || uType == null) return;
     var rot = carrier.rotation - 90;
     var tx = carrier.x + Angles.trnsx(rot, offX, offY);
@@ -523,20 +604,166 @@ function queueEscortHyperjump(carrier, uType, offX, offY, col) {
         y: ty,
         rot: carrier.rotation,
         color: col || COL_ANCIENT_GOLD,
+        delay: delayTicks || 0,
+        chargePlayed: false,
         time: 0,
         duration: 72, // 1.2s subspace slip-corridor + relativistic ghost streak-in!
+        isEmergency: !!isEmergency,
+        slotIdx: slotIdx != null ? slotIdx : 0,
         seed: (_escortJumpSeq++) * 37
     };
     pendingEscortJumps.push(jp);
-    if (!Vars.headless) {
+    if (!Vars.headless && jp.delay <= 0) {
+        jp.chargePlayed = true;
         var pitch = (uType === relicMender) ? 1.62 : 1.44;
         playBeaconSfx(sovereignLanceChargeSfx, tx, ty, pitch, 0.24, 640);
     }
 }
 
+function updateEmergencyMenders(dt) {
+    for (var mk in emergencyMenderLinks) {
+        if (!Object.prototype.hasOwnProperty.call(emergencyMenderLinks, mk)) continue;
+        var link = emergencyMenderLinks[mk];
+        if (!link || link.unit == null || link.unit.dead || !link.unit.isAdded()) {
+            delete emergencyMenderLinks[mk];
+            continue;
+        }
+        var m = link.unit;
+        var c = link.carrier;
+        link.age += dt;
+
+        // If Sovereign died/vanished or max operational window elapsed, hyperjump back out cleanly
+        var carrierAlive = (c != null && !c.dead && c.isAdded());
+        if (!carrierAlive || link.age >= link.maxLife) {
+            delete emergencyMenderLinks[mk];
+            if (!Vars.headless) {
+                escortHyperjumpDepartFx.at(m.x, m.y, m.rotation, COL_MENDER_MINT, relicMender);
+                playBeaconSfx(sovereignLanceFireSfx, m.x, m.y, 1.72, 0.20, 620);
+            }
+            if (!Vars.net.client()) {
+                try { m.remove(); } catch (remErr) {}
+            }
+            continue;
+        }
+
+        // Keep tight protective repair formation around the moving Sovereign
+        var slot = EMERGENCY_MENDER_SLOTS[link.slotIdx % EMERGENCY_MENDER_SLOTS.length];
+        var cRot = c.rotation - 90;
+        var orbitWobble = Math.sin(Time.time * 0.045 + link.slotIdx * 1.3) * 10.0;
+        var goalX = c.x + Angles.trnsx(cRot, slot[0] + orbitWobble, slot[1]);
+        var goalY = c.y + Angles.trnsy(cRot, slot[0] + orbitWobble, slot[1]);
+        var dx = goalX - m.x;
+        var dy = goalY - m.y;
+        var dstGoal = Math.sqrt(dx * dx + dy * dy);
+        if (dstGoal > 12.0 && m.vel != null) {
+            var pull = Math.min(4.8, dstGoal * 0.065);
+            var ang = Angles.angle(m.x, m.y, goalX, goalY);
+            m.vel.x = Mathf.lerp(m.vel.x, Angles.trnsx(ang, pull), 0.14);
+            m.vel.y = Mathf.lerp(m.vel.y, Angles.trnsy(ang, pull), 0.14);
+        }
+        // Face the Sovereign while channeling emergency nanite restoration
+        var faceAng = Angles.angle(m.x, m.y, c.x, c.y);
+        m.rotation = Angles.moveToward(m.rotation, faceAng, 6.0 * dt);
+
+        // High-output Emergency Full-Heal Nanite Tether (~3.4% maxHP/s per Mender -> ~17%/s with all 5!)
+        var distToCarrier = Mathf.dst(m.x, m.y, c.x, c.y);
+        link.healing = false;
+        if (distToCarrier <= 340.0) {
+            var needsHp = c.health < c.maxHealth * 0.999;
+            if (needsHp) {
+                link.healing = true;
+                link.fullHold = 0;
+                if (!Vars.net.client()) {
+                    var healAmt = (c.maxHealth * 0.034) * (dt / 60.0);
+                    c.heal(healAmt);
+                    if (c.health > c.maxHealth) c.health = c.maxHealth;
+                    // Also reinforce Adaptive Shield slightly while patching hull
+                    var maxSh = Math.max(260000, c.maxHealth * 0.42);
+                    if (c.shield < maxSh) {
+                        c.shield = Math.min(maxSh, c.shield + 3500.0 * (dt / 60.0));
+                    }
+                }
+            } else {
+                // Sovereign is fully healed! Hold briefly for shield polish, then warp out staggered
+                link.healing = (link.fullHold < 90);
+                link.fullHold += dt;
+                var departAt = 125 + link.slotIdx * 9;
+                if (link.fullHold >= departAt) {
+                    delete emergencyMenderLinks[mk];
+                    if (!Vars.headless) {
+                        escortHyperjumpDepartFx.at(m.x, m.y, c.rotation, COL_MENDER_MINT, relicMender);
+                        playBeaconSfx(sovereignLanceFireSfx, m.x, m.y, 1.72, 0.22, 660);
+                        playBeaconSfx(beaconPoweredArcSfx, m.x, m.y, 1.32, 0.18, 560);
+                    }
+                    if (!Vars.net.client()) {
+                        try { m.remove(); } catch (remErr2) {}
+                    }
+                }
+            }
+        }
+    }
+}
+
+function drawEmergencyMenders() {
+    if (Vars.headless) return;
+    var t = Time.time;
+    var hasAny = false;
+    for (var mk in emergencyMenderLinks) {
+        if (!Object.prototype.hasOwnProperty.call(emergencyMenderLinks, mk)) continue;
+        var link = emergencyMenderLinks[mk];
+        if (!link || !link.healing || link.unit == null || link.unit.dead || link.carrier == null || link.carrier.dead) continue;
+        if (!hasAny) {
+            Draw.z(Layer.flyingUnit + 0.065);
+            Draw.blend(Blending.additive);
+            hasAny = true;
+        }
+        var m = link.unit;
+        var c = link.carrier;
+        var slot = EMERGENCY_MENDER_SLOTS[link.slotIdx % EMERGENCY_MENDER_SLOTS.length];
+        var cRot = c.rotation - 90;
+        var tx = c.x + Angles.trnsx(cRot, slot[3], slot[4]);
+        var ty = c.y + Angles.trnsy(cRot, slot[3], slot[4]);
+        var bAng = Angles.angle(m.x, m.y, tx, ty);
+        var pulse = 0.65 + 0.35 * Mathf.sin(t * 0.14 + link.slotIdx * 1.1);
+
+        // Dual-layer mint-gold emergency nanite tether beam
+        Draw.color(COL_MENDER_MINT, 0.42 * pulse);
+        Lines.stroke(4.2 * pulse);
+        Lines.line(m.x, m.y, tx, ty);
+        Draw.color(COL_ANCIENT_GOLD, 0.65 * pulse);
+        Lines.stroke(2.0 * pulse);
+        Lines.line(m.x, m.y, tx, ty);
+        Draw.color(Color.white, 0.92 * pulse);
+        Lines.stroke(0.95);
+        Lines.line(m.x, m.y, tx, ty);
+
+        // Traveling nanite restoration bead sliding from Mender -> Sovereign hull
+        var prog = ((t * 0.045 + link.slotIdx * 0.2) % 1.0);
+        var px = Mathf.lerp(m.x, tx, prog);
+        var py = Mathf.lerp(m.y, ty, prog);
+        Draw.color(Color.white, 0.95);
+        Fill.poly(px, py, 4, 2.4 + 0.8 * pulse, bAng + 45);
+
+        // Hexagonal mint repair flare on the Sovereign hull
+        Tmp.c2.set(COL_MENDER_MINT);
+        Tmp.c2.a = 0.48 * pulse;
+        Fill.light(tx, ty, 12, 13.0 + 4.0 * pulse, Tmp.c2, Color.clear);
+        Draw.color(COL_MENDER_MINT, 0.78 * pulse);
+        Lines.stroke(1.3);
+        Lines.poly(tx, ty, 6, 6.5 + 3.0 * pulse, t * 1.4 + link.slotIdx * 30);
+    }
+    if (hasAny) {
+        Draw.blend();
+        Draw.reset();
+    }
+}
+
 Events.run(Trigger.update, function() {
-    if (!Vars.state.isPlaying() || pendingEscortJumps.length === 0) return;
+    if (!Vars.state.isPlaying()) return;
     var dt = Time.delta;
+    updateEmergencyMenders(dt);
+    if (pendingEscortJumps.length === 0) return;
+
     for (var i = pendingEscortJumps.length - 1; i >= 0; i--) {
         var jp = pendingEscortJumps[i];
         if (!jp || jp.team == null || jp.unitType == null) {
@@ -550,6 +777,15 @@ Events.run(Trigger.update, function() {
             jp.y = jp.carrier.y + Angles.trnsy(cRot, jp.offX, jp.offY);
             jp.rot = jp.carrier.rotation;
         }
+        if (jp.delay > 0) {
+            jp.delay -= dt;
+            if (jp.delay <= 0 && !jp.chargePlayed && !Vars.headless) {
+                jp.chargePlayed = true;
+                var pitchD = (jp.unitType === relicMender) ? 1.62 : 1.44;
+                playBeaconSfx(sovereignLanceChargeSfx, jp.x, jp.y, pitchD, 0.22, 640);
+            }
+            continue;
+        }
         jp.time += dt;
         if (jp.time >= jp.duration) {
             pendingEscortJumps.splice(i, 1);
@@ -562,6 +798,17 @@ Events.run(Trigger.update, function() {
                     spawned.vel.trns(jp.rot, 4.4);
                 }
                 spawned.add();
+                if (jp.isEmergency && jp.unitType === relicMender && jp.carrier != null) {
+                    emergencyMenderLinks[String(spawned.id)] = {
+                        unit: spawned,
+                        carrier: jp.carrier,
+                        slotIdx: jp.slotIdx || 0,
+                        fullHold: 0,
+                        age: 0,
+                        maxLife: 60 * 35,
+                        healing: true
+                    };
+                }
                 Events.fire(new UnitCreateEvent(spawned, null));
                 if (!Vars.headless) {
                     escortHyperjumpArrivalFx.at(jp.x, jp.y, jp.rot, jp.color, jp.unitType);
@@ -579,10 +826,12 @@ Events.run(Trigger.update, function() {
 });
 
 Events.run(Trigger.draw, function() {
-    if (Vars.headless || !Vars.state.isPlaying() || pendingEscortJumps.length === 0) return;
+    if (Vars.headless || !Vars.state.isPlaying()) return;
+    drawEmergencyMenders();
+    if (pendingEscortJumps.length === 0) return;
     for (var i = 0; i < pendingEscortJumps.length; i++) {
         var jp = pendingEscortJumps[i];
-        if (!jp) continue;
+        if (!jp || jp.delay > 0) continue;
         var fin = Mathf.clamp(jp.time / jp.duration, 0, 1);
         drawEscortHyperjumpInbound(jp.x, jp.y, jp.rot, fin, jp.color, jp.unitType, jp.seed, true);
     }
@@ -595,13 +844,14 @@ var sovereignEscortBayAbility = extend(Ability, {
         var k = String(unit.id);
         var rec = sovereignEscortTimers[k];
         if (!rec) {
-            rec = { wardenTimer: 60 * 14, menderTimer: 60 * 8 };
+            rec = { wardenTimer: 60 * 14, emergencyMenderCd: 0 };
             sovereignEscortTimers[k] = rec;
         }
         var dt = Time.delta;
         rec.wardenTimer -= dt;
-        rec.menderTimer -= dt;
+        if (rec.emergencyMenderCd > 0) rec.emergencyMenderCd -= dt;
 
+        // Autonomous Ancient Warden Escort Deployment (up to 2)
         if (rec.wardenTimer <= 0) {
             rec.wardenTimer = 60 * 36;
             if (Units.canCreate(unit.team, ancientWarden)) {
@@ -611,21 +861,28 @@ var sovereignEscortBayAbility = extend(Ability, {
                 }));
                 if (nearW < 2) {
                     var side = nearW % 2 === 0 ? -1 : 1;
-                    queueEscortHyperjump(unit, ancientWarden, side * 112, -52, COL_ANCIENT_GOLD);
+                    queueEscortHyperjump(unit, ancientWarden, side * 112, -52, COL_ANCIENT_GOLD, 0, false, nearW);
                 }
             }
         }
 
-        if (rec.menderTimer <= 0) {
-            rec.menderTimer = 60 * 26;
-            if (Units.canCreate(unit.team, relicMender)) {
-                var nearM = countPendingEscortJumps(unit, relicMender);
-                Units.nearby(unit.team, unit.x, unit.y, 380, cons(function(u) {
-                    if (u != null && !u.dead && u.type === relicMender) nearM++;
-                }));
-                if (nearM < 2) {
-                    var mSide = nearM % 2 === 0 ? -1 : 1;
-                    queueEscortHyperjump(unit, relicMender, mSide * 64, -150, COL_MENDER_MINT);
+        // Emergency Low-HP 5-Mender Hyperjump Squadron (ONLY triggers when Sovereign drops <= 40% HP!)
+        if (rec.emergencyMenderCd <= 0 && unit.maxHealth > 0 && unit.health > 0 &&
+            unit.health <= unit.maxHealth * SOVEREIGN_EMERGENCY_HP_FRAC) {
+            var activeM = countActiveEmergencyMenders(unit);
+            if (activeM < 5 && Units.canCreate(unit.team, relicMender)) {
+                rec.emergencyMenderCd = SOVEREIGN_EMERGENCY_MENDER_COOLDOWN;
+                var toSpawn = 5 - activeM;
+                for (var si = 0; si < toSpawn && si < EMERGENCY_MENDER_SLOTS.length; si++) {
+                    var sl = EMERGENCY_MENDER_SLOTS[si];
+                    queueEscortHyperjump(unit, relicMender, sl[0], sl[1], COL_MENDER_MINT, sl[2], true, si);
+                }
+                if (!Vars.headless) {
+                    beaconHarmonicPingFx.at(unit.x, unit.y, 0, COL_MENDER_MINT);
+                    playBeaconSfx(sovereignSalvageChimeSfx, unit.x, unit.y, 1.15, 0.45, 780);
+                    if (Vars.player != null && Vars.player.team() === unit.team && Vars.ui != null) {
+                        Vars.ui.showInfoToast("[#84f491]Ancient Sovereign hull critical — 5 Relic Menders jumping in!", 3.5);
+                    }
                 }
             }
         }
