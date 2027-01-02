@@ -1,4 +1,4 @@
-// Apex Reaper v2.25.1 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.25.2 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -9816,36 +9816,66 @@ sovereignJumpInFx = withGrandeur(sovereignJumpInFx, 95, 5000, function(e) {
     grandBlast(e.x, e.y, 640 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
 });
 
-// Sovereign's 3-phase Death Supernova: implosion -> blinding star-cross -> twin shockwave cataclysm
-var sovereignSupernovaFx = new Effect(160, 5000, guardedFx(function(e) {
-    var fin = e.fin();
-    if (fin < 0.16) {
-        var k = fin / 0.16;
-        gateBloom(e.x, e.y, 380 * GRANDEUR * (1.2 - 0.7 * k), COL_VOID_BRIGHT, 0.5 + 0.5 * k);
-        drawArcRing(e.x, e.y, 460 * GRANDEUR * (1 - k) + 30, 6, 40, k * 160, 8 * k, COL_ANCIENT_GOLD, 0.95);
-        Draw.z(Layer.effect);
-        Draw.color(Color.black);
-        Fill.circle(e.x, e.y, 120 * GRANDEUR * k);
-        starFlare(e.x, e.y, 320 * GRANDEUR * k, 32 * GRANDEUR * k, k * 60, Color.white, k);
-        return;
-    }
-    var p = (fin - 0.16) / 0.84, q = 1 - p;
-    if (p < 0.14) {
-        var fl = 1 - p / 0.14;
-        starFlare(e.x, e.y, 1100 * GRANDEUR * fl, 90 * GRANDEUR * fl, 0, Color.white, fl);
-    }
-    grandBlast(e.x, e.y, 820 * GRANDEUR, p, e.id, COL_ANCIENT_GOLD);
-    if (p > 0.18) grandBlast(e.x, e.y, 580 * GRANDEUR, (p - 0.18) / 0.82, e.id + 31, COL_VOID_BRIGHT);
+// Emergency hyperspace escape grandeur layer (complements sovereignEscapeJumpFx — no death explosion!)
+var sovereignEscapeGrandeurFx = new Effect(95, 5000, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var rot = e.rotation;
+    var grow = Interp.pow3Out.apply(fin);
+    var slipDist = 1150 * GRANDEUR;
+    var ux = Angles.trnsx(rot, 1), uy = Angles.trnsy(rot, 1);
+
+    // 1) Emergency warp-gate aperture opening ahead of the retreating ship
+    var gateX = e.x + ux * 180, gateY = e.y + uy * 180;
+    gateBloom(e.x, e.y, 210 * GRANDEUR * fout, COL_VOID_BRIGHT, fout * 0.72);
+    gateBloom(gateX, gateY, (160 + 200 * grow) * GRANDEUR, COL_ANCIENT_GOLD, fout * fout * 0.88);
+    drawArcRing(gateX, gateY, (90 + 230 * grow) * GRANDEUR, 6, 36, rot + fin * 140, 7.5 * fout, COL_ANCIENT_GOLD, fout);
+    drawArcRing(gateX, gateY, (60 + 165 * grow) * GRANDEUR, 3, 72, rot - fin * 180, 5.0 * fout, COL_VOID_BRIGHT, fout);
+
+    // 2) Directional hyperspace departure corridor & slipstream wake shooting off-screen
+    var endX = e.x + ux * slipDist, endY = e.y + uy * slipDist;
     Draw.z(Layer.effect);
-    Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 140 * GRANDEUR * q * q);
-    Draw.color(Color.white, q);
-    Lines.stroke(5 * q);
-    Lines.circle(e.x, e.y, 146 * GRANDEUR * q * q);
+    Draw.blend(Blending.additive);
+    Draw.color(COL_VOID_BRIGHT, 0.55 * fout);
+    Lines.stroke(86 * fout * fout * GRANDEUR);
+    Lines.line(e.x, e.y, endX, endY);
+    Draw.color(COL_ANCIENT_GOLD, 0.82 * fout);
+    Lines.stroke(34 * fout * fout * GRANDEUR);
+    Lines.line(e.x, e.y, endX, endY);
+    Draw.color(Color.white, fout);
+    Lines.stroke(11 * fout * GRANDEUR);
+    Lines.line(e.x, e.y, endX, endY);
+
+    // 3) 4 expanding Mach warp-rings left behind along the escape vector
+    for (var r = 0; r < 4; r++) {
+        var rd = (140 + r * 220) * GRANDEUR;
+        var rx = e.x + ux * rd, ry = e.y + uy * rd;
+        var rRad = (42 + r * 18 + 90 * grow) * GRANDEUR;
+        Draw.color(r % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, fout * 0.82);
+        Lines.stroke(5.5 * fout);
+        Lines.lineAngleCenter(rx, ry, rot + 90, rRad * 1.9);
+    }
+
+    // 4) Stretched hyperspace star-streaks racing down the escape corridor
+    for (var i = 0; i < 14; i++) {
+        var prog = ((i / 14) + fin * 1.55) % 1.0;
+        var side = ((i * 43 % 13) - 6) * 18 * fout * GRANDEUR;
+        var sx = Mathf.lerp(e.x, endX, prog) + Angles.trnsx(rot + 90, side);
+        var sy = Mathf.lerp(e.y, endY, prog) + Angles.trnsy(rot + 90, side);
+        drawDiamondSpark(sx, sy, 6 * fout * GRANDEUR, 54 * fout * GRANDEUR, rot, i % 2 === 0 ? Color.white : COL_ANCIENT_GOLD, fout * 0.9);
+    }
+    Draw.blend();
+
+    // 5) Star-flare flash + spatial lightning snap as the rift seals shut behind it
+    starFlare(gateX, gateY, 340 * fout * GRANDEUR, 28 * fout * GRANDEUR, rot, COL_ANCIENT_GOLD, fout);
+    if (fin < 0.65) {
+        grandBolt(e.x, e.y, endX, endY, e.id + Math.floor(Time.time / 3) * 9, 64 * fout * GRANDEUR, 6 * fout, COL_VOID_BRIGHT);
+    }
+    Draw.color(Color.black, 0.85 * fout);
+    Drawf.tri(gateX, gateY, 34 * fout * GRANDEUR, 160 * fout * GRANDEUR, rot + 90);
+    Drawf.tri(gateX, gateY, 34 * fout * GRANDEUR, 160 * fout * GRANDEUR, rot - 90);
 }));
 
 Events.on(UnitDestroyEvent, cons(function(ev) {
     if (Vars.headless || GRANDEUR <= 0 || ev.unit == null || !isSovereignUnit(ev.unit)) return;
-    sovereignSupernovaFx.at(ev.unit.x, ev.unit.y);
-    Effect.shake(35 * GRANDEUR, 100, ev.unit.x, ev.unit.y);
+    sovereignEscapeGrandeurFx.at(ev.unit.x, ev.unit.y, ev.unit.rotation);
 }));

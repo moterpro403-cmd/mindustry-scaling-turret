@@ -173,3 +173,8 @@ Changes:
 
 Validation:
 - Syntax, ES5 check, and live OpenGL visual verification inside Mindustry v160.7.
+
+Apex Reaper v2.25.2 - Clean Emergency Warp-Escape VFX
+
+Changes:
+- Replaced the death supernova explosion on UnitDestroyEvent with a directional Emergency Hyperspace Escape grandeur layer (sovereignEscapeGrandeurFx) that complements sovereignEscapeJumpFx: opens an emergency warp-gate aperture ahead of the retreating Sovereign, leaves a blazing hyperspace slipstream corridor with Mach warp-rings and star-streaks along its facing direction, and seals shut behind it.
