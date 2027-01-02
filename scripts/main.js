@@ -7439,9 +7439,10 @@ function openAncientGateConsole(build) {
                         var btn = tabs.button(cons(function(b) {
                             b.image(rp.unit.uiIcon).size(26).scaling(Scaling.fit).padBottom(2).row();
                             b.add(rp.shortName).fontScale(0.78);
-                        }), Styles.togglet, run(function() {
+                        }), run(function() {
                             selectUnit(rk);
                         })).width(tabW).height(54).pad(2).get();
+                        btn.setStyle(Styles.togglet);
                         btn.update(run(function() {
                             btn.setChecked(selUnitKey === rk);
                         }));

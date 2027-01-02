@@ -360,3 +360,9 @@ Changes:
   - **Archival Radio Intercept**: Whenever a map spawns or contains a dormant `Team.derelict` Ancient Beacon, a brief non-blocking archival signal intercept banner (`// SIGNAL INTERCEPT • UNIDENTIFIED PRE-SERPULO CARRIER`) and low-volume CC0 sonar ping alert you to its bearing and distance.
   - **Faint World Radar Ping**: Dormant wild Derelict Beacons emit a slow, subtle pale-gold sonar ring every 6 seconds.
   - **Off-Screen Directional Edge Radar**: A sleek, unobtrusive pulsing pale-gold diamond & chevron pointer (`RELIC <N>t`) tracks the nearest off-screen dormant Derelict Beacon along the screen edge and vanishes cleanly the moment it enters view or is awakened.
+
+Apex Reaper v2.26.1 - Ancient Beacon Console UI Hotfix
+
+Changes:
+- Fixed a Rhino method-overload error (`Table.button(Cons, TextButtonStyle, Runnable)`) that prevented the upgraded Ancient Beacon Fleet Console from opening when tapping the Beacon on Android/Desktop.
+
