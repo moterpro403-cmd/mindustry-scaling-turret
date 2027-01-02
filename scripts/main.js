@@ -996,6 +996,34 @@ var voidPulseEffect = new Effect(28, 120, cons(function(e) {
     Draw.reset();
 }));
 
+var reaperVoidTickEffect = voidTickEffect;
+var reaperVoidPulseEffect = voidPulseEffect;
+
+// Dedicated Apex Reaper turret Execute VFX (void-magenta / crimson hex implosion — distinct from Sovereign's Ancient Gold celestial execute)
+var reaperExecuteEffect = new Effect(38, 260, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var finOut = e.fin(Interp.pow2Out);
+    var rad = Math.max(22, Math.min(72, (e.rotation > 8 ? e.rotation * 1.15 : 28)));
+    Draw.z(Layer.effect);
+    Draw.color(COL_CRIMSON, COL_VOID_BRIGHT, fin);
+    Lines.stroke(3.6 * fout);
+    Lines.circle(e.x, e.y, 4 + finOut * rad * 1.35);
+    Draw.color(COL_VOID_BRIGHT, Color.white, fout * 0.5);
+    Lines.stroke(2.2 * fout);
+    Lines.poly(e.x, e.y, 6, rad * (1.25 - finOut * 0.65), finOut * 90);
+    Draw.color(Color.black, fout * 0.75);
+    Fill.circle(e.x, e.y, rad * 0.28 * fout);
+    Draw.color(Color.white, COL_CRIMSON, fin);
+    Angles.randLenVectors(e.id, 10, 4 + finOut * rad * 1.45, new Floatc2({
+        get: function(x, y) {
+            Lines.stroke(2.0 * fout);
+            Lines.lineAngle(e.x + x, e.y + y, Mathf.angle(x, y), 3 + fout * 10);
+        }
+    }));
+    Draw.reset();
+}));
+
 // --- Apex Stat-Steal Assimilation VFX (T1-T3 Soul Orb & T4-Nucleoid Boss Assimilation Crown!) ---
 var statStealSoulFx = new Effect(34, 1100, cons(function(e) {
     if (e.data == null) return;
@@ -1422,8 +1450,13 @@ function tryExecuteBuilding(build, execPct, sourceBuild, chainDepth) {
         var bid = build.id;
 
         if (!Vars.headless && canPlayBldgExecVfx()) {
-            executeEffect.at(bx, by, bSize);
-            Effect.shake(Math.min(10, 5 + bSize * 0.06), 18, bx, by);
+            if (isSovereignUnit(sourceBuild)) {
+                executeEffect.at(bx, by, bSize);
+                Effect.shake(Math.min(10, 5 + bSize * 0.06), 18, bx, by);
+            } else {
+                reaperExecuteEffect.at(bx, by, bSize);
+                Effect.shake(Math.min(5, 2.5 + bSize * 0.03), 10, bx, by);
+            }
             executeSfx.at(bx, by, Mathf.random(0.94, 1.08), 0.72);
         }
         delete buildingDots[String(bid)];
@@ -1503,8 +1536,13 @@ function tryExecuteUnit(unit, execPct, sourceBuild, chainDepth) {
         var uid = unit.id;
 
         if (!Vars.headless) {
-            executeEffect.at(ux, uy, uSize);
-            Effect.shake(Math.min(18, 9 + uSize * 0.06), 30, ux, uy);
+            if (isSovereignUnit(sourceBuild)) {
+                executeEffect.at(ux, uy, uSize);
+                Effect.shake(Math.min(18, 9 + uSize * 0.06), 30, ux, uy);
+            } else {
+                reaperExecuteEffect.at(ux, uy, uSize);
+                Effect.shake(Math.min(7, 3.5 + uSize * 0.03), 14, ux, uy);
+            }
             executeSfx.at(ux, uy, Mathf.random(0.94, 1.08), depth > 0 ? 0.75 : 1.0);
         }
         delete unitDots[String(uid)];
@@ -1732,13 +1770,14 @@ Events.run(Trigger.update, function() {
         if (!Vars.headless) {
             if (Mathf.chanceDelta(0.24 + dot.stacks * 0.04)) {
                 Tmp.v1.rnd(Mathf.range(unit.type.hitSize * 0.55));
-                voidTickEffect.at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y);
+                var dotFromSov = isSovereignUnit(dot.sourceBuild);
+                (dotFromSov ? voidTickEffect : reaperVoidTickEffect).at(unit.x + Tmp.v1.x, unit.y + Tmp.v1.y);
             }
             dot.pulseTimer = (dot.pulseTimer || 0) + dt;
             var pulseInterval = Math.max(16, 36 - dot.stacks * 2);
             if (dot.pulseTimer >= pulseInterval) {
                 dot.pulseTimer = 0;
-                voidPulseEffect.at(unit.x, unit.y, unit.type.hitSize);
+                (isSovereignUnit(dot.sourceBuild) ? voidPulseEffect : reaperVoidPulseEffect).at(unit.x, unit.y, unit.type.hitSize);
             }
         }
 
@@ -1778,15 +1817,16 @@ Events.run(Trigger.update, function() {
 
         if (!Vars.headless) {
             var bSz = getBuildSize(bld);
+            var bFromSov = isSovereignUnit(bdot2.sourceBuild);
             if (Mathf.chanceDelta(0.18 + bdot2.stacks * 0.03)) {
                 Tmp.v1.rnd(Mathf.range(bSz * 0.55));
-                voidTickEffect.at(bld.x + Tmp.v1.x, bld.y + Tmp.v1.y);
+                (bFromSov ? voidTickEffect : reaperVoidTickEffect).at(bld.x + Tmp.v1.x, bld.y + Tmp.v1.y);
             }
             bdot2.pulseTimer = (bdot2.pulseTimer || 0) + dt;
             var bPulseInt = Math.max(20, 40 - bdot2.stacks * 2);
             if (bdot2.pulseTimer >= bPulseInt) {
                 bdot2.pulseTimer = 0;
-                voidPulseEffect.at(bld.x, bld.y, bSz);
+                (bFromSov ? voidPulseEffect : reaperVoidPulseEffect).at(bld.x, bld.y, bSz);
             }
         }
 
@@ -2343,10 +2383,10 @@ function makeScalingBullet(opts) {
                     siphonSovereign(snap.sourceBuild, 750, 1000, unit.x, unit.y, 0.72);
                 }
 
-                // Special On-Hit Animation: Void Dimension-Slash tearing right across the struck enemy!
-                if (!Vars.headless && canPlayVfx("slash", 3)) {
+                // Special On-Hit Animation (Sovereign only): Void Dimension-Slash tearing right across the struck enemy!
+                if (fromSov && !Vars.headless && canPlayVfx("slash", 3)) {
                     var slashRad = Math.max(22, Math.min(125, (unit.hitSize || 20) * 0.68));
-                    voidSlashHitFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, fromSov ? COL_VOID_BRIGHT : snap.glowColor, { rad: slashRad });
+                    voidSlashHitFx.at(unit.x, unit.y, b != null ? b.rotation() : 0, COL_VOID_BRIGHT, { rad: slashRad });
                 }
 
                 // 1) Current Health Damage (attenuated on >40k bosses, scaling up with stolen stats!)
@@ -2400,9 +2440,9 @@ function makeScalingBullet(opts) {
                 siphonSovereign(snap.sourceBuild, 650, 850, build.x, build.y, 0.65);
             }
 
-            if (!Vars.headless && canPlayVfx("slash", 3)) {
+            if (fromSov && !Vars.headless && canPlayVfx("slash", 3)) {
                 var slashRad = Math.max(20, Math.min(100, getBuildSize(build) * 0.78));
-                voidSlashHitFx.at(build.x, build.y, b.rotation(), fromSov ? COL_VOID_BRIGHT : snap.glowColor, { rad: slashRad });
+                voidSlashHitFx.at(build.x, build.y, b.rotation(), COL_VOID_BRIGHT, { rad: slashRad });
             }
 
             var bldgCurDmg = build.health * snap.currentHpPct * opts.curHpMult * (isCoreBuild(build) ? 0.35 : 0.60);

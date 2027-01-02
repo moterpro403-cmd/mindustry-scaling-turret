@@ -212,4 +212,13 @@ Changes:
 - Added an `EffectState` particle storm cap (>260 -> 220 oldest particles trimmed) while FlameOut Empathy is active to keep Android GPU fill-rate and `Groups.draw` scans smooth.
 - Replaced `Groups.all.each` / `Groups.unit.each` closures in `purgeDespondencySpearsFor`, `cancelDespondencyExecution`, `isStuckEndCorpse`, and the Empathy guard hook with zero-allocation indexed loops, fast type pre-filtering before `getClass().getName()`, and light scan throttling.
 
+Apex Reaper v2.25.7 - Separate Apex Reaper Turret VFX from Ancient Sovereign VFX
+
+Changes:
+- Separated Apex Reaper turret VFX from Ancient Sovereign's Ancient Gold celestial flagship VFX:
+  - Added a dedicated `reaperExecuteEffect` (compact void-magenta / crimson hexagonal implosion) for Apex Reaper turret executes on units and buildings, reserving Sovereign's giant Ancient Gold celestial gravity-collapse `executeEffect` exclusively for Ancient Sovereign.
+  - Preserved compact `reaperVoidTickEffect` and `reaperVoidPulseEffect` for Void Corrosion applied by the Apex Reaper turret, reserving Sovereign's Ancient Gold diamond embers and giant hex-fang seal exclusively for Ancient Sovereign.
+  - Gated Sovereign's dark-core `voidSlashHitFx` shuttle-slash strictly to Ancient Sovereign hits so Apex Reaper turret shots use only their own turret bullet impact effects.
+
+
 
