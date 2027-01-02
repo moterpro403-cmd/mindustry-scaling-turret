@@ -290,6 +290,21 @@ Changes:
   - Plays automatically whenever an Ancient Sovereign arrives (synced to the 3.5s Beacon rift countdown and `music/sovereign-arrival.ogg`, with a 24s anti-overlap guard for x2 drops).
   - Features smooth camera glide & emergence tracking, a towering world-space golden-white subspace sky-rift tearing open above the drop zone, widescreen letterbox bars with pale-gold trim, emergence impact flash & shake, archival telemetry captions, `ANCIENT SOVEREIGN` title card, and a top-right `Skip` button.
 
+Apex Reaper v2.25.16 - Sovereign Idle Animations & Overhauled Derelict / Powered Beacon FX
+
+Changes:
+- **Ancient Sovereign Idle Animations**:
+  - Added gentle antigrav hover breathing & downwash ripples under the central octagonal citadel (`0, -40.25`) synchronized with subtle stern thruster hover-sigh modulation.
+  - Added cascading reactor breathing glow over all hull louver vents (forward `+/-41.5, +16.0`, aft `+/-38.0, -86.0`, wing slits `+/-99.1, -16.2`, and port lance vent `-36.2, +121.0`) plus drifting vent heat shimmer motes (`sovereignVentWispFx`).
+  - Added live golden conduit pulses traveling across both exposed diagonal bow trusses and a gliding idle plasma containment core + occasional barrel-tip micro-arc inside the forked starboard twin-rail prow cannon.
+  - Added super-capital double-pulse navigation strobes on the outer wingtip antennae (`+/-136.5, -60.2`) and alternating silhouette marker glints on the wing leading edges & port lance tip.
+  - Added an always-active understated segmented ancient-gold grav-halo around the central citadel (even at 0 hits) and inward-spiraling accretion motes (`sovereignAccretionMoteFx`) drawn into the aft Singularity bay.
+- **Derelict Ancient Beacon FX Upgrade**:
+  - Boosted atmospheric mobile visibility with steady layered charcoal/slate smoke plumes (`derelictSmokePlumeFx`) curling from both shattered upper pylons and the dark pit, multi-flake windblown ash/dust motes (`derelictDustMoteFx`), intermittent sputtering short-circuit pylon micro-arcs, richer falling amber spark showers (`derelictEmberShowerFx`), and a dim stuttering residual pit heartbeat.
+- **Powered Ancient Beacon FX Upgrade**:
+  - Replaced the blinding idle-powered NH squares/chevrons with a sleek, non-obscuring perimeter octagonal resonance halo so the revamped Powered sprite shines clearly on standby, while ramping up into the full New Horizon Hyper warp squares, lock-on pointers, and inward chevron streams when actively summoning.
+  - Added a live swirling golden-violet subspace vortex inside the central pit, animated energy conduit beads streaming inward from all 4 corner pylons, brighter crackling broken-pylon lightning, and crisper, higher-visibility rising diamond motes, inward orbital streaks, cardinal plasma wisps, and harmonic octagonal pings.
+
 
 
 

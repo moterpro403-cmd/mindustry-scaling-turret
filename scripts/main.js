@@ -4683,6 +4683,50 @@ sternProngHalo.colorTo = Color.white;
 sternProngHalo.layer = Layer.effect;
 sternDisruptorWeapon.parts.add(sternProngHalo);
 
+// --- Ancient Sovereign Idle Ambient Particle Effects ---
+var sovereignVentWispFx = new Effect(44, 140, cons(function(e) {
+    var fin = e.fin();
+    var slope = e.fslope();
+    var col = e.color != null ? e.color : COL_ANCIENT_ORANGE;
+    fxRand.setSeed(e.id);
+    var driftAng = e.rotation + fxRand.range(24);
+    var dist = fxRand.random(7, 16) * Interp.pow2Out.apply(fin);
+    var px = e.x + Angles.trnsx(driftAng, dist);
+    var py = e.y + Angles.trnsy(driftAng, dist);
+    Draw.z(Layer.flyingUnit + 0.04);
+    Draw.blend(Blending.additive);
+    Draw.color(col, slope * 0.62);
+    Fill.circle(px, py, (1.2 + fxRand.random(1.3)) * slope);
+    Draw.color(Color.white, slope * 0.72);
+    Fill.circle(px, py, 0.65 * slope);
+    Draw.blend();
+    Draw.reset();
+}));
+
+var sovereignAccretionMoteFx = new Effect(42, 160, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var slope = e.fslope();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    fxRand.setSeed(e.id);
+    var startAng = e.rotation + fxRand.range(25);
+    var startR = fxRand.random(22, 34);
+    var curR = startR * Interp.pow2In.apply(fout);
+    var curAng = startAng + fin * (fxRand.chance(0.5) ? 115 : -115);
+    var px = e.x + Angles.trnsx(curAng, curR);
+    var py = e.y + Angles.trnsy(curAng, curR);
+    Draw.z(Layer.flyingUnit + 0.055);
+    Draw.blend(Blending.additive);
+    Draw.color(col, slope * 0.85);
+    Fill.poly(px, py, 4, 1.1 + slope * 1.5, curAng + 45);
+    Lines.stroke(0.95 * slope);
+    Lines.lineAngle(px, py, curAng + 180, 3.8 * slope);
+    Draw.color(Color.white, slope * 0.9);
+    Fill.circle(px, py, 0.7 * slope);
+    Draw.blend();
+    Draw.reset();
+}));
+
 // --- Ancient Sovereign Endgame Boss Dreadnought UnitType ---
 var ancientSovereign = extend(UnitType, "ancient-sovereign", {
     draw: function(unit) {
@@ -4695,14 +4739,17 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
         var t = Time.time;
         var scale = unit.elevation;
         var activeCol = s.frenzy ? COL_CRIMSON : s.glowColor;
+        var paused = Vars.state.isPaused();
 
         // 0. 3-Bank Recessed Ancient Singularity Thrusters (Nucleoid-grade additive Fill.light manifolds + sculpted plumes + Trails!)
         if (scale > 0.01) {
             var maxSpd = Math.max(0.05, this.speed);
             var spdFrac = Mathf.clamp(unit.vel.len2() / (maxSpd * maxSpd), 0, 1);
             var spdRoot = Math.sqrt(spdFrac);
-            var throttle = (0.62 + 0.38 * spdRoot) * scale * (s.frenzy ? 1.14 : 1.0);
-            var alphaBoost = (0.68 + 0.32 * spdRoot) * scale;
+            var idleFactor = 1.0 - spdRoot * 0.75;
+            var hoverBreath = 0.5 + 0.5 * Mathf.sin(t * 0.048 + (unit.id % 37) * 0.7);
+            var throttle = (0.62 + 0.38 * spdRoot + (hoverBreath - 0.5) * 0.075 * idleFactor) * scale * (s.frenzy ? 1.14 : 1.0);
+            var alphaBoost = (0.68 + 0.32 * spdRoot + (hoverBreath - 0.5) * 0.08 * idleFactor) * scale;
             var backAng = unit.rotation + 180;
             var engLayer = Layer.flyingUnitLow - 0.015;
 
@@ -4721,6 +4768,22 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
                 Fill.light(bx, by, verts, pulseR * 0.58, Tmp.c1, Color.clear);
                 Draw.blend();
             };
+
+            // Subtle Antigrav Hover Downwash Field underneath the central octagonal citadel (idle breathing grav-field!)
+            var gravX = unit.x + Angles.trnsx(rot, 0, -40.25);
+            var gravY = unit.y + Angles.trnsy(rot, 0, -40.25);
+            Draw.z(engLayer - 0.008);
+            Draw.blend(Blending.additive);
+            Tmp.c2.set(s.frenzy ? COL_CRIMSON : COL_ANCIENT_GOLD);
+            Tmp.c2.a = (0.10 + 0.09 * hoverBreath) * scale * idleFactor;
+            Fill.light(gravX, gravY, 24, (74 + 14 * hoverBreath) * scale, Tmp.c2, Color.clear);
+            var gravRipple = ((t * 0.0085 + (unit.id % 17) * 0.11) % 1.0);
+            var gravOut = 1.0 - gravRipple;
+            Draw.color(COL_ANCIENT_GOLD, COL_VOID_BRIGHT, gravRipple);
+            Draw.alpha(gravOut * gravOut * 0.26 * scale * idleFactor);
+            Lines.stroke(1.4 * gravOut * scale);
+            Lines.poly(gravX, gravY, 8, (32 + 64 * Interp.pow2Out.apply(gravRipple)) * scale, unit.rotation + 22.5 + t * 0.12);
+            Draw.blend();
 
             // Draw smooth moving thruster slipstream Trail ribbons underneath the hull
             var trSet = sovereignTrails[String(unit.id)];
@@ -4864,6 +4927,199 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
             var by = Mathf.lerp(spStartY, spEndY, beadProg);
             Draw.color(Color.white, 0.9);
             Fill.poly(bx, by, 4, 3.8 + s.tier * 0.5, unit.rotation + 45);
+
+            // 1b. Idle Hull Life — Cascading Breathing Louver Vents, Bow Truss Conduits, Starboard Rail Core & Wingtip Strobes!
+            var aftVentPulse = 0.48 + 0.52 * (0.5 + 0.5 * Mathf.sin(t * 0.068));
+            var fwdVentPulse = 0.48 + 0.52 * (0.5 + 0.5 * Mathf.sin(t * 0.068 - 1.15));
+            var wingNodePulse = 0.45 + 0.55 * (0.5 + 0.5 * Mathf.sin(t * 0.068 - 2.1));
+
+            Draw.z(Layer.flyingUnit + 0.035);
+            Draw.blend(Blending.additive);
+
+            // Aft diagonal louver vents (+/-38.0, -86.0) & Forward main louver vents (+/-41.5, +16.0)
+            for (var vSide = -1; vSide <= 1; vSide += 2) {
+                var avx = unit.x + Angles.trnsx(rot, vSide * 38.0, -86.0);
+                var avy = unit.y + Angles.trnsy(rot, vSide * 38.0, -86.0);
+                Tmp.c2.set(COL_ANCIENT_GOLD);
+                Tmp.c2.a = (0.24 + 0.28 * aftVentPulse) * scale;
+                Fill.light(avx, avy, 14, (13.5 + 3.5 * aftVentPulse) * scale, Tmp.c2, Color.clear);
+                Draw.color(Color.white, (0.25 + 0.35 * aftVentPulse) * scale);
+                Lines.stroke(1.4 * scale);
+                Lines.lineAngleCenter(avx, avy, unit.rotation + vSide * 42, 11.0 * scale);
+
+                var fvx = unit.x + Angles.trnsx(rot, vSide * 41.5, 16.0);
+                var fvy = unit.y + Angles.trnsy(rot, vSide * 41.5, 16.0);
+                Tmp.c2.set(COL_ANCIENT_ORANGE);
+                Tmp.c2.a = (0.26 + 0.30 * fwdVentPulse) * scale;
+                Fill.light(fvx, fvy, 14, (15.0 + 4.0 * fwdVentPulse) * scale, Tmp.c2, Color.clear);
+                Draw.color(COL_ANCIENT_GOLD, (0.34 + 0.36 * fwdVentPulse) * scale);
+                Lines.stroke(1.6 * scale);
+                Lines.lineAngleCenter(fvx, fvy, unit.rotation, 16.0 * scale);
+
+                // Outrigger mid-wing glowing power slits (+/-99.0, -16.2)
+                var wnx = unit.x + Angles.trnsx(rot, vSide * 99.1, -16.2);
+                var wny = unit.y + Angles.trnsy(rot, vSide * 99.1, -16.2);
+                Tmp.c2.set(COL_ANCIENT_GOLD);
+                Tmp.c2.a = (0.28 + 0.34 * wingNodePulse) * scale;
+                Fill.light(wnx, wny, 12, (8.5 + 2.5 * wingNodePulse) * scale, Tmp.c2, Color.clear);
+                Draw.color(Color.white, (0.40 + 0.45 * wingNodePulse) * scale);
+                Fill.circle(wnx, wny, (1.2 + 0.7 * wingNodePulse) * scale);
+            }
+
+            // Port Bow Lance conduit vent (-36.2, +121.0)
+            var pbx = unit.x + Angles.trnsx(rot, -36.2, 121.0);
+            var pby = unit.y + Angles.trnsy(rot, -36.2, 121.0);
+            Tmp.c2.set(COL_ANCIENT_ORANGE);
+            Tmp.c2.a = (0.28 + 0.32 * wingNodePulse) * scale;
+            Fill.light(pbx, pby, 12, (10.0 + 3.0 * wingNodePulse) * scale, Tmp.c2, Color.clear);
+
+            // Exposed Diagonal Bow Truss Conduit Pulses connecting Port Lance <-> Starboard Hull
+            Draw.z(Layer.flyingUnit + 0.05);
+            var trussPairs = [
+                [-12.0, 114.0, 14.0, 99.0, 0.0],
+                [-12.0, 72.0, 14.0, 87.0, 0.5]
+            ];
+            for (var ti = 0; ti < trussPairs.length; ti++) {
+                var tp = trussPairs[ti];
+                var x1 = unit.x + Angles.trnsx(rot, tp[0], tp[1]);
+                var y1 = unit.y + Angles.trnsy(rot, tp[0], tp[1]);
+                var x2 = unit.x + Angles.trnsx(rot, tp[2], tp[3]);
+                var y2 = unit.y + Angles.trnsy(rot, tp[2], tp[3]);
+                var trProg = ((t * 0.018 + tp[4]) % 1.0);
+                var trPing = trProg < 0.5 ? (trProg * 2.0) : (2.0 - trProg * 2.0);
+                var tpx = Mathf.lerp(x1, x2, trPing);
+                var tpy = Mathf.lerp(y1, y2, trPing);
+                Draw.color(COL_ANCIENT_GOLD, 0.24 * scale);
+                Lines.stroke(1.4 * scale);
+                Lines.line(x1, y1, x2, y2);
+                Tmp.c2.set(COL_ANCIENT_GOLD);
+                Tmp.c2.a = 0.52 * scale;
+                Fill.light(tpx, tpy, 10, 7.5 * scale, Tmp.c2, Color.clear);
+                Draw.color(Color.white, 0.85 * scale);
+                Fill.poly(tpx, tpy, 4, 2.0 * scale, unit.rotation + 45);
+            }
+
+            // Starboard Forked Twin-Rail Prow Cannon Idle Containment Core (x = +38.5, y = 132..168)
+            var railOsc = 0.5 + 0.5 * Mathf.sin(t * 0.044);
+            var railY = 133.0 + 33.0 * railOsc;
+            var rcx = unit.x + Angles.trnsx(rot, 38.5, railY);
+            var rcy = unit.y + Angles.trnsy(rot, 38.5, railY);
+            var rBaseX = unit.x + Angles.trnsx(rot, 38.5, 132.0);
+            var rBaseY = unit.y + Angles.trnsy(rot, 38.5, 132.0);
+            var rTipX = unit.x + Angles.trnsx(rot, 38.5, 168.0);
+            var rTipY = unit.y + Angles.trnsy(rot, 38.5, 168.0);
+            Draw.color(COL_ANCIENT_GOLD, (0.28 + 0.22 * railOsc) * scale);
+            Lines.stroke(2.0 * scale);
+            Lines.line(rBaseX, rBaseY, rTipX, rTipY);
+            Tmp.c2.set(COL_ANCIENT_GOLD);
+            Tmp.c2.a = (0.48 + 0.28 * railOsc) * scale;
+            Fill.light(rcx, rcy, 12, (9.5 + 3.5 * railOsc) * scale, Tmp.c2, Color.clear);
+            Draw.color(Color.white, 0.90 * scale);
+            Fill.poly(rcx, rcy, 4, (2.2 + 0.9 * railOsc) * scale, unit.rotation + 45);
+            // Periodic tiny containment spark bridging the forked starboard barrel tips
+            if (Math.sin(t * 0.17 + unit.id) > 0.72) {
+                var rpLx = unit.x + Angles.trnsx(rot, 33.5, 164.0);
+                var rpLy = unit.y + Angles.trnsy(rot, 33.5, 164.0);
+                var rpRx = unit.x + Angles.trnsx(rot, 43.5, 164.0);
+                var rpRy = unit.y + Angles.trnsy(rot, 43.5, 164.0);
+                var midJitter = Mathf.sin(t * 1.9) * 2.2;
+                var rmX = (rpLx + rpRx) * 0.5 + Angles.trnsx(rot, 0, midJitter);
+                var rmY = (rpLy + rpRy) * 0.5 + Angles.trnsy(rot, 0, midJitter);
+                Draw.color(COL_ANCIENT_GOLD, 0.85 * scale);
+                Lines.stroke(1.5 * scale);
+                Lines.line(rpLx, rpLy, rmX, rmY);
+                Lines.line(rmX, rmY, rpRx, rpRy);
+                Draw.color(Color.white, 0.92 * scale);
+                Lines.stroke(0.65 * scale);
+                Lines.line(rpLx, rpLy, rmX, rmY);
+                Lines.line(rmX, rmY, rpRx, rpRy);
+            }
+
+            // Wingtip Antenna Double-Pulse Navigation Strobes & Silhouette Marker Lights
+            Draw.z(Layer.flyingUnit + 0.07);
+            var strobeCycle = ((t + (unit.id % 29) * 11) % 150) / 150.0;
+            var strobeInt = 0;
+            if (strobeCycle < 0.07) {
+                strobeInt = Math.sin((strobeCycle / 0.07) * Math.PI);
+            } else if (strobeCycle >= 0.11 && strobeCycle < 0.18) {
+                strobeInt = Math.sin(((strobeCycle - 0.11) / 0.07) * Math.PI) * 0.88;
+            }
+            var navPoints = [
+                [-136.5, -60.2, 1.0],
+                [137.0, -60.0, 1.0],
+                [-94.8, 45.5, 0.65],
+                [92.8, 45.5, 0.65],
+                [-21.2, 234.5, 0.75]
+            ];
+            for (var npi = 0; npi < navPoints.length; npi++) {
+                var np = navPoints[npi];
+                var npx = unit.x + Angles.trnsx(rot, np[0], np[1]);
+                var npy = unit.y + Angles.trnsy(rot, np[0], np[1]);
+                var isPrimary = npi < 2;
+                var nInt = isPrimary ? strobeInt : (0.35 + 0.65 * Math.max(0, Math.sin(t * 0.055 + npi * 1.4)));
+                var nWt = np[2];
+                // Subtle always-on pilot dot
+                Draw.color(COL_ANCIENT_GOLD, (0.32 + 0.58 * nInt) * nWt * scale);
+                Fill.circle(npx, npy, (1.1 + 1.5 * nInt) * nWt * scale);
+                if (nInt > 0.05) {
+                    Tmp.c2.set(COL_ANCIENT_GOLD);
+                    Tmp.c2.a = 0.52 * nInt * nWt * scale;
+                    Fill.light(npx, npy, 12, (6.0 + 11.0 * nInt) * nWt * scale, Tmp.c2, Color.clear);
+                    Draw.color(Color.white, 0.92 * nInt * nWt * scale);
+                    Fill.circle(npx, npy, (0.9 + 1.1 * nInt) * nWt * scale);
+                    if (isPrimary) {
+                        Draw.color(COL_ANCIENT_GOLD, 0.60 * nInt * scale);
+                        Lines.stroke(1.1 * nInt * scale);
+                        Lines.circle(npx, npy, (2.5 + 8.5 * (1.0 - nInt * 0.45)) * scale);
+                    }
+                }
+            }
+
+            // Dormant / Idle Central Citadel Segmented Grav-Halo around (0, -40.25) — always alive even at 0 hits!
+            var idleHaloCol = s.frenzy ? COL_CRIMSON : COL_ANCIENT_GOLD;
+            var idleHaloR = (55.5 + 2.2 * hoverBreath) * scale;
+            Draw.z(Layer.flyingUnit + 0.045);
+            for (var hi = 0; hi < 4; hi++) {
+                var hBase = t * 0.34 + hi * 90;
+                var segSteps = 6;
+                var arcSpan = 42;
+                Draw.color(idleHaloCol, (0.28 + 0.16 * hoverBreath) * scale);
+                Lines.stroke(1.5 * scale);
+                var prevX = gravX + Angles.trnsx(hBase, idleHaloR);
+                var prevY = gravY + Angles.trnsy(hBase, idleHaloR);
+                for (var hs = 1; hs <= segSteps; hs++) {
+                    var ha = hBase + (arcSpan * hs / segSteps);
+                    var curX = gravX + Angles.trnsx(ha, idleHaloR);
+                    var curY = gravY + Angles.trnsy(ha, idleHaloR);
+                    Lines.line(prevX, prevY, curX, curY);
+                    prevX = curX;
+                    prevY = curY;
+                }
+                // Orbiting micro-chevron marker opposite rotation
+                var tickAng = -t * 0.52 + hi * 90 + 45;
+                var tkx = gravX + Angles.trnsx(tickAng, idleHaloR + 4.5 * scale);
+                var tky = gravY + Angles.trnsy(tickAng, idleHaloR + 4.5 * scale);
+                Draw.color(Color.white, (0.38 + 0.25 * hoverBreath) * scale);
+                Drawf.tri(tkx, tky, 2.2 * scale, 5.2 * scale, tickAng + 180);
+            }
+            Draw.blend();
+
+            // Lightweight Ambient Idle Particle Emitters (Accretion motes into aft Singularity + Vent heat wisps)
+            if (!Vars.headless && !paused && st != null) {
+                if (st.nextSovAccretion == null || t >= st.nextSovAccretion) {
+                    st.nextSovAccretion = t + Mathf.random(10, 18);
+                    sovereignAccretionMoteFx.at(ex, ey, Mathf.random(360), Mathf.chance(0.35) ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD);
+                }
+                if (st.nextSovVent == null || t >= st.nextSovVent) {
+                    st.nextSovVent = t + Mathf.random(16, 28);
+                    var vIdx = Math.floor(Mathf.random(0, 4));
+                    var vCoords = [[-41.5, 16.0], [41.5, 16.0], [-38.0, -86.0], [38.0, -86.0]];
+                    var vc = vCoords[vIdx];
+                    var wx = unit.x + Angles.trnsx(rot, vc[0], vc[1]) + Mathf.range(2.5);
+                    var wy = unit.y + Angles.trnsy(rot, vc[0], vc[1]) + Mathf.range(2.5);
+                    sovereignVentWispFx.at(wx, wy, backAng + (vc[0] < 0 ? 25 : -25), vIdx < 2 ? COL_ANCIENT_ORANGE : COL_ANCIENT_GOLD);
+                }
+            }
         }
 
         // 2. Live Tier-Evolving Dorsal Aura around the mounted Apex Reaper super-turret (0, -40.25)
@@ -5634,116 +5890,136 @@ var gateDataSparkFx = new Effect(44, 280, cons(function(e) {
 }));
 
 // 2b) Ancient Beacon — Derelict (Dormant) & Powered (Active) Ambient VFX + Awakening Burst
-var derelictDustMoteFx = new Effect(58, 120, cons(function(e) {
+var derelictDustMoteFx = new Effect(72, 140, cons(function(e) {
     var fin = e.fin();
     var slope = e.fslope();
     fxRand.setSeed(e.id);
-    var driftAng = fxRand.random(360);
-    var dist = fxRand.random(5, 15) * Interp.pow2Out.apply(fin);
-    var mx = e.x + Angles.trnsx(driftAng, dist);
-    var my = e.y + Angles.trnsy(driftAng, dist) + fin * 7;
-    var r = fxRand.random(0.9, 2.2) * slope;
-    Draw.z(Layer.effect - 0.05);
-    Draw.color(Pal.gray, Color.valueOf("6e7080"), fin);
-    Draw.alpha(slope * 0.45);
-    Fill.circle(mx, my, r);
-    if (e.id % 5 === 0) {
-        Draw.color(COL_ANCIENT_ORANGE, slope * 0.35);
-        Fill.circle(mx, my, r * 0.55);
+    Draw.z(Layer.effect - 0.03);
+    for (var i = 0; i < 3; i++) {
+        var driftAng = 25 + fxRand.range(45);
+        var dist = fxRand.random(8, 22) * Interp.pow2Out.apply(fin);
+        var ox = fxRand.range(8);
+        var oy = fxRand.range(8);
+        var mx = e.x + ox + Angles.trnsx(driftAng, dist);
+        var my = e.y + oy + Angles.trnsy(driftAng, dist) + fin * 8;
+        var r = fxRand.random(1.3, 2.7) * (0.45 + 0.55 * slope);
+        Draw.color(Color.valueOf("989aa4"), Color.valueOf("4a4b53"), fin);
+        Draw.alpha(slope * 0.68);
+        Fill.poly(mx, my, 4, r, fin * 90 + i * 37);
+        if (i === 0 && e.id % 4 === 0) {
+            Draw.blend(Blending.additive);
+            Draw.color(COL_ANCIENT_ORANGE, slope * 0.55);
+            Fill.circle(mx, my, r * 0.65);
+            Draw.blend();
+        }
     }
     Draw.reset();
 }));
 
-var derelictDeadSparkFx = new Effect(20, 90, cons(function(e) {
+var derelictDeadSparkFx = new Effect(24, 110, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     fxRand.setSeed(e.id);
-    var segs = 3;
-    var px = e.x, py = e.y;
-    var baseAng = e.rotation + fxRand.range(40);
-    Draw.z(Layer.effect);
-    Draw.blend(Blending.additive);
-    for (var s = 0; s < segs; s++) {
-        var step = fxRand.random(3.2, 6.2) * (0.4 + 0.6 * fout);
-        var a = baseAng + fxRand.range(55);
-        var nx = px + Angles.trnsx(a, step);
-        var ny = py + Angles.trnsy(a, step);
-        Draw.color(COL_ANCIENT_ORANGE, fout * 0.65);
-        Lines.stroke(1.4 * fout);
-        Lines.line(px, py, nx, ny);
-        Draw.color(Color.white, fout * 0.75);
-        Lines.stroke(0.55 * fout);
-        Lines.line(px, py, nx, ny);
-        px = nx;
-        py = ny;
-    }
-    Draw.blend();
-    Draw.color(Color.valueOf("4a4b53"), fout * 0.38);
-    Fill.circle(e.x, e.y + fin * 5, 1.5 + fin * 3.5);
-    Draw.reset();
-}));
-
-var beaconPoweredMoteFx = new Effect(46, 140, cons(function(e) {
-    var fin = e.fin();
-    var slope = e.fslope();
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    fxRand.setSeed(e.id);
-    var swirl = e.rotation + fin * fxRand.range(35);
-    var lift = fin * fxRand.random(10, 20);
-    var mx = e.x + Angles.trnsx(swirl, lift * 0.45);
-    var my = e.y + Angles.trnsy(swirl, lift * 0.45) + lift * 0.55;
     Draw.z(Layer.effect + 0.02);
-    Draw.blend(Blending.additive);
-    Draw.color(col, slope * 0.85);
-    Fill.poly(mx, my, 4, 1.6 + slope * 1.9, swirl + 45);
-    Draw.color(Color.white, slope * 0.9);
-    Fill.circle(mx, my, 0.85 * slope);
-    Draw.blend();
-    Draw.reset();
-}));
-
-var beaconPylonSparkFx = new Effect(24, 120, cons(function(e) {
-    var fout = e.fout();
-    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    fxRand.setSeed(e.id);
-    Draw.z(Layer.effect + 0.03);
     Draw.blend(Blending.additive);
     for (var b = 0; b < 2; b++) {
         var px = e.x, py = e.y;
-        var baseAng = e.rotation + fxRand.range(70);
+        var baseAng = e.rotation + fxRand.range(52);
         for (var s = 0; s < 4; s++) {
-            var step = fxRand.random(3.5, 6.8);
-            var a = baseAng + fxRand.range(48);
+            var step = fxRand.random(3.4, 6.8) * (0.45 + 0.55 * fout);
+            var a = baseAng + fxRand.range(58);
             var nx = px + Angles.trnsx(a, step);
             var ny = py + Angles.trnsy(a, step);
-            Draw.color(col, fout * 0.88);
-            Lines.stroke(1.9 * fout);
+            Draw.color(COL_ANCIENT_ORANGE, fout * 0.85);
+            Lines.stroke(1.7 * fout);
             Lines.line(px, py, nx, ny);
-            Draw.color(Color.white, fout * 0.95);
-            Lines.stroke(0.75 * fout);
+            Draw.color(Color.white, fout * 0.92);
+            Lines.stroke(0.7 * fout);
             Lines.line(px, py, nx, ny);
             px = nx;
             py = ny;
         }
     }
-    Draw.color(Color.white, fout * 0.85);
-    Fill.circle(e.x, e.y, 2.2 * fout);
+    Tmp.c2.set(COL_ANCIENT_ORANGE);
+    Tmp.c2.a = fout * 0.45;
+    Fill.light(e.x, e.y, 12, 9.5 * fout, Tmp.c2, Color.clear);
+    Draw.color(Color.white, fout * 0.9);
+    Fill.circle(e.x, e.y, 2.0 * fout);
+    Draw.blend();
+    Draw.color(Color.valueOf("2d2f39"), fout * 0.55);
+    Fill.circle(e.x + fxRand.range(2), e.y + fin * 7, 2.2 + fin * 4.8);
+    Draw.reset();
+}));
+
+var beaconPoweredMoteFx = new Effect(50, 160, cons(function(e) {
+    var fin = e.fin();
+    var slope = e.fslope();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    fxRand.setSeed(e.id);
+    var swirl = e.rotation + fin * fxRand.range(42);
+    var lift = fin * fxRand.random(13, 24);
+    var mx = e.x + Angles.trnsx(swirl, lift * 0.42);
+    var my = e.y + Angles.trnsy(swirl, lift * 0.42) + lift * 0.62;
+    Draw.z(Layer.effect + 0.03);
+    Draw.blend(Blending.additive);
+    Tmp.c2.set(col);
+    Tmp.c2.a = slope * 0.42;
+    Fill.light(mx, my, 10, 6.5 * slope, Tmp.c2, Color.clear);
+    Draw.color(col, slope * 0.95);
+    Fill.poly(mx, my, 4, 1.8 + slope * 2.2, swirl + 45);
+    Lines.stroke(1.1 * slope);
+    Lines.lineAngle(mx, my, 270, 3.5 + 4.0 * slope);
+    Draw.color(Color.white, slope * 0.96);
+    Fill.circle(mx, my, 1.05 * slope);
     Draw.blend();
     Draw.reset();
 }));
 
-var beaconHarmonicPingFx = new Effect(68, 260, cons(function(e) {
+var beaconPylonSparkFx = new Effect(26, 130, cons(function(e) {
+    var fout = e.fout();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    fxRand.setSeed(e.id);
+    Draw.z(Layer.effect + 0.04);
+    Draw.blend(Blending.additive);
+    for (var b = 0; b < 3; b++) {
+        var px = e.x, py = e.y;
+        var baseAng = e.rotation + fxRand.range(78);
+        for (var s = 0; s < 4; s++) {
+            var step = fxRand.random(3.8, 7.2);
+            var a = baseAng + fxRand.range(48);
+            var nx = px + Angles.trnsx(a, step);
+            var ny = py + Angles.trnsy(a, step);
+            Draw.color(col, fout * 0.92);
+            Lines.stroke(2.0 * fout);
+            Lines.line(px, py, nx, ny);
+            Draw.color(Color.white, fout * 0.96);
+            Lines.stroke(0.8 * fout);
+            Lines.line(px, py, nx, ny);
+            px = nx;
+            py = ny;
+        }
+    }
+    Tmp.c2.set(col);
+    Tmp.c2.a = fout * 0.55;
+    Fill.light(e.x, e.y, 12, 10 * fout, Tmp.c2, Color.clear);
+    Draw.color(Color.white, fout * 0.9);
+    Fill.circle(e.x, e.y, 2.4 * fout);
+    Draw.blend();
+    Draw.reset();
+}));
+
+var beaconHarmonicPingFx = new Effect(66, 260, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
-    var r = 9 + Interp.pow2Out.apply(fin) * 58;
-    Draw.z(Layer.effect + 0.01);
+    var r = 10 + Interp.pow2Out.apply(fin) * 52;
+    Draw.z(Layer.effect + 0.02);
     Draw.blend(Blending.additive);
-    Draw.color(col, fout * fout * 0.55);
-    Lines.stroke(2.2 * fout);
-    Lines.poly(e.x, e.y, 8, r, 22.5 + fin * 18);
-    Draw.color(Color.white, fout * fout * 0.42);
-    Lines.stroke(0.9 * fout);
+    Draw.color(col, fout * fout * 0.72);
+    Lines.stroke(2.3 * fout);
+    Lines.poly(e.x, e.y, 8, r, 22.5 + fin * 16);
+    Draw.color(Color.white, fout * fout * 0.52);
+    Lines.stroke(0.95 * fout);
     Lines.circle(e.x, e.y, r * 0.92);
     Draw.blend();
     Draw.reset();
@@ -5817,79 +6093,92 @@ function drawBeaconPylonArc(x1, y1, x2, y2, seed, col, alpha, width) {
 }
 
 // 2c) Extra Particle Effects for Derelict & Powered Ancient Beacons
-var derelictSmokePlumeFx = new Effect(76, 130, cons(function(e) {
+var derelictSmokePlumeFx = new Effect(92, 150, cons(function(e) {
     var fin = e.fin();
     var slope = e.fslope();
     fxRand.setSeed(e.id);
-    var driftX = fxRand.range(10) * fin;
-    var riseY = (10 + fxRand.random(12)) * Interp.pow2Out.apply(fin);
-    var rad = (2.2 + fxRand.random(2.4)) * (0.55 + 0.9 * fin);
-    Draw.z(Layer.effect - 0.04);
-    Draw.color(Color.valueOf("3c3d42"), Color.valueOf("6e7080"), fin);
-    Draw.alpha(slope * 0.42);
-    Fill.circle(e.x + driftX, e.y + riseY, rad);
+    var windX = (6 + fxRand.random(12)) * fin;
+    var riseY = (14 + fxRand.random(16)) * Interp.pow2Out.apply(fin);
+    var rad = (3.4 + fxRand.random(3.2)) * (0.55 + 0.95 * fin);
+    var px = e.x + windX + Math.sin(fin * 5.0 + fxRand.random(6.28)) * 2.4;
+    var py = e.y + riseY;
+    Draw.z(Layer.effect - 0.02);
+    Draw.color(Color.valueOf("2d2f39"), Color.valueOf("5c5e69"), fin);
+    Draw.alpha(slope * 0.62);
+    Fill.circle(px, py, rad);
+    Draw.color(Color.valueOf("1b1c22"), Color.valueOf("3c3d42"), fin);
+    Draw.alpha(slope * 0.48);
+    Fill.circle(px - 1.2, py - 1.2, rad * 0.62);
     Draw.reset();
 }));
 
-var derelictEmberShowerFx = new Effect(34, 120, cons(function(e) {
+var derelictEmberShowerFx = new Effect(40, 140, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     fxRand.setSeed(e.id);
-    Draw.z(Layer.effect + 0.01);
+    Draw.z(Layer.effect + 0.02);
     Draw.blend(Blending.additive);
-    for (var i = 0; i < 6; i++) {
-        var ang = e.rotation + fxRand.range(65);
-        var dist = fxRand.random(6, 20) * Interp.pow2Out.apply(fin);
+    for (var i = 0; i < 8; i++) {
+        var ang = e.rotation + fxRand.range(72);
+        var dist = fxRand.random(8, 24) * Interp.pow2Out.apply(fin);
         var sx = e.x + Angles.trnsx(ang, dist);
-        var sy = e.y + Angles.trnsy(ang, dist) - fin * fin * 7;
-        Draw.color(i % 2 === 0 ? COL_ANCIENT_ORANGE : COL_ANCIENT_GOLD, fout * 0.78);
-        Fill.circle(sx, sy, 1.3 * fout);
-        Lines.stroke(0.9 * fout);
-        Lines.lineAngle(sx, sy, ang + 180, 2.5 * fout);
+        var sy = e.y + Angles.trnsy(ang, dist) - fin * fin * 9.5;
+        Draw.color(i % 2 === 0 ? COL_ANCIENT_ORANGE : COL_ANCIENT_GOLD, fout * 0.9);
+        Fill.circle(sx, sy, 1.55 * fout);
+        Lines.stroke(1.1 * fout);
+        Lines.lineAngle(sx, sy, ang + 180, 3.6 * fout);
+        Draw.color(Color.white, fout * 0.85);
+        Fill.circle(sx, sy, 0.75 * fout);
     }
     Draw.blend();
     Draw.reset();
 }));
 
-var beaconOrbitalParticleFx = new Effect(52, 180, cons(function(e) {
+var beaconOrbitalParticleFx = new Effect(50, 180, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
     var slope = e.fslope();
     var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
     fxRand.setSeed(e.id);
-    var startAng = e.rotation + fxRand.range(18);
-    var startR = fxRand.random(22, 31);
-    var curR = startR * Interp.pow2In.apply(fout);
-    var curAng = startAng + fin * (fxRand.chance(0.5) ? 95 : -95);
+    var startAng = e.rotation + fxRand.range(20);
+    var startR = fxRand.random(23, 33);
+    var curR = Math.max(2.5, startR * Interp.pow2In.apply(fout));
+    var curAng = startAng + fin * (fxRand.chance(0.5) ? 105 : -105);
     var px = e.x + Angles.trnsx(curAng, curR);
     var py = e.y + Angles.trnsy(curAng, curR);
-    Draw.z(Layer.effect + 0.03);
+    Draw.z(Layer.effect + 0.04);
     Draw.blend(Blending.additive);
-    Draw.color(col, slope * 0.9);
-    Fill.poly(px, py, 4, 1.5 + slope * 2.1, curAng + 45);
-    Lines.stroke(1.1 * slope);
-    Lines.lineAngle(px, py, curAng + 180, 4.5 * slope);
-    Draw.color(Color.white, slope * 0.95);
-    Fill.circle(px, py, 0.9 * slope);
+    Tmp.c2.set(col);
+    Tmp.c2.a = slope * 0.45;
+    Fill.light(px, py, 10, 6.2 * slope, Tmp.c2, Color.clear);
+    Draw.color(col, slope * 0.95);
+    Fill.poly(px, py, 4, 1.8 + slope * 2.2, curAng + 45);
+    Lines.stroke(1.3 * slope);
+    Lines.lineAngle(px, py, curAng + 180, 5.8 * slope);
+    Draw.color(Color.white, slope * 0.98);
+    Fill.circle(px, py, 1.05 * slope);
     Draw.blend();
     Draw.reset();
 }));
 
-var beaconPlasmaWispFx = new Effect(48, 150, cons(function(e) {
+var beaconPlasmaWispFx = new Effect(52, 160, cons(function(e) {
     var fin = e.fin();
     var slope = e.fslope();
     var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
     fxRand.setSeed(e.id);
-    var sway = Math.sin(fin * 6.283 + fxRand.random(6.283)) * 3.5;
-    var rise = (12 + fxRand.random(14)) * Interp.pow2Out.apply(fin);
+    var sway = Math.sin(fin * 6.283 + fxRand.random(6.283)) * 4.2;
+    var rise = (15 + fxRand.random(16)) * Interp.pow2Out.apply(fin);
     var px = e.x + sway;
     var py = e.y + rise;
-    Draw.z(Layer.effect + 0.02);
+    Draw.z(Layer.effect + 0.03);
     Draw.blend(Blending.additive);
-    Draw.color(col, slope * 0.65);
-    Fill.circle(px, py, 2.4 * slope);
-    Draw.color(Color.white, slope * 0.85);
-    Fill.circle(px, py, 1.0 * slope);
+    Tmp.c2.set(col);
+    Tmp.c2.a = slope * 0.48;
+    Fill.light(px, py, 10, 7.5 * slope, Tmp.c2, Color.clear);
+    Draw.color(col, slope * 0.85);
+    Fill.circle(px, py, 2.7 * slope);
+    Draw.color(Color.white, slope * 0.95);
+    Fill.circle(px, py, 1.2 * slope);
     Draw.blend();
     Draw.reset();
 }));
@@ -6969,113 +7258,76 @@ ancientJumpGate.buildType = function() {
 
             // Derelict / Dormant ambient effects (works on both Team.derelict ruins and unpowered Beacons)
             if (isDerelictState) {
-                var hbWave = Math.sin((t + (this.id % 197)) * 0.022);
-                if (hbWave > 0.78) {
-                    var hb = (hbWave - 0.78) / 0.22;
-                    Draw.z(Layer.blockOver);
+                var idOff = (this.id % 197);
+                // 1) Ghostly dim residual pit heartbeat (brief dying flicker inside empty octagonal pit)
+                var hbWave = Math.sin((t + idOff) * 0.026);
+                if (hbWave > 0.72) {
+                    var hb = (hbWave - 0.72) / 0.28;
+                    var stutter = 0.65 + 0.35 * Math.sin(t * 0.85);
+                    Draw.z(Layer.blockOver + 0.02);
                     Draw.blend(Blending.additive);
                     Tmp.c2.set(COL_ANCIENT_ORANGE);
-                    Tmp.c2.a = 0.14 * hb;
-                    Fill.light(this.x, this.y, 18, 13 * (0.85 + 0.25 * hb), Tmp.c2, Color.clear);
-                    // Faint residual flicker in shattered upper-left pylon
-                    Tmp.c2.a = 0.12 * hb;
-                    Fill.light(this.x - 21, this.y + 21, 14, 9, Tmp.c2, Color.clear);
+                    Tmp.c2.a = 0.24 * hb * stutter;
+                    Fill.light(this.x, this.y, 18, 15 * (0.85 + 0.25 * hb), Tmp.c2, Color.clear);
+                    Draw.color(COL_ANCIENT_ORANGE, 0.36 * hb * stutter);
+                    Lines.stroke(1.1 * hb);
+                    Lines.poly(this.x, this.y, 8, 6.0 + 4.8 * hb, 22.5 + t * 0.15);
+                    // Faint residual ember glow in shattered upper-left & top-right pylons
+                    Tmp.c2.a = 0.18 * hb * stutter;
+                    Fill.light(this.x - 21, this.y + 21, 14, 10, Tmp.c2, Color.clear);
+                    Fill.light(this.x + 21, this.y + 21, 14, 8, Tmp.c2, Color.clear);
                     Draw.blend();
                     Draw.color();
                 }
+
+                // 2) Intermittent sputtering short-circuit micro-arc inside the shattered top pylons
+                var glitchWindow = ((t + idOff * 7) % 130);
+                if (glitchWindow < 14 && (Math.floor(t / 2) % 3 !== 0)) {
+                    var gSeed = Math.floor(t / 2) * 43 + this.id * 19;
+                    var gAlpha = 0.52 * (1.0 - glitchWindow / 14.0);
+                    Draw.z(Layer.blockOver + 0.08);
+                    if (((Math.floor((t + idOff * 7) / 130)) % 3) !== 2) {
+                        drawBeaconPylonArc(this.x - 24, this.y + 23, this.x - 16, this.y + 17, gSeed, COL_ANCIENT_ORANGE, gAlpha, 1.35);
+                    } else {
+                        drawBeaconPylonArc(this.x + 16, this.y + 17, this.x + 24, this.y + 23, gSeed + 17, COL_ANCIENT_ORANGE, gAlpha * 0.9, 1.2);
+                    }
+                    Draw.color();
+                }
+
+                // 3) Steady weathered ash/dust flakes, curling dark soot smoke plumes & dying short-circuit sparks
                 if (!paused && !Vars.headless) {
                     if (st.nextDerelictDust == null || t >= st.nextDerelictDust) {
-                        st.nextDerelictDust = t + Mathf.random(14, 30);
-                        derelictDustMoteFx.at(this.x + Mathf.range(25), this.y + Mathf.range(25));
+                        st.nextDerelictDust = t + Mathf.random(10, 20);
+                        derelictDustMoteFx.at(this.x + Mathf.range(24), this.y + Mathf.range(24));
                     }
                     if (st.nextDerelictSmoke == null || t >= st.nextDerelictSmoke) {
-                        st.nextDerelictSmoke = t + Mathf.random(28, 56);
-                        var smx = Mathf.chance(0.55) ? (this.x - 20 + Mathf.range(5)) : (this.x + Mathf.range(18));
-                        var smy = Mathf.chance(0.55) ? (this.y + 20 + Mathf.range(5)) : (this.y + Mathf.range(18));
+                        st.nextDerelictSmoke = t + Mathf.random(13, 24);
+                        var roll = Mathf.random();
+                        var smx = this.x, smy = this.y;
+                        if (roll < 0.48) {
+                            smx = this.x - 21 + Mathf.range(4);
+                            smy = this.y + 21 + Mathf.range(4);
+                        } else if (roll < 0.78) {
+                            smx = this.x + 21 + Mathf.range(4);
+                            smy = this.y + 21 + Mathf.range(4);
+                        } else {
+                            smx = this.x + Mathf.range(6);
+                            smy = this.y + Mathf.range(6);
+                        }
                         derelictSmokePlumeFx.at(smx, smy);
                     }
                     if (st.nextDerelictSpark == null || t >= st.nextDerelictSpark) {
-                        st.nextDerelictSpark = t + Mathf.random(80, 165);
-                        var leftPylon = Mathf.chance(0.65);
+                        st.nextDerelictSpark = t + Mathf.random(38, 78);
+                        var leftPylon = Mathf.chance(0.62);
                         var spx = this.x + (leftPylon ? -21 : 21) + Mathf.range(3);
                         var spy = this.y + 21 + Mathf.range(3);
                         var spAng = leftPylon ? 135 : 45;
                         derelictDeadSparkFx.at(spx, spy, spAng);
-                        if (Mathf.chance(0.55)) derelictEmberShowerFx.at(spx, spy, spAng);
+                        if (Mathf.chance(0.75)) derelictEmberShowerFx.at(spx, spy, spAng);
                     }
                 }
                 Draw.reset();
                 return;
-            }
-
-            // Powered state: crossfade Powered sprite + pulsing golden heat overlay + live pylon lightning & subspace pings
-            if (warm > 0.02) {
-                var poweredReg = Core.atlas.find("scaling-turret-ancient-jump-gate-powered");
-                if (poweredReg != null && poweredReg.found()) {
-                    Draw.color(Color.white, Mathf.clamp(warm * 1.15, 0, 1));
-                    Draw.rect(poweredReg, this.x, this.y);
-                    Draw.color();
-                }
-                var heatReg = Core.atlas.find("scaling-turret-ancient-jump-gate-heat");
-                if (heatReg != null && heatReg.found()) {
-                    Draw.blend(Blending.additive);
-                    var hCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
-                    var pulse = 0.85 + 0.15 * Mathf.sin(t * (st.charging ? 0.18 : 0.08));
-                    Draw.color(hCol, warm * pulse * (st.charging ? (0.48 + 0.52 * prog) : 0.28));
-                    Draw.rect(heatReg, this.x, this.y);
-                    Draw.blend();
-                    Draw.color();
-                }
-
-                // Live crackling lightning arcs bridging the shattered top-left & fractured top-right pylons
-                var arcCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
-                var arcSeed = Math.floor(t / 4) * 31 + this.id * 17;
-                var arcAlpha = warm * (0.55 + 0.35 * (st.charging ? (0.4 + 0.6 * prog) : Mathf.absin(t, 5, 0.5)));
-                Draw.z(Layer.blockOver + 0.1);
-                drawBeaconPylonArc(this.x - 25, this.y + 24, this.x - 15, this.y + 16, arcSeed, arcCol, arcAlpha, 1.8 * warm);
-                drawBeaconPylonArc(this.x + 15, this.y + 16, this.x + 25, this.y + 24, arcSeed + 97, arcCol, arcAlpha * 0.88, 1.5 * warm);
-
-                // Warm perimeter power-cell glow shimmer (4 cardinal cells)
-                Draw.blend(Blending.additive);
-                Tmp.c2.set(arcCol);
-                Tmp.c2.a = warm * (0.18 + 0.16 * Mathf.absin(t, 7, 1));
-                for (var ci = 0; ci < 4; ci++) {
-                    var ca = ci * 90;
-                    Fill.light(this.x + Angles.trnsx(ca, 26.5), this.y + Angles.trnsy(ca, 26.5), 14, 11 * warm, Tmp.c2, Color.clear);
-                }
-                Draw.blend();
-                Draw.color();
-
-                // Powered ambient particle emitters (louver motes, orbital sparks, plasma wisps, pylon sparks, subspace pings)
-                if (!paused && !Vars.headless && warm > 0.25) {
-                    if (st.nextPowMote == null || t >= st.nextPowMote) {
-                        st.nextPowMote = t + (st.charging ? Mathf.random(6, 12) : Mathf.random(14, 26));
-                        var diag = 45 + Math.floor(Mathf.random(0, 4)) * 90;
-                        var mDist = Mathf.chance(0.65) ? 14 : 22;
-                        var mx = this.x + Angles.trnsx(diag, mDist) + Mathf.range(3);
-                        var my = this.y + Angles.trnsy(diag, mDist) + Mathf.range(3);
-                        beaconPoweredMoteFx.at(mx, my, diag + 180, arcCol);
-                    }
-                    if (st.nextPowOrbit == null || t >= st.nextPowOrbit) {
-                        st.nextPowOrbit = t + (st.charging ? Mathf.random(8, 16) : Mathf.random(20, 38));
-                        var oAng = 45 + Math.floor(Mathf.random(0, 4)) * 90;
-                        beaconOrbitalParticleFx.at(this.x, this.y, oAng, st.charging && Mathf.chance(0.35) ? COL_VOID_BRIGHT : arcCol);
-                    }
-                    if (st.nextPowWisp == null || t >= st.nextPowWisp) {
-                        st.nextPowWisp = t + (st.charging ? Mathf.random(12, 22) : Mathf.random(26, 48));
-                        var card = Math.floor(Mathf.random(0, 4)) * 90;
-                        beaconPlasmaWispFx.at(this.x + Angles.trnsx(card, 26) + Mathf.range(3), this.y + Angles.trnsy(card, 26) + Mathf.range(3), 0, arcCol);
-                    }
-                    if (st.nextPowSpark == null || t >= st.nextPowSpark) {
-                        st.nextPowSpark = t + (st.charging ? Mathf.random(22, 42) : Mathf.random(45, 85));
-                        var isLeft = Mathf.chance(0.55);
-                        beaconPylonSparkFx.at(this.x + (isLeft ? -21 : 21), this.y + 21, isLeft ? 135 : 45, arcCol);
-                    }
-                    if (st.nextPingFx == null || t >= st.nextPingFx) {
-                        st.nextPingFx = t + (st.charging ? 75 : 155);
-                        beaconHarmonicPingFx.at(this.x, this.y, 0, arcCol);
-                    }
-                }
             }
 
             var mainCol = st.cooling ? Pal.lancerLaser
@@ -7088,15 +7340,117 @@ ancientJumpGate.buildType = function() {
             var sizeScl = this.block.size / 5.0;          // 1.6x exact NH Hyper scale!
             var circleR = sizeWu / 1.15;                  // ~55.7 wu
 
+            // Powered state: crisp Powered sprite + breathing heat glow + live pylon lightning + 4-corner conduit pulses + living pit vortex
+            if (warm > 0.02) {
+                var poweredReg = Core.atlas.find("scaling-turret-ancient-jump-gate-powered");
+                if (poweredReg != null && poweredReg.found()) {
+                    Draw.color(Color.white, Mathf.clamp(warm * 1.15, 0, 1));
+                    Draw.rect(poweredReg, this.x, this.y);
+                    Draw.color();
+                }
+                var heatReg = Core.atlas.find("scaling-turret-ancient-jump-gate-heat");
+                if (heatReg != null && heatReg.found()) {
+                    Draw.blend(Blending.additive);
+                    var hCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
+                    var pulse = 0.80 + 0.20 * Mathf.sin(t * (st.charging ? 0.18 : 0.09));
+                    Draw.color(hCol, warm * pulse * (st.charging ? (0.50 + 0.50 * prog) : 0.42));
+                    Draw.rect(heatReg, this.x, this.y);
+                    Draw.blend();
+                    Draw.color();
+                }
+
+                var arcCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
+                var arcSeed = Math.floor(t / 4) * 31 + this.id * 17;
+                var arcAlpha = warm * (0.62 + 0.34 * (st.charging ? (0.4 + 0.6 * prog) : Mathf.absin(t, 5, 0.5)));
+
+                // 1) Live crackling lightning arcs bridging the shattered top-left & fractured top-right pylons
+                Draw.z(Layer.blockOver + 0.1);
+                drawBeaconPylonArc(this.x - 25, this.y + 24, this.x - 15, this.y + 16, arcSeed, arcCol, arcAlpha, 1.85 * warm);
+                drawBeaconPylonArc(this.x + 15, this.y + 16, this.x + 25, this.y + 24, arcSeed + 97, arcCol, arcAlpha * 0.90, 1.55 * warm);
+
+                // 2) Pulsing Energy Conduit Beads streaming from all 4 corner pylons into the central pit!
+                Draw.blend(Blending.additive);
+                for (var di = 0; di < 4; di++) {
+                    var dAng = 45 + di * 90;
+                    var flowProg = ((t * (st.charging ? 0.042 : 0.020) + di * 0.25) % 1.0);
+                    var flowDst = Mathf.lerp(26.5, 11.5, flowProg);
+                    var fx = this.x + Angles.trnsx(dAng, flowDst);
+                    var fy = this.y + Angles.trnsy(dAng, flowDst);
+                    var fSlope = Math.sin(flowProg * Math.PI);
+                    Tmp.c2.set(arcCol);
+                    Tmp.c2.a = 0.52 * fSlope * warm;
+                    Fill.light(fx, fy, 10, 7.5 * warm, Tmp.c2, Color.clear);
+                    Draw.color(Color.white, 0.90 * fSlope * warm);
+                    Fill.poly(fx, fy, 4, (1.4 + 1.1 * fSlope) * warm, dAng + 45);
+                }
+
+                // 3) Warm perimeter power-cell glow shimmer (4 cardinal cells)
+                Tmp.c2.set(arcCol);
+                Tmp.c2.a = warm * (0.24 + 0.20 * Mathf.absin(t, 7, 1));
+                for (var ci = 0; ci < 4; ci++) {
+                    var ca = ci * 90;
+                    Fill.light(this.x + Angles.trnsx(ca, 26.5), this.y + Angles.trnsy(ca, 26.5), 14, 12.5 * warm, Tmp.c2, Color.clear);
+                }
+                Draw.blend();
+                Draw.color();
+
+                // 4) Powered ambient particle emitters (louver motes, inward orbital streaks, cardinal plasma wisps, pylon sparks, subspace pings)
+                if (!paused && !Vars.headless && warm > 0.25) {
+                    if (st.nextPowMote == null || t >= st.nextPowMote) {
+                        st.nextPowMote = t + (st.charging ? Mathf.random(5, 10) : Mathf.random(8, 16));
+                        var diag = 45 + Math.floor(Mathf.random(0, 4)) * 90;
+                        var mDist = Mathf.chance(0.60) ? 14 : 22;
+                        var mx = this.x + Angles.trnsx(diag, mDist) + Mathf.range(3);
+                        var my = this.y + Angles.trnsy(diag, mDist) + Mathf.range(3);
+                        beaconPoweredMoteFx.at(mx, my, diag + 180, arcCol);
+                    }
+                    if (st.nextPowOrbit == null || t >= st.nextPowOrbit) {
+                        st.nextPowOrbit = t + (st.charging ? Mathf.random(6, 12) : Mathf.random(11, 20));
+                        var oAng = 45 + Math.floor(Mathf.random(0, 4)) * 90;
+                        beaconOrbitalParticleFx.at(this.x, this.y, oAng, Mathf.chance(0.32) ? COL_VOID_BRIGHT : arcCol);
+                    }
+                    if (st.nextPowWisp == null || t >= st.nextPowWisp) {
+                        st.nextPowWisp = t + (st.charging ? Mathf.random(9, 17) : Mathf.random(14, 26));
+                        var card = Math.floor(Mathf.random(0, 4)) * 90;
+                        beaconPlasmaWispFx.at(this.x + Angles.trnsx(card, 26) + Mathf.range(3), this.y + Angles.trnsy(card, 26) + Mathf.range(3), 0, arcCol);
+                    }
+                    if (st.nextPowSpark == null || t >= st.nextPowSpark) {
+                        st.nextPowSpark = t + (st.charging ? Mathf.random(16, 30) : Mathf.random(28, 54));
+                        var isLeft = Mathf.chance(0.55);
+                        beaconPylonSparkFx.at(this.x + (isLeft ? -21 : 21), this.y + 21, isLeft ? 135 : 45, arcCol);
+                    }
+                    if (st.nextPingFx == null || t >= st.nextPingFx) {
+                        st.nextPingFx = t + (st.charging ? 58 : 88);
+                        beaconHarmonicPingFx.at(this.x, this.y, 0, arcCol);
+                    }
+                }
+            }
+
             Draw.z(Layer.bullet);
 
-            // 1) Colossal Central Singularity Pit Glow + Growing Black Hole
-            var pitRad = (6.0 + prog * 14.5 + Mathf.absin(t, 3.5, 1.8)) * warm;
+            // 1) Central Subspace Pit Vortex (always visibly swirling when Powered, expanding into a black hole when Charging!)
+            var pitRad = (7.2 + prog * 13.5 + Mathf.absin(t, 3.8, 1.5)) * warm;
             Draw.blend(Blending.additive);
             Tmp.c2.set(st.charging ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT);
-            Tmp.c2.a = (0.36 + 0.46 * prog) * warm;
-            Fill.light(this.x, this.y, Lines.circleVertices(pitRad * 2.5), pitRad * 2.5, Tmp.c2, Color.clear);
+            Tmp.c2.a = (0.34 + 0.48 * prog) * warm;
+            Fill.light(this.x, this.y, Lines.circleVertices(pitRad * 2.3), pitRad * 2.3, Tmp.c2, Color.clear);
+            // Swirling subspace energy rim & counter-rotating octagonal containment runes inside the pit
+            Draw.color(mainCol, (0.68 + 0.25 * prog) * warm);
+            Lines.stroke((1.35 + 0.8 * prog) * warm);
+            Lines.poly(this.x, this.y, 8, (10.5 + prog * 4.5) * warm, rot * 0.9 + 22.5);
+            Draw.color(COL_VOID_BRIGHT, (0.62 + 0.28 * prog) * warm);
+            Lines.stroke(1.15 * warm);
+            Lines.poly(this.x, this.y, 4, (7.6 + prog * 3.8) * warm, -rot * 1.45);
+            // 3 swirling vortex arms inside the pit
+            for (var va = 0; va < 3; va++) {
+                var vAng = rot * 1.85 + va * 120;
+                var vx = this.x + Angles.trnsx(vAng, (4.8 + prog * 4.0) * warm);
+                var vy = this.y + Angles.trnsy(vAng, (4.8 + prog * 4.0) * warm);
+                Draw.color(va === 0 ? Color.white : mainCol, 0.82 * warm);
+                Drawf.tri(vx, vy, 1.8 * warm, (5.5 + prog * 3.5) * warm, vAng + 105);
+            }
             Draw.blend();
+
             if (st.charging) {
                 Draw.color(COL_ANCIENT_GOLD, 0.92 * warm);
                 Fill.circle(this.x, this.y, pitRad);
@@ -7104,32 +7458,39 @@ ancientJumpGate.buildType = function() {
                 Fill.circle(this.x, this.y, pitRad * 0.74);
                 Draw.color(Color.black);
                 Fill.circle(this.x, this.y, pitRad * 0.56);
+            } else {
+                // Crisp dark void eye inside idle-powered pit
+                Draw.color(Color.valueOf("140a24"), 0.88 * warm);
+                Fill.circle(this.x, this.y, 4.4 * warm);
+                Draw.color(COL_ANCIENT_GOLD, 0.65 * warm);
+                Lines.stroke(0.95 * warm);
+                Lines.circle(this.x, this.y, (4.8 + Mathf.absin(t, 4.5, 0.9)) * warm);
             }
 
-            // 2) Counter-Rotating NH Hyper Geometric Warp Squares
-            Draw.color(mainCol, 0.9 * warm);
-            Lines.stroke(2.0 * sizeScl * warm);
-            Lines.square(this.x, this.y, sizeWu / 2.5, -rot * 0.72);
-            Lines.square(this.x, this.y, halfWu, rot * 0.72);
-
-            // 3) 4 Orbiting Directional Arrows + 4 Breathing Cardinal Lock-On Pointers (scaled 1.6x for 8x8 Hyper Gate!)
-            var sin = Mathf.absin(rot, 16, 8.0 * sizeScl);
-            var signSize = (0.76 + Mathf.absin(rot + 8, 8, 0.16)) * sizeScl * warm;
-            for (var i = 0; i < 4; i++) {
-                var baseA = i * 90;
-                var orbitA = baseA + rot * 0.72;
-                var ax = this.x + Angles.trnsx(orbitA, -(halfWu + 8.0 * sizeScl));
-                var ay = this.y + Angles.trnsy(orbitA, -(halfWu + 8.0 * sizeScl));
-                drawNhArrow(ax, ay, orbitA + 90, 0.88 * sizeScl * warm, mainCol, 0.9 * warm);
-
-                var pDist = circleR + 10.0 * sizeScl + sin;
-                var px = this.x + Angles.trnsx(baseA, -pDist);
-                var py = this.y + Angles.trnsy(baseA, -pDist);
-                drawNhPointer(px, py, baseA, signSize * 0.82, st.charging ? COL_VOID_BRIGHT : mainCol, 0.92 * warm);
-            }
-
-            // 4) Charging-Only NH Diagonal Inward Chevron Streams + Live Circular Progress Arc!
+            // 2) Geometric Energy Framing: sleek & non-obscuring while Idle-Powered, full NH Hyper Warp Squares when Charging!
             if (st.charging) {
+                // Full New Horizon Hyper Jump Gate counter-rotating warp squares + orbiting arrows + cardinal lock-on pointers!
+                Draw.color(mainCol, 0.88 * warm);
+                Lines.stroke(1.9 * sizeScl * warm);
+                Lines.square(this.x, this.y, sizeWu / 2.5, -rot * 0.72);
+                Lines.square(this.x, this.y, halfWu, rot * 0.72);
+
+                var sin = Mathf.absin(rot, 16, 8.0 * sizeScl);
+                var signSize = (0.74 + Mathf.absin(rot + 8, 8, 0.16)) * sizeScl * warm;
+                for (var i = 0; i < 4; i++) {
+                    var baseA = i * 90;
+                    var orbitA = baseA + rot * 0.72;
+                    var ax = this.x + Angles.trnsx(orbitA, -(halfWu + 8.0 * sizeScl));
+                    var ay = this.y + Angles.trnsy(orbitA, -(halfWu + 8.0 * sizeScl));
+                    drawNhArrow(ax, ay, orbitA + 90, 0.82 * sizeScl * warm, mainCol, 0.88 * warm);
+
+                    var pDist = circleR + 10.0 * sizeScl + sin;
+                    var px = this.x + Angles.trnsx(baseA, -pDist);
+                    var py = this.y + Angles.trnsy(baseA, -pDist);
+                    drawNhPointer(px, py, baseA, signSize * 0.78, COL_VOID_BRIGHT, 0.90 * warm);
+                }
+
+                // Diagonal Inward Chevron Streams + Live Circular Progress Arc!
                 for (var l = 0; l < 4; l++) {
                     var diagAng = 45 + 90 * l;
                     for (var c = 0; c < 4; c++) {
@@ -7137,16 +7498,37 @@ ancientJumpGate.buildType = function() {
                         var f = (100 - (((rot * 1.4 - 25 * c) % 100) + 100) % 100) / 100;
                         var cx = this.x + Angles.trnsx(diagAng, -dist);
                         var cy = this.y + Angles.trnsy(diagAng, -dist);
-                        drawNhArrow(cx, cy, diagAng, 0.88 * sizeScl * f * warm, c % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, 0.88 * f * warm);
+                        drawNhArrow(cx, cy, diagAng, 0.84 * sizeScl * f * warm, c % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, 0.86 * f * warm);
                     }
                 }
-                drawCirclePercent(this.x, this.y, circleR, prog, 90, mainCol, 3.4 * warm);
-            } else if (st.cooling) {
-                var coolProg = 1.0 - Mathf.clamp(st.cooldown / GATE_COOLDOWN_TIME, 0, 1);
-                drawCirclePercent(this.x, this.y, circleR, coolProg, 90, Pal.lancerLaser, 3.0 * warm);
+                drawCirclePercent(this.x, this.y, circleR, prog, 90, mainCol, 3.2 * warm);
+            } else {
+                // Sleek Idle-Powered / Venting Perimeter Resonance Halo (keeps the detailed Powered sprite crisp & unobstructed!)
+                Draw.blend(Blending.additive);
+                var idleRingR = halfWu + 5.0 + Mathf.absin(t, 12, 1.8);
+                Draw.color(mainCol, 0.44 * warm);
+                Lines.stroke(1.25 * warm);
+                Lines.poly(this.x, this.y, 8, idleRingR, rot * 0.35 + 22.5);
+                Draw.color(st.cooling ? Pal.lancerLaser : COL_VOID_BRIGHT, 0.32 * warm);
+                Lines.stroke(0.95 * warm);
+                Lines.poly(this.x, this.y, 8, idleRingR + 4.5, -rot * 0.25);
+
+                // 4 compact orbiting standby resonance chevrons cleanly outside the 8x8 footprint
+                for (var k = 0; k < 4; k++) {
+                    var orbA = k * 90 + rot * 0.45;
+                    var ox = this.x + Angles.trnsx(orbA, -(idleRingR + 4.5));
+                    var oy = this.y + Angles.trnsy(orbA, -(idleRingR + 4.5));
+                    drawNhArrow(ox, oy, orbA + 90, 0.46 * sizeScl * warm, mainCol, 0.62 * warm);
+                }
+                Draw.blend();
+
+                if (st.cooling) {
+                    var coolProg = 1.0 - Mathf.clamp(st.cooldown / GATE_COOLDOWN_TIME, 0, 1);
+                    drawCirclePercent(this.x, this.y, circleR, coolProg, 90, Pal.lancerLaser, 2.8 * warm);
+                }
             }
 
-            Drawf.light(this.x, this.y, sizeWu * 4.0 * warm, mainCol, 0.9);
+            Drawf.light(this.x, this.y, sizeWu * (st.charging ? 3.8 : 2.6) * warm, mainCol, st.charging ? 0.88 : 0.62);
             Draw.reset();
         },
 
