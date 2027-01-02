@@ -399,3 +399,13 @@ Changes:
   - `sounds/sovereign-lance-charge.ogg` & `sounds/sovereign-lance-fire.ogg`: Authentic sci-fi energy swell and heavy rail-lance discharge polish for the Sovereign's main lances.
   - `sounds/sovereign-rogue-alarm.ogg`: Deep ominous monolith warning drone for Rogue Corrupted Sovereign defense tests.
   - `sounds/sovereign-salvage-chime.ogg`: Resonant crystalline vault unlock chime for Pre-Serpulo Salvage & Dormant Escort discoveries.
+
+Apex Reaper v2.28.1 - True 3D Gargantua Singularity Engine on the Ancient Sovereign
+
+Changes:
+- Rebuilt the Ancient Sovereign's aft Singularity Engine (`drawSingularity`) using the true 3D perspective engine:
+  - **Dynamic 3D Gyroscopic Precession**: The entire singularity smoothly precesses in 3D pitch, yaw, and roll inside the Sovereign's open octagonal aft bay.
+  - **5-Band 3D Relativistic Accretion Disk**: Split back-to-front around the pitch-black Event Horizon sphere with perspective foreshortening and relativistic Doppler beaming (hot white-gold approaching side fading into amber-violet on the receding side).
+  - **Upper & Lower Einstein Gravitational Lensing Arches**: Warps light from the rear disk smoothly over the top and under the bottom of the event horizon for an authentic Gargantua silhouette.
+  - **3D Containment & Polar Jets**: Dual counter-precessing thin 3D Pre-Serpulo magnetic containment rings, translucent 3D spin-axis relativistic polar jets with twisting 3D plasma helices emerging cleanly from the poles, and 14 true 3D spiral-infall comets occluded behind the horizon.
+  - Automatically shifts into a blazing **Crimson-Obsidian 3D Gargantua** during Execute Frenzy or on Rogue Corrupted Sovereign bosses.

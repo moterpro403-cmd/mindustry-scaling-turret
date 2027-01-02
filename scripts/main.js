@@ -10646,132 +10646,225 @@ Events.run(Trigger.draw, function() {
 });
 
 // ============================================================================
-// v2.25.1: upgraded singularity engine - relativistic accretion disk,
-// Einstein double photon ring, twisting polar plasma jets, infall comets
+// v2.28.1: TRUE 3D GARGANTUA SINGULARITY ENGINE ON THE ANCIENT SOVEREIGN
+// - Dynamic 3D gyroscopic precession inside the Sovereign's open octagonal aft bay
+// - 5-band 3D perspective relativistic accretion disk with Doppler beaming
+//   (hot white-gold approaching side -> amber-violet receding side; front/back occluded!)
+// - Iconic Interstellar-style upper & lower Einstein gravitational lensing arches
+// - Pitch-black Event Horizon sphere + razor-sharp white-gold double photon ring
+// - Translucent 3D spin-axis relativistic polar plasma jets + twisting 3D helices
+// - Dual counter-precessing 3D Pre-Serpulo magnetic containment rings & 3D infall comets
 // ============================================================================
 var singularityBroken = false;
-var SING_TILT = -16;      // disk angle on screen
-var SING_FLAT = 0.30;     // disk height / width
+var COL_EVENT_HORIZON = Color.valueOf("040208");
+var SINGULARITY_DISK_BANDS = [
+    [1.14, 0.17, 0.96],
+    [1.42, 0.21, 0.84],
+    [1.76, 0.21, 0.64],
+    [2.12, 0.17, 0.44],
+    [2.46, 0.11, 0.26]
+];
+var SINGULARITY_ARCH_LAYERS = [
+    [1.06, 0.24, 0.72],
+    [1.16, 0.14, 0.94],
+    [1.28, 0.09, 0.46]
+];
 
-// half = 1 draws the far side of the disk, -1 the near side
-function singularityDisk(x, y, rad, t, half) {
-    var SEG = 24;
-    var bands = [[1.22, 0.20, 0.96], [1.54, 0.24, 0.78], [1.94, 0.22, 0.52], [2.36, 0.14, 0.30]];
-    var cosT = Mathf.cosDeg(SING_TILT), sinT = Mathf.sinDeg(SING_TILT);
+function drawSingularity3DDisk(x, y, rad, t, pitch, yaw, roll, cam, frontOnly, isCorrupt, tierColor) {
+    var segs = 28;
+    var step = (Math.PI * 2) / segs;
+    var bands = SINGULARITY_DISK_BANDS;
+    var hotCol = isCorrupt ? COL_CRIMSON : COL_ANCIENT_GOLD;
+    var coolCol = isCorrupt ? COL_VOID_BRIGHT : COL_ANCIENT_ORANGE;
+
     for (var b = 0; b < bands.length; b++) {
         var r = rad * bands[b][0];
-        var px = 0, py = 0;
-        for (var i = 0; i <= SEG; i++) {
-            var ang = (half > 0 ? 0 : 180) + i * 180 / SEG;
-            var lx = Mathf.cosDeg(ang) * r, ly = Mathf.sinDeg(ang) * r * SING_FLAT;
-            var nx = x + lx * cosT - ly * sinT, ny = y + lx * sinT + ly * cosT;
+        var wm = bands[b][1];
+        var am = bands[b][2];
+        var prevSx = 0, prevSy = 0, prevZ = 0, prevP = 1;
+
+        for (var i = 0; i <= segs; i++) {
+            var a = i * step;
+            var pt = v3ProjectPoint(x, y, Math.cos(a) * r, Math.sin(a) * r, 0, pitch, yaw, roll, cam, 0);
+            var sx = pt.sx, sy = pt.sy, pz = pt.z, pp = pt.p;
             if (i > 0) {
-                var doppler = 0.58 - 0.42 * Mathf.cosDeg(ang);
-                var streak = 0.72 + 0.28 * Mathf.sinDeg(ang * 5 - t * (9.5 - b * 1.5) + b * 70);
-                if (b === 0) Draw.color(Color.white, COL_ANCIENT_GOLD, 1 - doppler);
-                else if (b === 3) Draw.color(COL_VOID_BRIGHT, COL_CRIMSON, 0.5 * (1 - doppler));
-                else Draw.color(COL_ANCIENT_GOLD, COL_CRIMSON, Mathf.clamp((b - 1) * 0.42 + 0.28 * (1 - doppler)));
-                Draw.alpha(Mathf.clamp(bands[b][2] * (0.36 + doppler) * streak));
-                Lines.stroke(rad * bands[b][1] * (0.72 + 0.52 * doppler));
-                Lines.line(px, py, nx, ny);
+                var zMid = (prevZ + pz) * 0.5;
+                if ((zMid >= 0) === frontOnly) {
+                    var pm = (prevP + pp) * 0.5;
+                    // Relativistic Doppler beaming: approaching edge glows blinding white-gold!
+                    var dop = 0.56 - 0.44 * Math.cos(a);
+                    var streak = 0.74 + 0.26 * Math.sin(a * 5.0 - t * (0.14 - b * 0.02) + b * 1.4);
+                    if (b === 0) {
+                        Draw.color(hotCol, Color.white, dop);
+                    } else if (b === 4) {
+                        Draw.color(COL_VOID_DARK, tierColor || COL_VOID_BRIGHT, dop);
+                    } else {
+                        Draw.color(coolCol, hotCol, dop);
+                    }
+                    Draw.alpha(Mathf.clamp(am * (0.42 + 0.78 * dop) * streak * (frontOnly ? 1.0 : 0.72), 0, 1));
+                    Lines.stroke(rad * wm * pm * (0.68 + 0.48 * dop));
+                    Lines.line(prevSx, prevSy, sx, sy);
+                    if (b === 0 && frontOnly && dop > 0.52) {
+                        Draw.color(Color.white, (dop - 0.52) * 1.75 * streak);
+                        Lines.stroke(rad * 0.065 * pm);
+                        Lines.line(prevSx, prevSy, sx, sy);
+                    }
+                }
             }
-            px = nx;
-            py = ny;
+            prevSx = sx; prevSy = sy; prevZ = pz; prevP = pp;
         }
+    }
+}
+
+function drawSingularity3DPolarJet(x, y, rad, core, t, pitch, yaw, roll, cam, sign, isCorrupt, tierColor) {
+    var jetLen = rad * (2.65 + Mathf.absin(t, 4.5, 0.45));
+    var p0 = v3ProjectPoint(x, y, 0, 0, sign * core * 0.96, pitch, yaw, roll, cam, 0);
+    var x0 = p0.sx, y0 = p0.sy, z0 = p0.z;
+    var p1 = v3ProjectPoint(x, y, 0, 0, sign * (core * 0.96 + jetLen), pitch, yaw, roll, cam, 0);
+    var x1 = p1.sx, y1 = p1.sy;
+
+    var jAng = Angles.angle(x0, y0, x1, y1);
+    var jDst = Mathf.dst(x0, y0, x1, y1);
+    if (jDst < 2) return;
+    var depthFade = (z0 >= 0) ? 1.0 : 0.65;
+    var hotCol = isCorrupt ? COL_CRIMSON : COL_ANCIENT_GOLD;
+
+    // Soft translucent relativistic beam plumes emerging cleanly from the north/south poles
+    Draw.color(tierColor || COL_VOID_BRIGHT, 0.24 * depthFade);
+    Drawf.tri(x0, y0, rad * 0.46, jDst * 1.08, jAng);
+    Draw.color(hotCol, 0.34 * depthFade);
+    Drawf.tri(x0, y0, rad * 0.24, jDst * 0.92, jAng);
+    Draw.color(Color.white, 0.56 * depthFade);
+    Drawf.tri(x0, y0, rad * 0.10, jDst * 0.72, jAng);
+
+    // 3D twisting plasma helix wrapping around the jet axis
+    var prevX = 0, prevY = 0;
+    for (var i = 0; i <= 14; i++) {
+        var u = i / 14.0;
+        var rh = rad * (0.28 * (1.0 - 0.58 * u));
+        var ha = u * 3.4 * Math.PI + t * 0.11 * sign;
+        var pt = v3ProjectPoint(x, y, Math.cos(ha) * rh, Math.sin(ha) * rh, sign * (core * 0.98 + u * jetLen * 0.92), pitch, yaw, roll, cam, 0);
+        if (i > 0) {
+            var env = Math.sin(u * Math.PI);
+            Draw.color(Color.white, tierColor || COL_VOID_BRIGHT, u);
+            Draw.alpha(env * 0.68 * depthFade);
+            Lines.stroke(rad * 0.062 * (1.0 - 0.45 * u) * pt.p);
+            Lines.line(prevX, prevY, pt.sx, pt.sy);
+        }
+        prevX = pt.sx; prevY = pt.sy;
     }
 }
 
 function drawSingularity(x, y, rad, t, tierColor) {
     if (singularityBroken || rad <= 0.5) return;
     try {
-        var core = rad * 0.9;
-        var cosT = Mathf.cosDeg(SING_TILT), sinT = Mathf.sinDeg(SING_TILT);
+        var isCorrupt = (tierColor === COL_CRIMSON || tierColor === COL_LOCKON);
+        var hotCol = isCorrupt ? COL_CRIMSON : COL_ANCIENT_GOLD;
+        var coolCol = isCorrupt ? COL_VOID_BRIGHT : COL_ANCIENT_ORANGE;
+        var core = rad * 0.84;
+        var cam = Math.max(150, rad * 7.2);
 
+        // Majestic slow 3D gyroscopic precession so the black hole visibly breathes in 3D!
+        var pitch = 1.24 + 0.09 * Math.sin(t * 0.014);
+        var roll  = -0.26 + 0.11 * Math.cos(t * 0.011);
+        var yaw   = 0.14 * Math.sin(t * 0.009);
+        var cRoll = Math.cos(roll), sRoll = Math.sin(roll);
+
+        // 1) Soft volumetric outer spacetime bloom
         Draw.z(Layer.flyingUnit + 0.04);
-        gateBloom(x, y, rad * 3.3, COL_ANCIENT_GOLD, 0.28, Layer.flyingUnit + 0.04);
-        gateBloom(x, y, rad * 2.2, tierColor, 0.24, Layer.flyingUnit + 0.04);
+        gateBloom(x, y, rad * 3.1, hotCol, 0.26, Layer.flyingUnit + 0.04);
+        gateBloom(x, y, rad * 2.1, tierColor || COL_VOID_BRIGHT, 0.22, Layer.flyingUnit + 0.04);
 
+        // 2) BACK PASS (occluded cleanly behind the black Event Horizon sphere!)
         Draw.z(Layer.flyingUnit + 0.05);
-        // Relativistic polar jets with twisting helical plasma filaments
-        var jet = rad * (3.4 + Mathf.absin(t, 4.5, 0.6));
         Draw.blend(Blending.additive);
-        for (var side = 0; side < 2; side++) {
-            var ja = SING_TILT + 90 + side * 180;
-            Draw.color(tierColor, 0.36);
-            Drawf.tri(x, y, rad * 0.68, jet * 1.12, ja);
-            Draw.color(COL_ANCIENT_GOLD, 0.45);
-            Drawf.tri(x, y, rad * 0.36, jet * 0.92, ja);
-            Draw.color(Color.white, 0.80);
-            Drawf.tri(x, y, rad * 0.16, jet * 0.72, ja);
-            // Helical plasma ribbon pulsing outward along each jet
-            var jpx = x, jpy = y;
-            for (var js = 1; js <= 8; js++) {
-                var jf = js / 8;
-                var jd = jet * 0.95 * jf;
-                var jOff = Mathf.sinDeg(js * 70 - t * 14 + side * 180) * rad * 0.24 * (1 - jf * 0.5);
-                var jnx = x + Angles.trnsx(ja, jd) + Angles.trnsx(ja + 90, jOff);
-                var jny = y + Angles.trnsy(ja, jd) + Angles.trnsy(ja + 90, jOff);
-                Draw.color(Color.white, tierColor, jf);
-                Draw.alpha((1 - jf) * 0.65);
-                Lines.stroke(rad * 0.07 * (1 - jf * 0.6));
-                Lines.line(jpx, jpy, jnx, jny);
-                jpx = jnx;
-                jpy = jny;
+        drawSingularity3DPolarJet(x, y, rad, core, t, pitch, yaw, roll, cam, -1, isCorrupt, tierColor);
+
+        // Back halves of dual counter-precessing 3D Pre-Serpulo magnetic containment rings
+        if (typeof draw3DRing === "function") {
+            draw3DRing(x, y, rad * 2.55, 24, pitch - 0.44, yaw + t * 0.018, roll + 0.42, cam, 0, rad * 0.062, hotCol, COL_VOID_DARK, 0.68, 4, -1);
+            draw3DRing(x, y, rad * 2.12, 22, pitch + 0.36, -yaw - t * 0.022, roll - 0.52, cam, 0, rad * 0.048, tierColor || COL_VOID_BRIGHT, COL_VOID_DARK, 0.58, 3, -1);
+        }
+
+        // Far half of 5-band 3D relativistic Doppler-beamed accretion disk
+        drawSingularity3DDisk(x, y, rad, t, pitch, yaw, roll, cam, false, isCorrupt, tierColor);
+
+        // 3) Iconic Interstellar Gargantua Upper & Lower Einstein Gravitational Lensing Arches
+        var archLayers = SINGULARITY_ARCH_LAYERS;
+        for (var ai = 0; ai < 2; ai++) {
+            var aSign = (ai === 0) ? 1 : -1;
+            var aScaleY = (aSign > 0) ? 1.03 : 0.91;
+            var aAlphaM = (aSign > 0) ? 1.0 : 0.70;
+            for (var li = 0; li < archLayers.length; li++) {
+                var rOff = archLayers[li][0];
+                var lwm = archLayers[li][1];
+                var lAl = archLayers[li][2];
+                var apx = 0, apy = 0;
+                for (var s = 0; s <= 22; s++) {
+                    var u = s / 22.0;
+                    var ang = u * Math.PI;
+                    var env = Math.sin(ang);
+                    var dop = 0.55 - 0.45 * Math.cos(ang);
+                    var lx = Math.cos(ang) * core * (rOff + 0.34 * (1.0 - env));
+                    var ly = aSign * env * core * rOff * aScaleY;
+                    var sx = x + lx * cRoll - ly * sRoll;
+                    var sy = y + lx * sRoll + ly * cRoll;
+                    if (s > 0 && env > 0.04) {
+                        Draw.color(coolCol, li === 1 ? Color.white : hotCol, 0.35 + 0.65 * dop);
+                        Draw.alpha(Mathf.clamp(lAl * env * (0.55 + 0.45 * dop) * aAlphaM, 0, 1));
+                        Lines.stroke(rad * lwm * (0.45 + 0.62 * env));
+                        Lines.line(apx, apy, sx, sy);
+                    }
+                    apx = sx; apy = sy;
+                }
             }
         }
         Draw.blend();
 
-        singularityDisk(x, y, rad, t, 1);
-
-        // Gravitational Einstein lensing halo bent over and under the horizon
-        Draw.blend(Blending.additive);
-        for (var h = 0; h < 36; h++) {
-            var ha = h * 10;
-            var top = Mathf.clamp(0.5 + 0.5 * Mathf.sinDeg(ha - SING_TILT));
-            Draw.color(Color.white, COL_ANCIENT_GOLD, 0.42);
-            Draw.alpha(0.24 + 0.72 * top);
-            Lines.stroke(rad * (0.08 + 0.22 * top));
-            var hr = core * (1.14 + 0.09 * top);
-            Lines.line(x + Mathf.cosDeg(ha) * hr, y + Mathf.sinDeg(ha) * hr,
-                       x + Mathf.cosDeg(ha + 10) * hr, y + Mathf.sinDeg(ha + 10) * hr);
-        }
-        Draw.blend();
-
-        // Event horizon shadow & blazing double photon ring
-        Draw.color(Color.black);
+        // 4) Pitch-Black 3D Event Horizon Sphere + Razor-Sharp Double Photon Ring
+        Draw.z(Layer.flyingUnit + 0.055);
+        Draw.color(COL_EVENT_HORIZON);
         Fill.circle(x, y, core);
         Draw.blend(Blending.additive);
-        Draw.color(COL_ANCIENT_GOLD, 0.65);
-        Lines.stroke(rad * 0.11);
+        Draw.color(hotCol, 0.76);
+        Lines.stroke(rad * 0.105);
         Lines.circle(x, y, core * 1.03);
         Draw.color(Color.white, 0.96);
-        Lines.stroke(rad * 0.05);
+        Lines.stroke(rad * 0.046);
         Lines.circle(x, y, core * 1.005);
-        Draw.blend();
 
-        singularityDisk(x, y, rad, t, -1);
+        // 5) FRONT PASS (sweeps blazingly IN FRONT of the black Event Horizon sphere!)
+        Draw.z(Layer.flyingUnit + 0.062);
+        drawSingularity3DDisk(x, y, rad, t, pitch, yaw, roll, cam, true, isCorrupt, tierColor);
 
-        // Matter comets spiralling inward along the tilted disk plane
-        Draw.blend(Blending.additive);
-        for (var i = 0; i < 14; i++) {
-            var life = ((t / 100 + i * 0.618) % 1);
-            var pr = rad * (2.8 - 1.8 * life);
-            var pa = i * 137.5 + life * life * 560;
-            var lx = Mathf.cosDeg(pa) * pr, ly = Mathf.sinDeg(pa) * pr * SING_FLAT;
-            var qx = x + lx * cosT - ly * sinT, qy = y + lx * sinT + ly * cosT;
-            if (ly > 0 && Mathf.dst(x, y, qx, qy) < core) continue;
-            var tangent = Angles.angle(lx, ly, -Mathf.sinDeg(pa), Mathf.cosDeg(pa) * SING_FLAT) + SING_TILT;
-            drawDiamondSpark(qx, qy, rad * (0.09 - 0.04 * life), rad * (0.28 - 0.12 * life), tangent, i % 3 === 0 ? tierColor : COL_ANCIENT_GOLD, Mathf.clamp(life * 3) * 0.9);
+        // Front halves of dual counter-precessing 3D Pre-Serpulo magnetic containment rings
+        if (typeof draw3DRing === "function") {
+            draw3DRing(x, y, rad * 2.55, 24, pitch - 0.44, yaw + t * 0.018, roll + 0.42, cam, 0, rad * 0.062, hotCol, COL_VOID_DARK, 0.88, 4, 1);
+            draw3DRing(x, y, rad * 2.12, 22, pitch + 0.36, -yaw - t * 0.022, roll - 0.52, cam, 0, rad * 0.048, tierColor || COL_VOID_BRIGHT, COL_VOID_DARK, 0.78, 3, 1);
+        }
+
+        // Front polar relativistic jet + twisting 3D plasma helix
+        drawSingularity3DPolarJet(x, y, rad, core, t, pitch, yaw, roll, cam, 1, isCorrupt, tierColor);
+
+        // 6) 14 True 3D Spiral-Infall Matter Comets orbiting & diving into the horizon
+        for (var ci = 0; ci < 14; ci++) {
+            var life = ((t / 95.0 + ci * 0.618) % 1.0);
+            var pr = rad * (2.65 - 1.72 * life);
+            var pa = ci * 2.39996 + life * life * 9.8;
+            var pzOff = Math.sin(pa * 2.0 + ci) * rad * 0.14 * (1.0 - life);
+            var pNow = v3ProjectPoint(x, y, Math.cos(pa) * pr, Math.sin(pa) * pr, pzOff, pitch, yaw, roll, cam, 0);
+            var sxNow = pNow.sx, syNow = pNow.sy, zNow = pNow.z, pScale = pNow.p;
+            // Occlude back-side comets behind the event horizon sphere
+            if (zNow < 0 && Mathf.dst(x, y, sxNow, syNow) < core * 1.02) continue;
+            var pNext = v3ProjectPoint(x, y, Math.cos(pa + 0.14) * (pr * 0.985), Math.sin(pa + 0.14) * (pr * 0.985), pzOff, pitch, yaw, roll, cam, 0);
+            var tang = Angles.angle(sxNow, syNow, pNext.sx, pNext.sy);
+            var cAlpha = Mathf.clamp(life * 3.2, 0, 1) * (zNow >= 0 ? 0.94 : 0.48);
+            var cCol = (ci % 3 === 0) ? (tierColor || COL_VOID_BRIGHT) : hotCol;
+            drawDiamondSpark(sxNow, syNow, rad * (0.082 - 0.036 * life) * pScale, rad * (0.28 - 0.11 * life) * pScale, tang, cCol, cAlpha);
         }
         Draw.blend();
 
-        // Contracting gravitational ripples
-        for (var k = 0; k < 2; k++) {
-            var f = ((t / 85 + k * 0.5) % 1);
-            drawArcRing(x, y, rad * (3.6 - 2.3 * f), 3, 75, t * (k === 0 ? 1.4 : -1.1) + k * 60, 1.5, tierColor, f * (1 - f) * 1.5, Layer.flyingUnit + 0.06);
-        }
-
-        Drawf.light(x, y, rad * 3.5, COL_ANCIENT_GOLD, 0.60);
+        Drawf.light(x, y, rad * 3.6, hotCol, 0.64);
     } catch (e) {
         singularityBroken = true;
         Log.err("Singularity effect switched off: " + e);
