@@ -1,4 +1,4 @@
-// Apex Reaper v2.25.0 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.25.1 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -8758,7 +8758,7 @@ Events.on(TapEvent, cons(function(ev) {
 }));
 
 // ============================================================================
-// v2.24.15: extra Sovereign weapon and hull effects (visual only)
+// v2.25.1: Ancient Celestial VFX Toolkit & Sovereign visual overhaul
 // Every drawing call is guarded: an error switches these effects off, never crashes.
 // ============================================================================
 var SOVEREIGN_FX_STRENGTH = 1.0; // 0 turns the extra effects off
@@ -8776,19 +8776,79 @@ function safeFx(draw) {
     Draw.reset();
 }
 
+// Crisp additive 4-point celestial star flare
+function starFlare(x, y, rad, thick, rot, color, alpha, z) {
+    var a = Mathf.clamp(alpha * SOVEREIGN_FX_STRENGTH);
+    if (a <= 0.01 || rad <= 0.5) return;
+    Draw.z(z != null ? z : Layer.effect);
+    Draw.blend(Blending.additive);
+    Draw.color(color, a * 0.85);
+    for (var i = 0; i < 4; i++) {
+        var ang = rot + i * 90;
+        Drawf.tri(x, y, thick, rad, ang);
+    }
+    Draw.color(color, a * 0.45);
+    for (var j = 0; j < 4; j++) {
+        var dAng = rot + 45 + j * 90;
+        Drawf.tri(x, y, thick * 0.55, rad * 0.48, dAng);
+    }
+    Draw.color(Color.white, a);
+    for (var k = 0; k < 4; k++) {
+        Drawf.tri(x, y, thick * 0.42, rad * 0.62, rot + k * 90);
+    }
+    Fill.circle(x, y, thick * 0.45);
+    Draw.blend();
+}
+
+// Segmented geometric celestial tech-ring (clean broken arcs instead of flat circles)
+function drawArcRing(x, y, rad, arcs, spanDeg, rot, stroke, color, alpha, z) {
+    var a = Mathf.clamp(alpha);
+    if (a <= 0.01 || rad <= 0.5 || stroke <= 0.1) return;
+    Draw.z(z != null ? z : Layer.effect);
+    Draw.color(color, a);
+    Lines.stroke(stroke);
+    var step = 360 / arcs;
+    var segs = Math.max(4, Math.min(10, Math.ceil(spanDeg / 10)));
+    for (var i = 0; i < arcs; i++) {
+        var start = rot + i * step;
+        var px = x + Mathf.cosDeg(start) * rad;
+        var py = y + Mathf.sinDeg(start) * rad;
+        for (var s = 1; s <= segs; s++) {
+            var ang = start + spanDeg * (s / segs);
+            var nx = x + Mathf.cosDeg(ang) * rad;
+            var ny = y + Mathf.sinDeg(ang) * rad;
+            Lines.line(px, py, nx, ny);
+            px = nx;
+            py = ny;
+        }
+    }
+}
+
+// Faceted diamond spark / shrapnel shard
+function drawDiamondSpark(x, y, w, len, ang, color, alpha) {
+    Draw.color(color, alpha);
+    Drawf.tri(x, y, w, len, ang);
+    Drawf.tri(x, y, w, len * 0.38, ang + 180);
+}
+
 function impactBurst(size, color) {
-    return new Effect(30, size * 8, cons(function(e) {
+    return new Effect(28, size * 8, cons(function(e) {
         safeFx(function() {
             var fin = e.fin(), fout = e.fout();
-            gateBloom(e.x, e.y, size * (0.8 + fin), color, fout * 0.7 * SOVEREIGN_FX_STRENGTH);
+            var grow = Interp.pow3Out.apply(fin);
+            gateBloom(e.x, e.y, size * (0.7 + 1.15 * grow), color, fout * fout * 0.72 * SOVEREIGN_FX_STRENGTH);
+            starFlare(e.x, e.y, size * (1.55 * fout + 0.25), size * 0.22 * fout, (e.id % 90) + fin * 22, color, fout * 0.9);
             Draw.z(Layer.effect);
             Draw.color(Color.white, color, fin);
-            Lines.stroke(3 * fout);
-            Lines.circle(e.x, e.y, size * 1.4 * Interp.pow3Out.apply(fin));
-            for (var i = 0; i < 8; i++) {
-                var ang = i * 45 + (e.id % 45);
-                var d = size * 1.6 * Interp.pow2Out.apply(fin);
-                Lines.lineAngle(e.x + Angles.trnsx(ang, d), e.y + Angles.trnsy(ang, d), ang, size * 0.7 * fout);
+            Lines.stroke(3.2 * fout);
+            Lines.circle(e.x, e.y, size * 1.45 * grow);
+            Lines.stroke(1.4 * fout);
+            Lines.circle(e.x, e.y, size * 0.9 * Interp.pow2Out.apply(fin));
+            for (var i = 0; i < 6; i++) {
+                var ang = i * 60 + (e.id * 17) % 60;
+                var d = size * (0.4 + 1.55 * grow);
+                var sx = e.x + Angles.trnsx(ang, d), sy = e.y + Angles.trnsy(ang, d);
+                drawDiamondSpark(sx, sy, size * 0.12 * fout, size * 0.45 * fout, ang, i % 2 === 0 ? Color.white : color, fout);
             }
         });
     }));
@@ -8815,38 +8875,58 @@ function impactBurst(size, color) {
     }
 });
 
-// Hull aura and muzzle glow
+// Refined Celestial Halo around the Sovereign's dorsal reactor + crisp star-flare muzzle flashes
 Events.run(Trigger.draw, function() {
     safeFx(function() {
         Groups.unit.each(cons(function(u) {
             if (!isSovereignUnit(u) || u.dead) return;
             var t = Time.time;
-            gateBloom(u.x, u.y, 150 + Mathf.absin(t, 14, 18), COL_VOID_BRIGHT, 0.16 * SOVEREIGN_FX_STRENGTH);
+            var rot = u.rotation - 90;
+            var cx = u.x + Angles.trnsx(rot, 0, -40.25);
+            var cy = u.y + Angles.trnsy(rot, 0, -40.25);
+            var pulse = Mathf.absin(t, 12, 1);
 
-            Draw.z(Layer.effect);
-            Draw.color(COL_ANCIENT_GOLD, 0.55);
-            Lines.stroke(2);
-            Lines.square(u.x, u.y, 70 + Mathf.absin(t, 9, 5), t * 0.6);
-            for (var i = 0; i < 6; i++) {
-                var ang = t * 1.1 + i * 60;
-                Fill.circle(u.x + Angles.trnsx(ang, 118), u.y + Angles.trnsy(ang, 118), 3.5);
+            // Subtle ambient void-gold aura sitting under the hull edge
+            gateBloom(cx, cy, 118 + pulse * 14, COL_VOID_BRIGHT, 0.14 * SOVEREIGN_FX_STRENGTH, Layer.flyingUnit - 0.02);
+
+            // Dual counter-rotating segmented celestial tech-rings centered on the dorsal Reaper core
+            var outerR = 76 + pulse * 3;
+            var innerR = 54 - pulse * 2;
+            drawArcRing(cx, cy, outerR, 4, 52, t * 0.55, 2.2, COL_ANCIENT_GOLD, 0.52, Layer.flyingUnit + 0.07);
+            drawArcRing(cx, cy, innerR, 3, 70, -t * 0.85, 1.5, COL_VOID_BRIGHT, 0.45, Layer.flyingUnit + 0.07);
+
+            // 4 diamond energy motes riding the outer celestial ring
+            Draw.z(Layer.flyingUnit + 0.08);
+            Draw.blend(Blending.additive);
+            for (var i = 0; i < 4; i++) {
+                var ang = t * 0.55 + i * 90 + 26;
+                var mx = cx + Angles.trnsx(ang, outerR);
+                var my = cy + Angles.trnsy(ang, outerR);
+                drawDiamondSpark(mx, my, 3.2, 10.5, ang + 90, COL_ANCIENT_GOLD, 0.82);
+                Draw.color(Color.white, 0.9);
+                Fill.circle(mx, my, 2.0);
             }
+            Draw.blend();
 
+            // Crisp additive 4-point star-flare muzzle flashes whenever weapons fire
             var mounts = u.mounts;
             for (var m = 0; m < mounts.length; m++) {
                 var mount = mounts[m];
-                if (mount.heat <= 0.15) continue; // heat jumps when the weapon fires
+                if (mount.heat <= 0.18) continue;
                 var w = mount.weapon;
-                var wx = u.x + Angles.trnsx(u.rotation - 90, w.x, w.y);
-                var wy = u.y + Angles.trnsy(u.rotation - 90, w.x, w.y);
-                gateBloom(wx, wy, 14 + 24 * mount.heat, COL_ANCIENT_GOLD, mount.heat * 0.75 * SOVEREIGN_FX_STRENGTH);
+                var wx = u.x + Angles.trnsx(rot, w.x, w.y);
+                var wy = u.y + Angles.trnsy(rot, w.x, w.y);
+                var h = mount.heat;
+                gateBloom(wx, wy, 12 + 22 * h, COL_ANCIENT_GOLD, h * 0.55 * SOVEREIGN_FX_STRENGTH);
+                starFlare(wx, wy, 14 + 24 * h, 2.6 + 3.2 * h, u.rotation + mount.rotation, COL_ANCIENT_GOLD, h * 0.85);
             }
         }));
     });
 });
 
 // ============================================================================
-// v2.24.16: singularity engine - tilted accretion disk, lensed halo, infall, jets
+// v2.25.1: upgraded singularity engine - relativistic accretion disk,
+// Einstein double photon ring, twisting polar plasma jets, infall comets
 // ============================================================================
 var singularityBroken = false;
 var SING_TILT = -16;      // disk angle on screen
@@ -8854,8 +8934,8 @@ var SING_FLAT = 0.30;     // disk height / width
 
 // half = 1 draws the far side of the disk, -1 the near side
 function singularityDisk(x, y, rad, t, half) {
-    var SEG = 22;
-    var bands = [[1.25, 0.20, 0.95], [1.55, 0.24, 0.75], [1.95, 0.22, 0.50], [2.35, 0.14, 0.28]];
+    var SEG = 24;
+    var bands = [[1.22, 0.20, 0.96], [1.54, 0.24, 0.78], [1.94, 0.22, 0.52], [2.36, 0.14, 0.30]];
     var cosT = Mathf.cosDeg(SING_TILT), sinT = Mathf.sinDeg(SING_TILT);
     for (var b = 0; b < bands.length; b++) {
         var r = rad * bands[b][0];
@@ -8865,13 +8945,13 @@ function singularityDisk(x, y, rad, t, half) {
             var lx = Mathf.cosDeg(ang) * r, ly = Mathf.sinDeg(ang) * r * SING_FLAT;
             var nx = x + lx * cosT - ly * sinT, ny = y + lx * sinT + ly * cosT;
             if (i > 0) {
-                // the side moving toward the viewer is brighter; streaks show rotation
-                var doppler = 0.55 - 0.45 * Mathf.cosDeg(ang);
-                var streak = 0.75 + 0.25 * Mathf.sinDeg(ang * 5 - t * (9 - b * 1.5) + b * 70);
+                var doppler = 0.58 - 0.42 * Mathf.cosDeg(ang);
+                var streak = 0.72 + 0.28 * Mathf.sinDeg(ang * 5 - t * (9.5 - b * 1.5) + b * 70);
                 if (b === 0) Draw.color(Color.white, COL_ANCIENT_GOLD, 1 - doppler);
-                else Draw.color(COL_ANCIENT_GOLD, COL_CRIMSON, Mathf.clamp((b - 1) * 0.4 + 0.25 * (1 - doppler)));
-                Draw.alpha(Mathf.clamp(bands[b][2] * (0.35 + doppler) * streak));
-                Lines.stroke(rad * bands[b][1] * (0.7 + 0.5 * doppler));
+                else if (b === 3) Draw.color(COL_VOID_BRIGHT, COL_CRIMSON, 0.5 * (1 - doppler));
+                else Draw.color(COL_ANCIENT_GOLD, COL_CRIMSON, Mathf.clamp((b - 1) * 0.42 + 0.28 * (1 - doppler)));
+                Draw.alpha(Mathf.clamp(bands[b][2] * (0.36 + doppler) * streak));
+                Lines.stroke(rad * bands[b][1] * (0.72 + 0.52 * doppler));
                 Lines.line(px, py, nx, ny);
             }
             px = nx;
@@ -8887,74 +8967,100 @@ function drawSingularity(x, y, rad, t, tierColor) {
         var cosT = Mathf.cosDeg(SING_TILT), sinT = Mathf.sinDeg(SING_TILT);
 
         Draw.z(Layer.flyingUnit + 0.04);
-        gateBloom(x, y, rad * 3.0, COL_ANCIENT_GOLD, 0.26, Layer.flyingUnit + 0.04);
-        gateBloom(x, y, rad * 2.0, tierColor, 0.22, Layer.flyingUnit + 0.04);
+        gateBloom(x, y, rad * 3.3, COL_ANCIENT_GOLD, 0.28, Layer.flyingUnit + 0.04);
+        gateBloom(x, y, rad * 2.2, tierColor, 0.24, Layer.flyingUnit + 0.04);
 
-        Draw.z(Layer.flyingUnit + 0.05); // back above the glow layer
-        // polar jets, at right angles to the disk
-        var jet = rad * (3.1 + Mathf.absin(t, 5, 0.5));
+        Draw.z(Layer.flyingUnit + 0.05);
+        // Relativistic polar jets with twisting helical plasma filaments
+        var jet = rad * (3.4 + Mathf.absin(t, 4.5, 0.6));
+        Draw.blend(Blending.additive);
         for (var side = 0; side < 2; side++) {
             var ja = SING_TILT + 90 + side * 180;
-            Draw.color(tierColor, 0.35);
-            Drawf.tri(x, y, rad * 0.55, jet, ja);
-            Draw.color(Color.white, 0.7);
-            Drawf.tri(x, y, rad * 0.2, jet * 0.75, ja);
+            Draw.color(tierColor, 0.36);
+            Drawf.tri(x, y, rad * 0.68, jet * 1.12, ja);
+            Draw.color(COL_ANCIENT_GOLD, 0.45);
+            Drawf.tri(x, y, rad * 0.36, jet * 0.92, ja);
+            Draw.color(Color.white, 0.80);
+            Drawf.tri(x, y, rad * 0.16, jet * 0.72, ja);
+            // Helical plasma ribbon pulsing outward along each jet
+            var jpx = x, jpy = y;
+            for (var js = 1; js <= 8; js++) {
+                var jf = js / 8;
+                var jd = jet * 0.95 * jf;
+                var jOff = Mathf.sinDeg(js * 70 - t * 14 + side * 180) * rad * 0.24 * (1 - jf * 0.5);
+                var jnx = x + Angles.trnsx(ja, jd) + Angles.trnsx(ja + 90, jOff);
+                var jny = y + Angles.trnsy(ja, jd) + Angles.trnsy(ja + 90, jOff);
+                Draw.color(Color.white, tierColor, jf);
+                Draw.alpha((1 - jf) * 0.65);
+                Lines.stroke(rad * 0.07 * (1 - jf * 0.6));
+                Lines.line(jpx, jpy, jnx, jny);
+                jpx = jnx;
+                jpy = jny;
+            }
         }
+        Draw.blend();
 
         singularityDisk(x, y, rad, t, 1);
 
-        // light from the far side bent over and under the horizon
+        // Gravitational Einstein lensing halo bent over and under the horizon
+        Draw.blend(Blending.additive);
         for (var h = 0; h < 36; h++) {
             var ha = h * 10;
             var top = Mathf.clamp(0.5 + 0.5 * Mathf.sinDeg(ha - SING_TILT));
-            Draw.color(Color.white, COL_ANCIENT_GOLD, 0.45);
-            Draw.alpha(0.25 + 0.7 * top);
-            Lines.stroke(rad * (0.08 + 0.20 * top));
-            var hr = core * (1.14 + 0.08 * top);
+            Draw.color(Color.white, COL_ANCIENT_GOLD, 0.42);
+            Draw.alpha(0.24 + 0.72 * top);
+            Lines.stroke(rad * (0.08 + 0.22 * top));
+            var hr = core * (1.14 + 0.09 * top);
             Lines.line(x + Mathf.cosDeg(ha) * hr, y + Mathf.sinDeg(ha) * hr,
                        x + Mathf.cosDeg(ha + 10) * hr, y + Mathf.sinDeg(ha + 10) * hr);
         }
+        Draw.blend();
 
-        // event horizon and thin photon ring
+        // Event horizon shadow & blazing double photon ring
         Draw.color(Color.black);
         Fill.circle(x, y, core);
-        Draw.color(Color.white, 0.9);
-        Lines.stroke(rad * 0.055);
-        Lines.circle(x, y, core * 1.01);
+        Draw.blend(Blending.additive);
+        Draw.color(COL_ANCIENT_GOLD, 0.65);
+        Lines.stroke(rad * 0.11);
+        Lines.circle(x, y, core * 1.03);
+        Draw.color(Color.white, 0.96);
+        Lines.stroke(rad * 0.05);
+        Lines.circle(x, y, core * 1.005);
+        Draw.blend();
 
         singularityDisk(x, y, rad, t, -1);
 
-        // matter spiralling inward along the disk
+        // Matter comets spiralling inward along the tilted disk plane
+        Draw.blend(Blending.additive);
         for (var i = 0; i < 14; i++) {
-            var life = ((t / 110 + i * 0.618) % 1);
-            var pr = rad * (2.7 - 1.7 * life);
-            var pa = i * 137.5 + life * life * 540;
+            var life = ((t / 100 + i * 0.618) % 1);
+            var pr = rad * (2.8 - 1.8 * life);
+            var pa = i * 137.5 + life * life * 560;
             var lx = Mathf.cosDeg(pa) * pr, ly = Mathf.sinDeg(pa) * pr * SING_FLAT;
             var qx = x + lx * cosT - ly * sinT, qy = y + lx * sinT + ly * cosT;
-            if (ly > 0 && Mathf.dst(x, y, qx, qy) < core) continue; // hidden behind
-            Draw.color(Color.white, COL_ANCIENT_GOLD, life);
-            Draw.alpha(Mathf.clamp(life * 3) * 0.9);
-            Fill.circle(qx, qy, rad * (0.09 - 0.05 * life));
+            if (ly > 0 && Mathf.dst(x, y, qx, qy) < core) continue;
+            var tangent = Angles.angle(lx, ly, -Mathf.sinDeg(pa), Mathf.cosDeg(pa) * SING_FLAT) + SING_TILT;
+            drawDiamondSpark(qx, qy, rad * (0.09 - 0.04 * life), rad * (0.28 - 0.12 * life), tangent, i % 3 === 0 ? tierColor : COL_ANCIENT_GOLD, Mathf.clamp(life * 3) * 0.9);
         }
+        Draw.blend();
 
-        // space ripples closing in
+        // Contracting gravitational ripples
         for (var k = 0; k < 2; k++) {
-            var f = ((t / 90 + k * 0.5) % 1);
-            Draw.color(tierColor, f * (1 - f) * 1.4);
-            Lines.stroke(1.5);
-            Lines.circle(x, y, rad * (3.6 - 2.2 * f));
+            var f = ((t / 85 + k * 0.5) % 1);
+            drawArcRing(x, y, rad * (3.6 - 2.3 * f), 3, 75, t * (k === 0 ? 1.4 : -1.1) + k * 60, 1.5, tierColor, f * (1 - f) * 1.5, Layer.flyingUnit + 0.06);
         }
 
-        Drawf.light(x, y, rad * 3.2, COL_ANCIENT_GOLD, 0.55);
+        Drawf.light(x, y, rad * 3.5, COL_ANCIENT_GOLD, 0.60);
     } catch (e) {
         singularityBroken = true;
         Log.err("Singularity effect switched off: " + e);
     }
+    Draw.blend();
     Draw.reset();
 }
 
 // ============================================================================
-// v2.24.18 / v2.25.0: charged prow cannon and tactical warp jump
+// v2.24.18 / v2.25.1: charged prow cannon and tactical warp jump
 // Values to tune are below. Errors switch a feature off instead of crashing.
 // ============================================================================
 var CANNON_RANGE = 760;
@@ -8971,38 +9077,97 @@ var cannonBroken = false;
 var warpArmed = false, warpReadyAt = 0, warpBroken = false, warpLastTapTime = -999;
 Events.on(ResetEvent, cons(function() { cannonState = {}; warpArmed = false; warpReadyAt = 0; warpLastTapTime = -999; }));
 
-var cannonBeamFx = new Effect(40, 4000, cons(function(e) {
+var cannonBeamFx = new Effect(46, 4000, cons(function(e) {
     if (e.data == null) return;
-    var fout = e.fout(), x2 = e.data.x2, y2 = e.data.y2;
+    var fin = e.fin(), fout = e.fout(), x2 = e.data.x2, y2 = e.data.y2;
     var ang = Angles.angle(e.x, e.y, x2, y2);
+    var pulse = 1 + 0.14 * Mathf.sin(Time.time * 1.8);
     Draw.z(Layer.effect);
-    Draw.color(COL_ANCIENT_GOLD, 0.55 * fout);
-    Lines.stroke(52 * fout);
+    Draw.blend(Blending.additive);
+    Draw.color(COL_VOID_BRIGHT, 0.42 * fout);
+    Lines.stroke(72 * fout * pulse);
     Lines.line(e.x, e.y, x2, y2);
-    Draw.color(COL_ANCIENT_GOLD, 0.95);
-    Lines.stroke(26 * fout);
+    Draw.color(COL_ANCIENT_GOLD, 0.78 * fout);
+    Lines.stroke(38 * fout * pulse);
     Lines.line(e.x, e.y, x2, y2);
-    Draw.color(Color.white);
-    Lines.stroke(11 * fout);
+    Draw.color(Color.white, fout);
+    Lines.stroke(14 * fout);
     Lines.line(e.x, e.y, x2, y2);
-    Drawf.tri(x2, y2, 40 * fout, 90, ang);
-    gateBloom(e.x, e.y, 150 * fout + 40, COL_ANCIENT_GOLD, fout);
-    gateBloom(x2, y2, 110 * fout + 30, COL_VOID_BRIGHT, fout);
+    // Razor spearhead tip + muzzle backblast flare
+    Draw.color(COL_ANCIENT_GOLD, fout);
+    Drawf.tri(x2, y2, 48 * fout, 110, ang);
+    Draw.color(Color.white, fout);
+    Drawf.tri(x2, y2, 20 * fout, 80, ang);
+    Draw.blend();
+    gateBloom(e.x, e.y, 175 * fout + 40, COL_ANCIENT_GOLD, fout * 0.95);
+    gateBloom(x2, y2, 140 * fout + 35, COL_VOID_BRIGHT, fout * 0.95);
+    starFlare(e.x, e.y, 140 * fout, 18 * fout, ang, COL_ANCIENT_GOLD, fout);
+    starFlare(x2, y2, 125 * fout, 16 * fout, ang + 45, COL_VOID_BRIGHT, fout);
     Draw.reset();
 }));
 
-var warpRiftFx = new Effect(55, 900, cons(function(e) {
+var warpRiftFx = new Effect(60, 1200, cons(function(e) {
     var fin = e.fin(), fout = e.fout();
-    gateBloom(e.x, e.y, 90 + 130 * fin, COL_VOID_BRIGHT, fout * 0.9);
+    var grow = Interp.pow3Out.apply(fin);
+    var open = Mathf.sin(Math.min(1, fin * 1.25) * Mathf.PI);
+    gateBloom(e.x, e.y, 110 + 160 * grow, COL_VOID_BRIGHT, fout * 0.9);
     Draw.z(Layer.effect);
-    Draw.color(Color.white, COL_VOID_BRIGHT, fin);
-    Lines.stroke(7 * fout);
-    Lines.circle(e.x, e.y, 20 + 150 * Interp.pow3Out.apply(fin));
-    Lines.square(e.x, e.y, 110 * fout, e.rotation + fin * 220);
+    // Spatial void tear slit (pitch-black rift opening then snapping shut)
+    Draw.color(Color.black, 0.92 * fout);
+    Drawf.tri(e.x, e.y, 38 * open, 130 * (0.4 + 0.6 * open), e.rotation);
+    Drawf.tri(e.x, e.y, 38 * open, 130 * (0.4 + 0.6 * open), e.rotation + 180);
+    // Blazing rift rim & star flare
+    Draw.blend(Blending.additive);
+    Draw.color(COL_VOID_BRIGHT, 0.9 * fout);
+    Lines.stroke(6 * fout);
+    Lines.circle(e.x, e.y, 22 + 165 * grow);
+    Draw.color(Color.white, fout);
+    Drawf.tri(e.x, e.y, 14 * open, 155 * (0.4 + 0.6 * open), e.rotation);
+    Drawf.tri(e.x, e.y, 14 * open, 155 * (0.4 + 0.6 * open), e.rotation + 180);
+    Draw.blend();
+    // Counter-rotating segmented hexagonal warp gates
+    drawArcRing(e.x, e.y, 52 + 88 * grow, 6, 36, e.rotation + fin * 150, 4.2 * fout, COL_ANCIENT_GOLD, fout);
+    drawArcRing(e.x, e.y, 36 + 64 * grow, 3, 72, e.rotation - fin * 190, 2.8 * fout, COL_VOID_BRIGHT, fout);
+    starFlare(e.x, e.y, 165 * fout, 16 * fout, e.rotation, COL_VOID_BRIGHT, fout);
     for (var i = 0; i < 10; i++) {
-        var a = i * 36 + fin * 90;
-        var d = 170 * fout;
-        Lines.lineAngle(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), a, 40 * fout);
+        var a = i * 36 + fin * 85;
+        var d = 40 + 160 * grow;
+        drawDiamondSpark(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), 5.5 * fout, 24 * fout, a, i % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, fout);
+    }
+    Draw.reset();
+}));
+
+// Hyperspace slipstream corridor bridging warp origin -> destination
+var warpSlipstreamFx = new Effect(44, 4000, cons(function(e) {
+    if (e.data == null) return;
+    var fin = e.fin(), fout = e.fout();
+    var x2 = e.data.x2, y2 = e.data.y2;
+    var ang = Angles.angle(e.x, e.y, x2, y2);
+    var dist = Mathf.dst(e.x, e.y, x2, y2);
+    if (dist < 4) return;
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    Draw.color(COL_VOID_BRIGHT, 0.55 * fout);
+    Lines.stroke(42 * fout * fout);
+    Lines.line(e.x, e.y, x2, y2);
+    Draw.color(COL_ANCIENT_GOLD, 0.75 * fout);
+    Lines.stroke(16 * fout * fout);
+    Lines.line(e.x, e.y, x2, y2);
+    Draw.color(Color.white, fout);
+    Lines.stroke(5 * fout);
+    Lines.line(e.x, e.y, x2, y2);
+    // Stretched hyperspace speed-streaks racing down the slipstream
+    var streakCount = Math.min(14, Math.max(5, Math.floor(dist / 65)));
+    for (var i = 0; i < streakCount; i++) {
+        var prog = ((i / streakCount) + fin * 1.45) % 1.0;
+        var side = ((i * 37 % 11) - 5) * 9.5 * fout;
+        var sx = Mathf.lerp(e.x, x2, prog) + Angles.trnsx(ang + 90, side);
+        var sy = Mathf.lerp(e.y, y2, prog) + Angles.trnsy(ang + 90, side);
+        drawDiamondSpark(sx, sy, 4.5 * fout, 38 * fout, ang, i % 2 === 0 ? Color.white : COL_ANCIENT_GOLD, fout * 0.9);
+    }
+    Draw.blend();
+    if (typeof grandBolt === "function" && fin < 0.75) {
+        grandBolt(e.x, e.y, x2, y2, e.id + Math.floor(Time.time / 3) * 7, 44 * fout, 5 * fout, COL_VOID_BRIGHT);
     }
     Draw.reset();
 }));
@@ -9108,7 +9273,7 @@ Events.run(Trigger.update, function() {
     }
 });
 
-// energy gathering at the real prow muzzle, with an aiming line
+// Converging prism aperture, bow-prong plasma arcs, laser sightline & rising star flare
 Events.run(Trigger.draw, function() {
     if (cannonBroken) return;
     try {
@@ -9116,20 +9281,54 @@ Events.run(Trigger.draw, function() {
             var c = cannonState[String(u.id)];
             if (!c || c.charge <= 0 || u.dead || !isSovereignUnit(u)) return;
             var p = Mathf.clamp(1 - c.charge / CANNON_CHARGE);
+            var p2 = p * p;
+            var rot = u.rotation - 90;
             var x = u.x + Angles.trnsx(u.rotation, CANNON_NOSE), y = u.y + Angles.trnsy(u.rotation, CANNON_NOSE);
-            gateBloom(x, y, 30 + 90 * p, COL_ANCIENT_GOLD, 0.3 + 0.6 * p);
+            var endX = x + Angles.trnsx(c.angle, CANNON_RANGE), endY = y + Angles.trnsy(c.angle, CANNON_RANGE);
+
+            gateBloom(x, y, 36 + 108 * p, COL_ANCIENT_GOLD, 0.28 + 0.68 * p);
             Draw.z(Layer.effect);
-            Draw.color(COL_ANCIENT_GOLD, 0.2 + 0.5 * p);
-            Lines.stroke(1 + 2 * p);
-            Lines.line(x, y, x + Angles.trnsx(c.angle, CANNON_RANGE), y + Angles.trnsy(c.angle, CANNON_RANGE));
-            for (var i = 0; i < 12; i++) {
-                var a = i * 30 + Time.time * 3;
-                var d = 100 * (1 - ((Time.time / 40 + i * 0.37) % 1));
-                Draw.color(Color.white, COL_ANCIENT_GOLD, p);
-                Fill.circle(x + Angles.trnsx(a, d), y + Angles.trnsy(a, d), 2 + 3 * p);
+
+            // Intensifying laser sightline (double beam narrowing into lock-on)
+            Draw.blend(Blending.additive);
+            Draw.color(COL_ANCIENT_GOLD, 0.14 + 0.42 * p2);
+            Lines.stroke(6 * (1 - p * 0.65) + 1.5);
+            Lines.line(x, y, endX, endY);
+            Draw.color(Color.white, 0.20 + 0.65 * p2);
+            Lines.stroke(1 + 2.2 * p2);
+            Lines.line(x, y, endX, endY);
+            Draw.blend();
+
+            // Contracting 3-blade prism aperture & segmented focusing ring
+            var apRad = 84 * (1 - p * 0.72) + 16;
+            drawArcRing(x, y, apRad, 3, 64, Time.time * (2.5 + 4 * p), 2.2 + 2.4 * p, COL_ANCIENT_GOLD, 0.35 + 0.65 * p);
+            drawArcRing(x, y, apRad * 0.62, 6, 30, -Time.time * (3.5 + 5 * p), 1.6 + 1.4 * p, COL_VOID_BRIGHT, 0.3 + 0.6 * p);
+            Draw.color(Color.white, COL_ANCIENT_GOLD, 1 - p);
+            for (var b = 0; b < 3; b++) {
+                var ba = Time.time * (2.5 + 4 * p) + b * 120;
+                Drawf.tri(x + Angles.trnsx(ba, apRad + 10), y + Angles.trnsy(ba, apRad + 10), 7 + 5 * p, 22 + 12 * p, ba + 180);
             }
+
+            // Twin lightning arcs feeding from bow prongs into the prow muzzle
+            if (typeof grandBolt === "function" && p > 0.15) {
+                var pL_x = u.x + Angles.trnsx(rot, -34, 175), pL_y = u.y + Angles.trnsy(rot, -34, 175);
+                var pR_x = u.x + Angles.trnsx(rot, 34, 175), pR_y = u.y + Angles.trnsy(rot, 34, 175);
+                var bSeed = Math.floor(Time.time / 3) * 13 + u.id;
+                grandBolt(pL_x, pL_y, x, y, bSeed, 14, 2.5 + 3 * p, COL_ANCIENT_GOLD);
+                grandBolt(pR_x, pR_y, x, y, bSeed + 7, 14, 2.5 + 3 * p, COL_VOID_BRIGHT);
+            }
+
+            // Inward-rushing energy sparks
+            for (var i = 0; i < 10; i++) {
+                var a = i * 36 + Time.time * 3.2;
+                var d = 115 * (1 - ((Time.time / 34 + i * 0.37) % 1));
+                drawDiamondSpark(x + Angles.trnsx(a, d), y + Angles.trnsy(a, d), 2.5 + 2.5 * p, 10 + 14 * p, a + 180, i % 2 === 0 ? Color.white : COL_ANCIENT_GOLD, 0.5 + 0.5 * p);
+            }
+
+            // Rising core orb + star flare
+            starFlare(x, y, 22 + 78 * p2, 4 + 12 * p2, c.angle, COL_ANCIENT_GOLD, 0.4 + 0.6 * p);
             Draw.color(Color.white);
-            Fill.circle(x, y, 4 + 20 * p);
+            Fill.circle(x, y, 5 + 17 * p2);
             Draw.reset();
         }));
     } catch (e) {
@@ -9165,16 +9364,19 @@ function myNearestSovereign(x, y) {
 function warpTo(x, y) {
     var u = myNearestSovereign(x, y);
     if (u == null) return false;
+    var ox = u.x, oy = u.y;
     var tx = x, ty = y;
-    var dist = Mathf.dst(u.x, u.y, tx, ty);
+    var dist = Mathf.dst(ox, oy, tx, ty);
     if (dist > WARP_MAX_RANGE && dist > 0.01) {
-        var ang = Angles.angle(u.x, u.y, tx, ty);
-        tx = u.x + Angles.trnsx(ang, WARP_MAX_RANGE);
-        ty = u.y + Angles.trnsy(ang, WARP_MAX_RANGE);
+        var ang = Angles.angle(ox, oy, tx, ty);
+        tx = ox + Angles.trnsx(ang, WARP_MAX_RANGE);
+        ty = oy + Angles.trnsy(ang, WARP_MAX_RANGE);
     }
     tx = Math.max(0, Math.min(tx, Vars.world.unitWidth()));
     ty = Math.max(0, Math.min(ty, Vars.world.unitHeight()));
-    warpRiftFx.at(u.x, u.y, u.rotation);
+    var jumpAng = Mathf.dst(ox, oy, tx, ty) > 2 ? Angles.angle(ox, oy, tx, ty) : u.rotation;
+    warpRiftFx.at(ox, oy, jumpAng);
+    warpSlipstreamFx.at(ox, oy, jumpAng, COL_VOID_BRIGHT, { x2: tx, y2: ty });
     u.set(tx, ty);
     u.vel.setZero();
     try {
@@ -9182,8 +9384,8 @@ function warpTo(x, y) {
         var ai = getUnitController(u);
         if (ai != null && typeof ai.clearCommands === "function") ai.clearCommands();
     } catch (e) {}
-    warpRiftFx.at(tx, ty, u.rotation);
-    Effect.shake(8, 25, tx, ty);
+    warpRiftFx.at(tx, ty, jumpAng);
+    Effect.shake(10, 28, tx, ty);
     voidPulseSfx.at(tx, ty, 1.5, 0.8);
     warpReadyAt = Time.time + WARP_COOLDOWN;
     return true;
@@ -9197,13 +9399,14 @@ Events.run(Trigger.draw, function() {
         if (u != null) {
             Draw.z(Layer.overlayUI);
             Drawf.dashCircle(u.x, u.y, WARP_MAX_RANGE, COL_VOID_BRIGHT);
+            drawArcRing(u.x, u.y, WARP_MAX_RANGE * 0.985, 8, 22, Time.time * 0.4, 2.5, COL_ANCIENT_GOLD, 0.65, Layer.overlayUI);
             Draw.reset();
         }
     } catch (e) {}
 });
 
-// v2.24.22: Use TapEvent so Warp works reliably on both mobile touchscreens and desktop
-// (Core.scene.hasMouse() is true on frame 1 of mobile taps, which blocked the old pointer poller).
+// v2.24.22 / v2.25.1: TapEvent handles mobile touchscreens cleanly (zero UI/drag false triggers),
+// while desktop also listens for a clean non-UI mouse click when !Vars.mobile.
 Events.on(TapEvent, cons(function(ev) {
     if (warpBroken || !warpArmed || Vars.headless) return;
     if (ev == null || ev.player !== Vars.player || ev.tile == null) return;
@@ -9218,6 +9421,22 @@ Events.on(TapEvent, cons(function(ev) {
         Log.err("Warp jump switched off: " + e);
     }
 }));
+
+Events.run(Trigger.update, function() {
+    if (warpBroken || !warpArmed || Vars.headless || Vars.mobile) return;
+    try {
+        if (Core.input.justTouched() && Core.scene.hit(Core.input.mouseX(), Core.input.mouseY(), true) == null) {
+            warpArmed = false;
+            warpLastTapTime = Time.time;
+            if (warpTo(Core.input.mouseWorldX(), Core.input.mouseWorldY())) {
+                Vars.ui.showInfoToast("Warped!", 1.5);
+            }
+        }
+    } catch (e) {
+        warpBroken = true;
+        Log.err("Warp jump switched off: " + e);
+    }
+});
 
 Events.on(ClientLoadEvent, cons(function() {
     try {
@@ -9272,183 +9491,220 @@ executeEffect = new Effect(120, 2800, guardedFx(function(e) {
     var fin = e.fin();
     var size = Math.max(90, Math.min(320, e.rotation * 2.2)) * IMPACT_SCALE;
 
-    if (fin < 0.28) {
-        // 1) space folds inward onto the victim
-        var k = fin / 0.28;
-        gateBloom(e.x, e.y, size * (2.2 - 1.4 * k), COL_VOID_BRIGHT, 0.3 + 0.5 * k);
+    if (fin < 0.24) {
+        // 1) Gravity collapse: segmented runic lock ring + inward streaks + tension star
+        var k = fin / 0.24;
+        var ease = Interp.pow2In.apply(k);
+        gateBloom(e.x, e.y, size * (2.3 - 1.5 * k), COL_VOID_BRIGHT, 0.28 + 0.62 * k);
+        drawArcRing(e.x, e.y, size * 2.4 * (1 - k) + 10, 4, 58, k * 140, 2.5 + 5.5 * k, COL_VOID_BRIGHT, 0.9);
+        drawArcRing(e.x, e.y, size * 1.5 * (1 - k) + 8, 3, 72, -k * 180, 2.0 + 3.5 * k, COL_ANCIENT_GOLD, 0.85);
         Draw.z(Layer.effect);
-        Draw.color(COL_VOID_BRIGHT, Color.white, k);
-        Lines.stroke(2 + 5 * k);
-        Lines.circle(e.x, e.y, size * 2.4 * (1 - k) + 6);
         for (var i = 0; i < 12; i++) {
-            var a = i * 30 + k * 70;
-            var d = size * 2.6 * (1 - k) + 8;
-            Lines.lineAngle(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), a, size * 0.45 * k);
+            var a = i * 30 + k * 75;
+            var d = size * 2.5 * (1 - k) + 10;
+            drawDiamondSpark(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), size * 0.08 * k, size * 0.45 * k, a + 180, i % 2 === 0 ? Color.white : COL_VOID_BRIGHT, k);
         }
         Draw.color(Color.black);
-        Fill.circle(e.x, e.y, size * 0.55 * k);
+        Fill.circle(e.x, e.y, size * 0.56 * ease);
+        starFlare(e.x, e.y, size * 1.15 * ease, size * 0.14 * ease, k * 90, COL_ANCIENT_GOLD, ease);
         return;
     }
 
-    var p = (fin - 0.28) / 0.72, q = 1 - p;
-    if (!executeShaken[e.id]) { // once, at the moment the cuts land
+    var p = (fin - 0.24) / 0.76, q = 1 - p;
+    var grow = Interp.pow3Out.apply(p);
+    if (!executeShaken[e.id]) {
         executeShaken[e.id] = true;
         Effect.shake(22 * IMPACT_SHAKE, 50, e.x, e.y);
     }
 
-    // darkened ground and cracks spreading from the blow
+    // Impact flash frame right as the twin cuts land
+    if (p < 0.12) {
+        var fl = 1 - p / 0.12;
+        gateBloom(e.x, e.y, size * (2.6 + 1.4 * (1 - fl)), Color.white, fl * 0.95);
+        starFlare(e.x, e.y, size * 3.8 * fl, size * 0.36 * fl, (e.id % 45), Color.white, fl);
+    }
+
+    // Darkened void crater and branching glowing fissures
     Draw.z(Layer.effect - 0.1);
-    Draw.color(Color.black, 0.5 * q);
-    Fill.circle(e.x, e.y, size * 2.2 * Interp.pow3Out.apply(Math.min(1, p * 4)));
-    Draw.color(COL_VOID_BRIGHT, q);
+    Draw.color(Color.black, 0.52 * q);
+    Fill.circle(e.x, e.y, size * 2.1 * Interp.pow3Out.apply(Math.min(1, p * 4)));
     for (var n = 0; n < 9; n++) {
         var base = n * 40 + (e.id * 7 + n * 31) % 25;
         var px = e.x, py = e.y;
         for (var seg = 1; seg <= 4; seg++) {
-            var len = size * 0.75 * seg * Interp.pow3Out.apply(Math.min(1, p * 2.5));
+            var len = size * 0.75 * seg * Interp.pow3Out.apply(Math.min(1, p * 2.6));
             var wob = base + ((n * 13 + seg * 29 + e.id) % 34) - 17;
             var nx = e.x + Angles.trnsx(wob, len), ny = e.y + Angles.trnsy(wob, len);
-            Lines.stroke((8 - seg * 1.6) * q);
+            Draw.color(n % 3 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, q);
+            Lines.stroke((7.5 - seg * 1.5) * q);
+            Lines.line(px, py, nx, ny);
+            Draw.color(Color.white, q * 0.85);
+            Lines.stroke((2.4 - seg * 0.45) * q);
             Lines.line(px, py, nx, ny);
             px = nx;
             py = ny;
         }
     }
-    gateBloom(e.x, e.y, size * (1.4 + 2.0 * p), COL_ANCIENT_GOLD, q * q);
-    Draw.z(Layer.effect);
+    gateBloom(e.x, e.y, size * (1.5 + 2.1 * p), COL_ANCIENT_GOLD, q * q);
 
-    // 2) two crossing cuts
-    var reach = size * 2.9 * Interp.pow3Out.apply(Math.min(1, p * 3));
+    // 2) Twin razor cross-slashes with violet-gold additive glow
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    var reach = size * 3.1 * Interp.pow3Out.apply(Math.min(1, p * 3.2));
     for (var c = 0; c < 2; c++) {
         var cut = (e.id % 40) + 25 + c * 95;
+        Draw.color(COL_VOID_BRIGHT, q * 0.72);
+        Drawf.tri(e.x, e.y, size * 0.46 * q, reach * 1.06, cut);
+        Drawf.tri(e.x, e.y, size * 0.46 * q, reach * 1.06, cut + 180);
         Draw.color(COL_ANCIENT_GOLD, q);
-        Drawf.tri(e.x, e.y, size * 0.34 * q, reach, cut);
-        Drawf.tri(e.x, e.y, size * 0.34 * q, reach, cut + 180);
+        Drawf.tri(e.x, e.y, size * 0.28 * q, reach, cut);
+        Drawf.tri(e.x, e.y, size * 0.28 * q, reach, cut + 180);
         Draw.color(Color.white, q);
-        Drawf.tri(e.x, e.y, size * 0.13 * q, reach * 0.9, cut);
-        Drawf.tri(e.x, e.y, size * 0.13 * q, reach * 0.9, cut + 180);
+        Drawf.tri(e.x, e.y, size * 0.11 * q, reach * 0.92, cut);
+        Drawf.tri(e.x, e.y, size * 0.11 * q, reach * 0.92, cut + 180);
     }
+    Draw.blend();
 
-    // 3) shockwaves
+    // 3) Dual shockwaves + spinning shattered runic ring
     Draw.color(Color.white, COL_VOID_BRIGHT, p);
-    Lines.stroke(22 * q);
-    Lines.circle(e.x, e.y, size * 3.4 * Interp.pow3Out.apply(p));
-    Lines.stroke(9 * q);
-    Lines.circle(e.x, e.y, size * 2.1 * Interp.pow2Out.apply(p));
+    Lines.stroke(20 * q);
+    Lines.circle(e.x, e.y, size * 3.45 * grow);
+    Lines.stroke(8 * q);
+    Lines.circle(e.x, e.y, size * 2.15 * Interp.pow2Out.apply(p));
+    drawArcRing(e.x, e.y, size * 2.65 * grow, 6, 32, (e.id % 60) + p * 95, 5.5 * q, COL_ANCIENT_GOLD, q * 0.9);
 
-    // 4) the body shatters into shards
+    // 4) Faceted crystalline shards blasting outward
+    Draw.blend(Blending.additive);
     for (var s = 0; s < 16; s++) {
         var ang = s * 22.5 + (e.id * 13 + s * 47) % 20;
-        var dist = size * (1.3 + (s * 7 % 5) * 0.35) * Interp.pow3Out.apply(p);
+        var dist = size * (1.2 + (s * 7 % 5) * 0.40) * grow;
         var x = e.x + Angles.trnsx(ang, dist), y = e.y + Angles.trnsy(ang, dist);
-        Draw.color(s % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, q);
-        Drawf.tri(x, y, size * 0.14 * q, size * 0.42 * q, ang);
-        Drawf.tri(x, y, size * 0.14 * q, size * 0.18 * q, ang + 180);
+        drawDiamondSpark(x, y, size * 0.14 * q, size * 0.46 * q, ang, s % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, q);
     }
+    Draw.blend();
 
-    // 5) the core collapses last
+    // 5) Collapsing singularity remnant
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, size * 0.6 * q * q);
+    Fill.circle(e.x, e.y, size * 0.58 * q * q);
     Draw.color(Color.white, q);
     Lines.stroke(3 * q);
-    Lines.circle(e.x, e.y, size * 0.64 * q * q);
+    Lines.circle(e.x, e.y, size * 0.62 * q * q);
 }));
 
-// frequent and small: embers peeling off the corroding unit
+// Frequent & crisp: glowing diamond embers peeling off a corroding target
 voidTickEffect = new Effect(34, guardedFx(function(e) {
     var fin = e.fin(), fout = e.fout();
     var drift = (e.id % 7) - 3;
-    var x = e.x + drift * 2.2 * fin, y = e.y + 38 * Interp.pow2Out.apply(fin);
+    var x = e.x + drift * 2.6 * fin, y = e.y + 42 * Interp.pow2Out.apply(fin);
     Draw.z(Layer.effect);
-    Draw.color(COL_VOID_BRIGHT, Color.black, fin * fin);
-    Fill.poly(x, y, 3, 9 * fout * IMPACT_SCALE, 90 + drift * 25 * fin);
+    Draw.blend(Blending.additive);
+    drawDiamondSpark(x, y, 5.5 * fout * IMPACT_SCALE, 14 * fout * IMPACT_SCALE, 90 - drift * 8, fin < 0.35 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, fout * 0.92);
     Draw.color(Color.white, fout * fout);
-    Fill.circle(x, y, 2.8 * fout * IMPACT_SCALE);
+    Fill.circle(x, y, 2.4 * fout * IMPACT_SCALE);
+    Draw.blend();
 }));
 
-// repeating brand around a marked target
+// Repeating cursed brand around a Void-Corrosion target
 voidPulseEffect = new Effect(34, 900, guardedFx(function(e) {
     var fin = e.fin(), fout = e.fout();
     var rad = Math.max(36, Math.min(220, e.rotation * 1.4)) * IMPACT_SCALE;
     var spin = Time.time * 2.2;
     var alpha = Math.min(1, fin * 4) * fout;
-    gateBloom(e.x, e.y, rad * 1.5, COL_VOID_BRIGHT, alpha * 0.35);
+    gateBloom(e.x, e.y, rad * 1.65, COL_VOID_BRIGHT, alpha * 0.38);
     Draw.z(Layer.effect);
-    // weight bearing down: a dark well and a ring crushing inward
-    Draw.color(Color.black, alpha * 0.35);
-    Fill.circle(e.x, e.y, rad * 1.1);
+    Draw.color(Color.black, alpha * 0.32);
+    Fill.circle(e.x, e.y, rad * 1.05);
+    Draw.blend(Blending.additive);
     Draw.color(COL_VOID_BRIGHT, Color.white, fin);
-    Draw.alpha(Math.min(1, fin * 3));
-    Lines.stroke(2 + 7 * fin);
-    Lines.circle(e.x, e.y, rad * (2.3 - 1.5 * Interp.pow2Out.apply(fin)));
-    Draw.color(COL_VOID_BRIGHT, alpha);
-    Lines.stroke(4);
-    Lines.poly(e.x, e.y, 6, rad * 1.15, spin);
-    Lines.stroke(2.4);
-    Lines.poly(e.x, e.y, 3, rad * 0.95, -spin * 1.3);
-    // three fangs biting inward
+    Draw.alpha(Math.min(1, fin * 3) * fout);
+    Lines.stroke(2 + 6 * fin);
+    Lines.circle(e.x, e.y, rad * (2.25 - 1.45 * Interp.pow2Out.apply(fin)));
+    Draw.blend();
+    // Segmented hex seal + counter-spinning inner lock
+    drawArcRing(e.x, e.y, rad * 1.15, 6, 36, spin, 3.6, COL_VOID_BRIGHT, alpha);
+    drawArcRing(e.x, e.y, rad * 0.88, 3, 72, -spin * 1.35, 2.2, COL_ANCIENT_GOLD, alpha * 0.85);
+    // Three luminous fangs biting inward
+    Draw.blend(Blending.additive);
     for (var i = 0; i < 3; i++) {
         var a = spin + i * 120;
-        var d = rad * (1.6 - 0.5 * fin);
-        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), rad * 0.34, rad * 0.75, a + 180);
+        var d = rad * (1.58 - 0.48 * fin);
+        Draw.color(COL_VOID_BRIGHT, alpha);
+        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), rad * 0.32, rad * 0.72, a + 180);
+        Draw.color(Color.white, alpha * 0.9);
+        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), rad * 0.12, rad * 0.46, a + 180);
     }
-    Draw.color(Color.white, alpha);
-    for (var k = 0; k < 6; k++) {
-        var b = spin + k * 60;
-        Fill.circle(e.x + Angles.trnsx(b, rad * 1.15), e.y + Angles.trnsy(b, rad * 1.15), 3.2);
-    }
+    Draw.blend();
 }));
 
 // ============================================================================
-// v2.24.21: grandeur layer - added on top of the signature effects
+// v2.25.1: upgraded grandeur layer - tapered additive lightning, star flares,
+// Mach beam rings, diamond spark showers, and 3-phase death supernova
 // ============================================================================
 var GRANDEUR = 1.0; // scales the added layer; 0 hides it
 
-// jagged lightning between two points; the seed changes a few times a second
+// Tapered additive lightning between two points with glowing core
 function grandBolt(x1, y1, x2, y2, seed, jag, width, color) {
     var ang = Angles.angle(x1, y1, x2, y2) + 90;
     var px = x1, py = y1;
+    Draw.blend(Blending.additive);
     for (var i = 1; i <= 7; i++) {
         var k = i / 7;
-        var off = i === 7 ? 0 : (((Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1)) * jag;
+        var taper = 1.0 - k * 0.45;
+        var off = i === 7 ? 0 : (((Math.sin(seed * 12.9898 + i * 78.233) * 43758.5453) % 1)) * jag * (1 - Math.abs(k - 0.5));
         var nx = x1 + (x2 - x1) * k + Angles.trnsx(ang, off);
         var ny = y1 + (y2 - y1) * k + Angles.trnsy(ang, off);
-        Draw.color(color, 0.8);
-        Lines.stroke(width);
+        Draw.color(color, 0.75);
+        Lines.stroke(width * 1.45 * taper);
         Lines.line(px, py, nx, ny);
-        Draw.color(Color.white);
-        Lines.stroke(width * 0.35);
+        Draw.color(Color.white, 0.95);
+        Lines.stroke(width * 0.42 * taper);
         Lines.line(px, py, nx, ny);
         px = nx;
         py = ny;
     }
+    Draw.blend();
 }
 
 function grandRays(x, y, radius, count, spin, alpha, color) {
+    Draw.blend(Blending.additive);
     for (var i = 0; i < count; i++) {
         var a = spin + i * 360 / count;
-        var len = radius * (i % 2 === 0 ? 1 : 0.6);
-        Draw.color(color, alpha);
-        Drawf.tri(x, y, radius * 0.07, len, a);
+        var even = (i % 2 === 0);
+        var len = radius * (even ? 1.0 : 0.58);
+        Draw.color(even ? color : Color.white, alpha * (even ? 0.85 : 0.55));
+        Drawf.tri(x, y, radius * (even ? 0.065 : 0.032), len, a);
     }
+    Draw.blend();
 }
 
-// a shockwave, rays and lightning sized by "radius"
+// Upgraded radial blast: additive bloom, star-flare, rays, double shockwave, segmented ring, tapered lightning & diamond sparks
 function grandBlast(x, y, radius, fin, id, color) {
     var fout = 1 - fin, grow = Interp.pow3Out.apply(fin);
-    gateBloom(x, y, radius * (0.5 + 0.6 * grow), color, fout * fout * 0.9);
+    gateBloom(x, y, radius * (0.55 + 0.65 * grow), color, fout * fout * 0.92);
+    starFlare(x, y, radius * 1.15 * fout, radius * 0.12 * fout, (id % 90) + fin * 28, color, fout * 0.95);
     Draw.z(Layer.effect);
-    grandRays(x, y, radius * 1.15 * grow, 16, id % 90 + fin * 40, fout, color);
+    grandRays(x, y, radius * 1.18 * grow, 16, id % 90 + fin * 36, fout, color);
+    Draw.blend(Blending.additive);
     Draw.color(Color.white, color, fin);
     Lines.stroke(20 * fout);
     Lines.circle(x, y, radius * grow);
     Lines.stroke(7 * fout);
-    Lines.circle(x, y, radius * 0.7 * Interp.pow2Out.apply(fin));
-    if (fin < 0.6) {
+    Lines.circle(x, y, radius * 0.68 * Interp.pow2Out.apply(fin));
+    Draw.blend();
+    drawArcRing(x, y, radius * 0.88 * grow, 6, 34, (id % 60) - fin * 75, 5.5 * fout, Color.white, fout * 0.85);
+    // Outward-blasting diamond spark shower
+    Draw.blend(Blending.additive);
+    for (var s = 0; s < 12; s++) {
+        var sa = s * 30 + (id * 19 + s * 17) % 24;
+        var sd = radius * (0.35 + 0.85 * grow) * (0.75 + (s % 3) * 0.18);
+        drawDiamondSpark(x + Angles.trnsx(sa, sd), y + Angles.trnsy(sa, sd), radius * 0.032 * fout, radius * 0.16 * fout, sa, s % 2 === 0 ? Color.white : color, fout);
+    }
+    Draw.blend();
+    if (fin < 0.62) {
         for (var i = 0; i < 6; i++) {
             var a = i * 60 + id % 60;
             grandBolt(x, y, x + Angles.trnsx(a, radius * grow), y + Angles.trnsy(a, radius * grow),
-                      id + i + Math.floor(Time.time / 4) * 11, radius * 0.14, 6 * fout, color);
+                      id + i + Math.floor(Time.time / 4) * 11, radius * 0.16, 6 * fout, color);
         }
     }
 }
@@ -9463,7 +9719,7 @@ function withGrandeur(base, life, clip, render) {
     }
 }
 
-// singularity pulse and void nova (e.rotation is the blast radius)
+// Singularity pulse and void nova (e.rotation is the blast radius)
 voidSingularityShockwaveFx = withGrandeur(voidSingularityShockwaveFx, 70, 2400, function(e) {
     grandBlast(e.x, e.y, e.rotation * GRANDEUR, e.fin(), e.id, COL_VOID_BRIGHT);
 });
@@ -9473,6 +9729,7 @@ voidNovaEffect = withGrandeur(voidNovaEffect, 55, 1200, function(e) {
 voidPulseChargeFx = withGrandeur(voidPulseChargeFx, 30, 600, function(e) {
     var fin = e.fin();
     Draw.z(Layer.effect);
+    drawArcRing(e.x, e.y, 180 * GRANDEUR * (1 - fin) + 22, 4, 55, fin * 150, 3.5 * fin, COL_VOID_BRIGHT, fin);
     for (var i = 0; i < 7; i++) {
         var a = i * 51.4 + fin * 60;
         var d = 190 * GRANDEUR * (1 - fin) + 25;
@@ -9481,65 +9738,110 @@ voidPulseChargeFx = withGrandeur(voidPulseChargeFx, 30, 600, function(e) {
     }
 });
 
-// prow cannon: twin spirals, arcing lightning and a burst where the beam ends
+// Prow cannon: twin additive spirals, dual arcing bolts, sliding Mach shock-rings, and terminal blast
 cannonBeamFx = withGrandeur(cannonBeamFx, 60, 4000, function(e) {
     if (e.data == null) return;
     var fin = e.fin(), fout = e.fout();
     var ang = Angles.angle(e.x, e.y, e.data.x2, e.data.y2);
     var length = Mathf.dst(e.x, e.y, e.data.x2, e.data.y2);
     Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
     for (var side = -1; side <= 1; side += 2) {
         var px = e.x, py = e.y;
-        for (var i = 1; i <= 36; i++) {
-            var d = length * i / 36;
-            var off = Mathf.sinDeg(i * 50 - Time.time * 18 + side * 90) * side * 46 * fout * GRANDEUR;
+        for (var i = 1; i <= 32; i++) {
+            var d = length * i / 32;
+            var off = Mathf.sinDeg(i * 55 - Time.time * 20 + side * 90) * side * 48 * fout * GRANDEUR;
             var nx = e.x + Angles.trnsx(ang, d) + Angles.trnsx(ang + 90, off);
             var ny = e.y + Angles.trnsy(ang, d) + Angles.trnsy(ang + 90, off);
-            Draw.color(side > 0 ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD, fout);
-            Lines.stroke(5 * fout);
+            Draw.color(side > 0 ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD, fout * 0.9);
+            Lines.stroke(5.5 * fout);
             Lines.line(px, py, nx, ny);
             px = nx;
             py = ny;
         }
     }
-    grandBolt(e.x, e.y, e.data.x2, e.data.y2, Math.floor(Time.time / 3) * 5, 90 * GRANDEUR, 6 * fout, COL_ANCIENT_GOLD);
-    for (var r = 1; r <= 3; r++) {
-        Draw.color(Color.white, COL_ANCIENT_GOLD, fin);
-        Lines.stroke(8 * fout);
-        Lines.circle(e.x + Angles.trnsx(ang, r * 55 * fin), e.y + Angles.trnsy(ang, r * 55 * fin), r * 45 * fin);
+    // 5 sliding Mach shock-rings racing down the beam shaft
+    for (var r = 0; r < 5; r++) {
+        var rp = ((r * 0.2) + fin * 1.15) % 1.0;
+        var rx = e.x + Angles.trnsx(ang, length * rp);
+        var ry = e.y + Angles.trnsy(ang, length * rp);
+        var rRad = (24 + 46 * (1 - rp * 0.5)) * fout * GRANDEUR;
+        Draw.color(Color.white, COL_ANCIENT_GOLD, rp);
+        Lines.stroke(6.5 * fout);
+        Lines.lineAngleCenter(rx, ry, ang + 90, rRad * 2);
+        Draw.color(COL_VOID_BRIGHT, fout * 0.7);
+        Lines.stroke(3 * fout);
+        Lines.circle(rx, ry, rRad * 0.55);
     }
-    grandBlast(e.data.x2, e.data.y2, 220 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
+    Draw.blend();
+    grandBolt(e.x, e.y, e.data.x2, e.data.y2, Math.floor(Time.time / 3) * 5, 86 * GRANDEUR, 6 * fout, COL_ANCIENT_GOLD);
+    grandBolt(e.x, e.y, e.data.x2, e.data.y2, Math.floor(Time.time / 3) * 5 + 19, 64 * GRANDEUR, 4 * fout, COL_VOID_BRIGHT);
+    grandBlast(e.data.x2, e.data.y2, 230 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
 });
 
-// warp: space tears with a pillar of light
-warpRiftFx = withGrandeur(warpRiftFx, 55, 900, function(e) {
+// Warp: celestial pillar of light + radial rift blast
+warpRiftFx = withGrandeur(warpRiftFx, 55, 1100, function(e) {
     var fin = e.fin(), fout = e.fout();
     Draw.z(Layer.effect);
-    Draw.color(COL_VOID_BRIGHT, 0.8 * fout);
-    Drawf.tri(e.x, e.y, 70 * fout * GRANDEUR, 420 * GRANDEUR, 90);
-    Drawf.tri(e.x, e.y, 70 * fout * GRANDEUR, 420 * GRANDEUR, 270);
+    Draw.blend(Blending.additive);
+    Draw.color(COL_VOID_BRIGHT, 0.85 * fout);
+    Drawf.tri(e.x, e.y, 76 * fout * GRANDEUR, 440 * GRANDEUR, 90);
+    Drawf.tri(e.x, e.y, 76 * fout * GRANDEUR, 440 * GRANDEUR, 270);
+    Draw.color(COL_ANCIENT_GOLD, 0.7 * fout);
+    Drawf.tri(e.x, e.y, 44 * fout * GRANDEUR, 400 * GRANDEUR, 90);
+    Drawf.tri(e.x, e.y, 44 * fout * GRANDEUR, 400 * GRANDEUR, 270);
     Draw.color(Color.white, fout);
-    Drawf.tri(e.x, e.y, 24 * fout * GRANDEUR, 380 * GRANDEUR, 90);
-    Drawf.tri(e.x, e.y, 24 * fout * GRANDEUR, 380 * GRANDEUR, 270);
-    grandBlast(e.x, e.y, 300 * GRANDEUR, fin, e.id, COL_VOID_BRIGHT);
+    Drawf.tri(e.x, e.y, 20 * fout * GRANDEUR, 370 * GRANDEUR, 90);
+    Drawf.tri(e.x, e.y, 20 * fout * GRANDEUR, 370 * GRANDEUR, 270);
+    Draw.blend();
+    grandBlast(e.x, e.y, 310 * GRANDEUR, fin, e.id, COL_VOID_BRIGHT);
 });
 
-// arrival through the jump gate
-sovereignJumpInFx = withGrandeur(sovereignJumpInFx, 90, 5000, function(e) {
+// Arrival through the Jump Gate: celestial descent pillar + rotating gate rings + golden grandBlast
+sovereignJumpInFx = withGrandeur(sovereignJumpInFx, 95, 5000, function(e) {
     var fin = e.fin(), fout = e.fout();
+    var grow = Interp.pow3Out.apply(fin);
     Draw.z(Layer.effect);
-    grandRays(e.x, e.y, 900 * GRANDEUR * Interp.pow3Out.apply(fin), 24, fin * 30, fout * 0.8, COL_ANCIENT_GOLD);
-    grandBlast(e.x, e.y, 620 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
+    Draw.blend(Blending.additive);
+    Draw.color(COL_ANCIENT_GOLD, 0.8 * fout);
+    Drawf.tri(e.x, e.y, 120 * fout * GRANDEUR, 820 * GRANDEUR, 90);
+    Drawf.tri(e.x, e.y, 120 * fout * GRANDEUR, 820 * GRANDEUR, 270);
+    Draw.color(Color.white, fout);
+    Drawf.tri(e.x, e.y, 42 * fout * GRANDEUR, 720 * GRANDEUR, 90);
+    Drawf.tri(e.x, e.y, 42 * fout * GRANDEUR, 720 * GRANDEUR, 270);
+    Draw.blend();
+    drawArcRing(e.x, e.y, 420 * GRANDEUR * grow, 8, 28, fin * 90, 9 * fout, COL_ANCIENT_GOLD, fout);
+    drawArcRing(e.x, e.y, 280 * GRANDEUR * grow, 4, 58, -fin * 120, 6 * fout, COL_VOID_BRIGHT, fout);
+    grandRays(e.x, e.y, 920 * GRANDEUR * grow, 24, fin * 30, fout * 0.85, COL_ANCIENT_GOLD);
+    grandBlast(e.x, e.y, 640 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
 });
 
-// the ship's death
-var sovereignSupernovaFx = new Effect(150, 5000, guardedFx(function(e) {
+// Sovereign's 3-phase Death Supernova: implosion -> blinding star-cross -> twin shockwave cataclysm
+var sovereignSupernovaFx = new Effect(160, 5000, guardedFx(function(e) {
     var fin = e.fin();
-    grandBlast(e.x, e.y, 800 * GRANDEUR, fin, e.id, COL_ANCIENT_GOLD);
-    if (fin > 0.2) grandBlast(e.x, e.y, 560 * GRANDEUR, (fin - 0.2) / 0.8, e.id + 31, COL_VOID_BRIGHT);
+    if (fin < 0.16) {
+        var k = fin / 0.16;
+        gateBloom(e.x, e.y, 380 * GRANDEUR * (1.2 - 0.7 * k), COL_VOID_BRIGHT, 0.5 + 0.5 * k);
+        drawArcRing(e.x, e.y, 460 * GRANDEUR * (1 - k) + 30, 6, 40, k * 160, 8 * k, COL_ANCIENT_GOLD, 0.95);
+        Draw.z(Layer.effect);
+        Draw.color(Color.black);
+        Fill.circle(e.x, e.y, 120 * GRANDEUR * k);
+        starFlare(e.x, e.y, 320 * GRANDEUR * k, 32 * GRANDEUR * k, k * 60, Color.white, k);
+        return;
+    }
+    var p = (fin - 0.16) / 0.84, q = 1 - p;
+    if (p < 0.14) {
+        var fl = 1 - p / 0.14;
+        starFlare(e.x, e.y, 1100 * GRANDEUR * fl, 90 * GRANDEUR * fl, 0, Color.white, fl);
+    }
+    grandBlast(e.x, e.y, 820 * GRANDEUR, p, e.id, COL_ANCIENT_GOLD);
+    if (p > 0.18) grandBlast(e.x, e.y, 580 * GRANDEUR, (p - 0.18) / 0.82, e.id + 31, COL_VOID_BRIGHT);
     Draw.z(Layer.effect);
     Draw.color(Color.black);
-    Fill.circle(e.x, e.y, 130 * GRANDEUR * (1 - fin));
+    Fill.circle(e.x, e.y, 140 * GRANDEUR * q * q);
+    Draw.color(Color.white, q);
+    Lines.stroke(5 * q);
+    Lines.circle(e.x, e.y, 146 * GRANDEUR * q * q);
 }));
 
 Events.on(UnitDestroyEvent, cons(function(ev) {

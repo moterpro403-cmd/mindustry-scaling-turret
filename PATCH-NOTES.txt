@@ -160,3 +160,16 @@ Changes:
 
 Validation:
 - Syntax, ES5 check, and headless Mindustry v8 server test verifying rebalanced stats, killability under focused fire, and Jump Gate summoning.
+
+Apex Reaper v2.25.1 - Ancient Celestial VFX Overhaul
+
+Changes:
+- Added reusable additive VFX toolkit: 4-point celestial star flares (starFlare), segmented geometric tech-rings (drawArcRing), and faceted diamond shards (drawDiamondSpark).
+- Sovereign Hull Aura & Muzzles: Replaced the flat yellow square with dual counter-rotating segmented celestial tech-rings + 4 orbiting diamond energy motes centered on the dorsal core, plus crisp 4-point additive star-flare muzzle flashes.
+- Singularity Engine: Added twisting helical plasma filaments along the relativistic polar jets, blazing double photon ring, additive Einstein lensing halo, spiral infall comets, and contracting segmented gravity ripples.
+- Charged Prow Cannon: Added contracting 3-blade prism focusing aperture, twin lightning arcs jumping from the bow prongs to the prow muzzle, intensifying double laser sightline, additive multi-layer plasma lance, 5 sliding Mach shock-rings, dual jagged bolts, and terminal starburst.
+- Warp Jump: Added a hyperspace slipstream corridor (warpSlipstreamFx) bridging departure -> destination with speed-streaks and spatial lightning, plus a pitch-black spatial tear slit, hexagonal warp gates, and layered light pillar.
+- Execute, Void Corrosion & Grandeur: Added impact flash frame, additive violet-gold twin cross-slashes, white-cored ground fissures, spinning shattered runic rings, tapered additive lightning, diamond spark showers, Jump Gate descent pillar, and 3-phase Death Supernova.
+
+Validation:
+- Syntax, ES5 check, and live OpenGL visual verification inside Mindustry v160.7.
