@@ -277,6 +277,20 @@ Changes:
 - Rewrote all lore entries as grounded in-universe survey logs, metallurgy notes, and Pre-Serpulo archive records focused strictly on origins, history, mysteries, and worldbuilding (no weapon/stat/ability descriptions, no dramatic clichés).
 - Zero changes to code, mechanics, balance, audio, or sprites.
 
+Apex Reaper v2.25.15 - Ancient Beacon Balance Pass & Cinematic Sovereign Arrival Cutscene
+
+Changes:
+- **Ancient Beacon Balance Pass**:
+  - Added a hard per-team **Fleet Cap of 2** active Ancient Sovereigns (`MAX_ACTIVE_SOVEREIGNS_PER_TEAM = 2`, counting live ships + inbound drops) to prevent flagship spamming.
+  - Reduced max batch size from `x4` to `x2` and changed batch charge time to **linear** (`480s` / 8 min per flagship instead of `300s * sqrt(n)`).
+  - Increased conditional power demand from `45/t` to **`120/t` (7,200/s)** with a strict `>=50%` satisfaction check, and increased post-drop thermal venting cooldown from `5s` to **`45s`**.
+  - Tuned Beacon survivability from `42,000 HP / 16 Armor` down to **`18,000 HP / 10 Armor`** and drop-zone link range from `40` to **`28` tiles**.
+  - Raised build & summon resource costs and required **>= 30/t (1,800/s)** nearby power production (or `>= 15,000` battery charge) to awaken wild Derelict Ancient Beacons.
+- **Cinematic Sovereign Arrival Cutscene**:
+  - Plays automatically whenever an Ancient Sovereign arrives (synced to the 3.5s Beacon rift countdown and `music/sovereign-arrival.ogg`, with a 24s anti-overlap guard for x2 drops).
+  - Features smooth camera glide & emergence tracking, a towering world-space golden-white subspace sky-rift tearing open above the drop zone, widescreen letterbox bars with pale-gold trim, emergence impact flash & shake, archival telemetry captions, `ANCIENT SOVEREIGN` title card, and a top-right `Skip` button.
+
+
 
 
 

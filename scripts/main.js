@@ -5465,21 +5465,22 @@ if (ancientDock.shownPlanets != null) {
 // - Click-to-link Drop Zone (40-tile range), Rally Command, staggered multi-beacon warp drops!
 // ============================================================================
 
-var SOVEREIGN_SUMMON_TIME = 300 * 60;  // 300 seconds (5 min) base per flagship (18,000 ticks)
-var GATE_COOLDOWN_TIME = 300;          // 5-second thermal venting / releasing phase
-var GATE_MAX_RANGE = 320;              // 40-tile drop-zone link range
-var GATE_SPAWN_RANGE = 96;             // 12-tile drop dispersion radius for multi-ship batches
-var GATE_SPAWNER_DELAY = 210;          // 3.5-second hyperspace arrival beacon countdown
-var GATE_BATCH_STAGGER = 24;           // Stagger between ships in a multi-ship drop
-var GATE_MAX_BATCH = 4;                // Max ships per single queued batch
+var SOVEREIGN_SUMMON_TIME = 480 * 60;  // 480 seconds (8 min) per flagship (28,800 ticks)
+var GATE_COOLDOWN_TIME = 45 * 60;      // 45-second thermal venting cooldown after every drop
+var GATE_MAX_RANGE = 224;              // 28-tile drop-zone link range
+var GATE_SPAWN_RANGE = 96;             // 12-tile drop dispersion radius for pair drops
+var GATE_SPAWNER_DELAY = 210;          // 3.5-second hyperspace arrival beacon countdown (synced to cutscene & music)
+var GATE_BATCH_STAGGER = 28;           // Stagger between ships in a x2 drop
+var GATE_MAX_BATCH = 2;                // Max ships per single queued batch
+var MAX_ACTIVE_SOVEREIGNS_PER_TEAM = 2; // Hard fleet cap per team (live + inbound beacons)
 
 var SOVEREIGN_SUMMON_COST = [
-    { item: Items.silicon,     amount: 6000 },
-    { item: Items.titanium,    amount: 5000 },
-    { item: Items.thorium,     amount: 4500 },
-    { item: Items.plastanium,  amount: 3000 },
-    { item: Items.phaseFabric, amount: 2400 },
-    { item: Items.surgeAlloy,  amount: 3000 }
+    { item: Items.silicon,     amount: 8500 },
+    { item: Items.titanium,    amount: 7000 },
+    { item: Items.thorium,     amount: 6500 },
+    { item: Items.plastanium,  amount: 4500 },
+    { item: Items.phaseFabric, amount: 3600 },
+    { item: Items.surgeAlloy,  amount: 4800 }
 ];
 
 function getGateState(build) {
@@ -5510,10 +5511,10 @@ function getGateState(build) {
     return st;
 }
 
-// NH JumpGate batch time formula: craftTime * sqrt(num) (e.g. x1=1000s, x2=1414s, x4=2000s)
+// Balanced linear charge time per flagship (batching is convenience, not a speed exploit)
 function getGateBatchTime(count) {
     var n = Math.max(1, count || 1);
-    return SOVEREIGN_SUMMON_TIME * Math.sqrt(n);
+    return SOVEREIGN_SUMMON_TIME * n;
 }
 
 function formatSecondsMMSS(sec) {
@@ -5939,10 +5940,20 @@ function playSovereignArrivalMusic() {
 }
 
 Events.on(UnitCreateEvent, cons(function(ev) {
-    if (ev != null && isSovereignUnit(ev.unit)) playSovereignArrivalMusic();
+    if (ev != null && isSovereignUnit(ev.unit)) {
+        playSovereignArrivalMusic();
+        if (typeof startSovereignArrivalCutscene === "function") {
+            startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 1.35);
+        }
+    }
 }));
 Events.on(UnitSpawnEvent, cons(function(ev) {
-    if (ev != null && isSovereignUnit(ev.unit)) playSovereignArrivalMusic();
+    if (ev != null && isSovereignUnit(ev.unit)) {
+        playSovereignArrivalMusic();
+        if (typeof startSovereignArrivalCutscene === "function") {
+            startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 1.35);
+        }
+    }
 }));
 
 // 3) Ancient Sovereign Relativistic Hyper-Jump Entry Effect (5-Nozzle 2,300 wu Entry Trails + Hull Flash!)
@@ -6052,6 +6063,9 @@ function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos, delayTicks)
     if (!Vars.headless) {
         gateReleaseFx.at(tx, ty, 130, COL_ANCIENT_GOLD);
         playSovereignArrivalMusic();
+        if (typeof startSovereignArrivalCutscene === "function") {
+            startSovereignArrivalCutscene(tx, ty, null, (beacon.lifetime || GATE_SPAWNER_DELAY) / 60.0);
+        }
     }
     return beacon;
 }
@@ -6110,6 +6124,11 @@ function updateGateSpawners(dt) {
                 } catch (cmdErr) {
                     // Safe fallback
                 }
+            }
+            if (typeof sovereignCutscene !== "undefined" && sovereignCutscene.active && sovereignCutscene.unit == null) {
+                sovereignCutscene.unit = spawned;
+                sovereignCutscene.x = spawned.x;
+                sovereignCutscene.y = spawned.y;
             }
             Events.fire(new UnitCreateEvent(spawned, isEntityAlive(sp.gate) ? sp.gate : null));
 
@@ -6314,16 +6333,38 @@ function gateIsConsuming(build) {
     if (build == null) return false;
     var st = getGateState(build);
     if (!st) return false;
-    return (st.charging && Units.canCreate(build.team, ancientSovereign)) || st.cooling || st.queue.length > 0;
+    return (st.charging && gateCanRecall(build.team, 1)) || st.cooling || st.queue.length > 0;
+}
+
+function countTeamSovereigns(team) {
+    if (team == null) return 0;
+    var cnt = 0;
+    var un = Groups.unit.size();
+    for (var i = 0; i < un; i++) {
+        var u = Groups.unit.index(i);
+        if (u != null && !u.dead && u.team === team && isSovereignUnit(u)) cnt++;
+    }
+    for (var j = 0; j < activeGateSpawners.length; j++) {
+        var sp = activeGateSpawners[j];
+        if (sp != null && sp.team === team) cnt++;
+    }
+    return cnt;
+}
+
+function gateCanRecall(team, addCount) {
+    if (team == null) return false;
+    if (!Units.canCreate(team, ancientSovereign)) return false;
+    var need = Math.max(1, addCount || 1);
+    return (countTeamSovereigns(team) + need) <= MAX_ACTIVE_SOVEREIGNS_PER_TEAM;
 }
 
 function gateHasPower(build) {
     if (build == null) return false;
     if (build.power == null) return true;
-    if (build.power.status >= 0.45) return true;
-    // Also check if connected power graph is producing power (handles first tick after idle conditional power!)
-    if (build.power.graph != null && build.power.graph.getSatisfaction() >= 0.45 &&
-        (build.power.graph.getLastPowerProduced() > 0 || build.power.graph.getBatteryStored() > 60)) {
+    if (build.power.status >= 0.50) return true;
+    // Also check if connected power graph is producing real power (handles first tick after idle conditional power)
+    if (build.power.graph != null && build.power.graph.getSatisfaction() >= 0.50 &&
+        (build.power.graph.getLastPowerProduced() >= 15 || build.power.graph.getBatteryStored() >= 600)) {
         return true;
     }
     return false;
@@ -6331,26 +6372,28 @@ function gateHasPower(build) {
 
 function gateStatusText(build) {
     if (build == null || !build.isValid()) return "[scarlet]Offline";
+    if (build.team === Team.derelict) return "[lightgray]Dormant Derelict";
     var st = getGateState(build);
     if (!st) return "Standby";
     if (st.cooling) {
         return (st.releasing ? "[#a9d8ff]Releasing: " : "[#a9d8ff]Venting: ") + Math.ceil((GATE_COOLDOWN_TIME - st.cooldown) / 60) + "s";
     }
     if (st.charging) {
-        if (!gateHasPower(build)) return "[scarlet]No Power (45/t)!";
-        if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]Unit Cap Full!";
+        if (!gateHasPower(build)) return "[scarlet]No Power (120/t)!";
+        if (!gateCanRecall(build.team, 1)) return "[scarlet]Fleet Cap (" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ")";
         var tot = getGateBatchTime(st.batchCount);
         var remSec = (tot - st.buildProgress) / (60 * getGateBuildSpeed(build.team));
         return "[#f2e878]Warp x" + st.batchCount + ": " + formatSecondsMMSS(remSec);
     }
     if (st.queue.length > 0) {
         var nextN = Math.max(1, st.queue[0].count || 1);
-        if (!gateHasPower(build)) return "[scarlet]Queued x" + nextN + " — Need Power!";
-        if (!Units.canCreate(build.team, ancientSovereign)) return "[scarlet]Queued x" + nextN + " — Unit Cap!";
+        if (!gateHasPower(build)) return "[scarlet]Queued x" + nextN + " — Need 120/t!";
+        if (!gateCanRecall(build.team, nextN)) return "[scarlet]Fleet Cap (" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ")";
         if (!gateHasResources(build, nextN)) return "[scarlet]Queued x" + nextN + " — " + gateMissingText(build, nextN);
         return "[#f2e878]Starting x" + nextN + "...";
     }
-    if (!gateHasPower(build)) return "[scarlet]No Power (45/t)";
+    if (!gateHasPower(build)) return "[scarlet]No Power (120/t)";
+    if (!gateCanRecall(build.team, 1)) return "[lightgray]Fleet Cap (" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ")";
     return "[stat]Standby — Ready";
 }
 
@@ -6372,7 +6415,7 @@ function showGateToast(msg) {
 }
 
 function gateTryStartNext(build) {
-    if (build == null || !build.isValid()) return false;
+    if (build == null || !build.isValid() || build.team === Team.derelict) return false;
     var st = getGateState(build);
     if (!st || st.charging || st.cooling || st.queue.length === 0) return false;
     if (!gateHasPower(build)) return false;
@@ -6383,7 +6426,7 @@ function gateTryStartNext(build) {
         return false;
     }
     var n = Math.max(1, Math.min(GATE_MAX_BATCH, head.count || 1));
-    if (!gateHasResources(build, n) || !Units.canCreate(build.team, ancientSovereign)) {
+    if (!gateHasResources(build, n) || !gateCanRecall(build.team, n)) {
         return false;
     }
 
@@ -6404,7 +6447,7 @@ function gateTryStartNext(build) {
 function openAncientGateConsole(build) {
     if (Vars.headless || build == null || !build.isValid() || gateConsoleOpen) return;
     if (build.team === Team.derelict) {
-        showGateToast("Dormant Derelict Beacon — Route live power nearby to awaken it.");
+        showGateToast("Dormant Derelict Beacon — Route >=1,800/s power nearby to awaken it.");
         return;
     }
     try {
@@ -6559,11 +6602,14 @@ function openAncientGateConsole(build) {
                         var bSec = Math.round(getGateBatchTime(selCount) / (60 * getGateBuildSpeed(build.team)));
                         return "[lightgray]Time: [accent]" + bSec + "s (" + formatSecondsMMSS(bSec) + ")";
                     })).left().padTop(3).row();
-                    info.add("[lightgray]Power: [accent]45/t | [lightgray]Range: [accent]40 tiles").left().padTop(2).row();
+                    info.add("[lightgray]Power: [accent]120/t | [lightgray]Range: [accent]28 tiles").left().padTop(2).row();
+                    info.label(prov(function() {
+                        return "[lightgray]Fleet Cap: [accent]" + countTeamSovereigns(build.team) + "/" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM;
+                    })).left().padTop(2).row();
                 })).left();
             })).growX().padBottom(8).row();
 
-            // Batch Quantity Controls (x1..x8)
+            // Batch Quantity Controls (x1..x2)
             right.table(cons(function(batchRow) {
                 batchRow.left();
                 batchRow.add("[lightgray]Batch: ").padRight(4);
@@ -6578,8 +6624,7 @@ function openAncientGateConsole(build) {
                     selCount = Math.min(GATE_MAX_BATCH, selCount + 1);
                 })).size(36).padLeft(3).padRight(8);
                 batchRow.button("x1", run(function() { selCount = 1; })).size(38, 36).padRight(3);
-                batchRow.button("x2", run(function() { selCount = 2; })).size(38, 36).padRight(3);
-                batchRow.button("x4", run(function() { selCount = 4; })).size(38, 36);
+                batchRow.button("x2", run(function() { selCount = 2; })).size(38, 36);
             })).growX().padBottom(8).row();
 
             // Action Buttons (fit cleanly in 2x2 grid!)
@@ -6595,9 +6640,9 @@ function openAncientGateConsole(build) {
                     if (!wasCharging && st && st.charging) {
                         showGateToast("Beacon Lock Engaged: Sovereign x" + selCount);
                     } else if (!gateHasPower(build)) {
-                        showGateToast("Queued x" + selCount + " — Connect 45 power/t to start!");
-                    } else if (!Units.canCreate(build.team, ancientSovereign)) {
-                        showGateToast("Queued x" + selCount + " — Unit cap reached!");
+                        showGateToast("Queued x" + selCount + " — Connect 120 power/t to start!");
+                    } else if (!gateCanRecall(build.team, selCount)) {
+                        showGateToast("Queued x" + selCount + " — Fleet cap (" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ") reached!");
                     } else if (!gateHasResources(build, selCount)) {
                         showGateToast("Queued x" + selCount + " — " + gateMissingText(build, selCount));
                     } else {
@@ -6627,7 +6672,7 @@ function openAncientGateConsole(build) {
                 })).width(btnW);
             })).growX().row();
 
-            right.add("[lightgray]How to aim Drop Zone: Close this menu while the beacon is selected, then tap any tile within 40 tiles.").padTop(8).wrap().width(colW - 18);
+            right.add("[lightgray]How to aim Drop Zone: Close this menu while the beacon is selected, then tap any tile within 28 tiles.").padTop(8).wrap().width(colW - 18);
         })).width(colW);
     };
 
@@ -6774,9 +6819,9 @@ ancientJumpGate.buildType = function() {
                 if (!wasCharging && st && st.charging) {
                     showGateToast("Beacon Lock Engaged: Sovereign x1");
                 } else if (!gateHasPower(self)) {
-                    showGateToast("Queued x1 — Connect 45 power/t to start!");
-                } else if (!Units.canCreate(self.team, ancientSovereign)) {
-                    showGateToast("Queued x1 — Unit cap reached!");
+                    showGateToast("Queued x1 — Connect 120 power/t to start!");
+                } else if (!gateCanRecall(self.team, 1)) {
+                    showGateToast("Queued x1 — Fleet cap (" + MAX_ACTIVE_SOVEREIGNS_PER_TEAM + ") reached!");
                 } else if (!gateHasResources(self, 1)) {
                     showGateToast("Queued x1 — " + gateMissingText(self, 1));
                 } else {
@@ -6817,8 +6862,8 @@ ancientJumpGate.buildType = function() {
 
             st.totalProgress += (activeEff + st.warmup * (st.charging ? 1.85 : 0.72)) * dt;
 
-            // Active Hyper Warp Charge Sequence (1000s * sqrt(batchCount))
-            if (!st.cooling && st.charging && powOk && Units.canCreate(this.team, ancientSovereign)) {
+            // Active Warp Charge Sequence (480s per flagship, stalls if power drops or fleet cap reached)
+            if (!st.cooling && st.charging && powOk && gateCanRecall(this.team, 1)) {
                 var totTime = getGateBatchTime(st.batchCount);
                 st.buildProgress += Math.max(0.1, activeEff) * getGateBuildSpeed(this.team) * dt * Math.max(0.25, st.warmup);
 
@@ -7229,8 +7274,8 @@ function getGateDropPos(build) {
 // Block setup runs after buildType is attached, so a failure here cannot leave a blank building
 try {
 ancientJumpGate.size = 8;
-ancientJumpGate.health = 42000;
-ancientJumpGate.armor = 16;
+ancientJumpGate.health = 18000;
+ancientJumpGate.armor = 10;
 ancientJumpGate.solid = true;
 ancientJumpGate.update = true;
 ancientJumpGate.sync = true;
@@ -7243,24 +7288,24 @@ ancientJumpGate.hasPower = true;
 ancientJumpGate.hasItems = true;
 ancientJumpGate.acceptsItems = true;
 ancientJumpGate.separateItemCapacity = true;
-ancientJumpGate.itemCapacity = 30000; // covers max cost (6000 silicon) x max batch (4) with headroom
+ancientJumpGate.itemCapacity = 20000; // covers max cost (8500 silicon) x max batch (2) with headroom
 ancientJumpGate.clipSize = 540;
 ancientJumpGate.category = Category.units;
 ancientJumpGate.buildVisibility = BuildVisibility.shown;
 ancientJumpGate.alwaysUnlocked = true;
 ancientJumpGate.envEnabled = Env.any;
-ancientJumpGate.consumePowerCond(45, boolf(function(b) {
+ancientJumpGate.consumePowerCond(120, boolf(function(b) {
     return gateIsConsuming(b);
 }));
 ancientJumpGate.requirements = ItemStack.with(
-    Items.copper, 2800,
-    Items.lead, 2400,
-    Items.silicon, 2600,
-    Items.titanium, 2200,
-    Items.thorium, 1800,
-    Items.plastanium, 1400,
-    Items.phaseFabric, 1200,
-    Items.surgeAlloy, 1600
+    Items.copper, 4500,
+    Items.lead, 4000,
+    Items.silicon, 4200,
+    Items.titanium, 3600,
+    Items.thorium, 3200,
+    Items.plastanium, 2400,
+    Items.phaseFabric, 2000,
+    Items.surgeAlloy, 2800
 );
 
 // Multiplayer-safe String & Point2 config handlers (never unboxed by Rhino!)
@@ -10988,8 +11033,7 @@ Events.run(Trigger.update, function() {
                 var nb = nt.build;
                 if (nb.team !== Team.derelict && nb.power != null) {
                     var g = nb.power.graph;
-                    var hasLive = nb.power.status > 0.15 ||
-                        (g != null && (g.getPowerProduced() > 0.01 || g.getLastPowerProduced() > 0.01 || g.getBatteryStored() > 1));
+                    var hasLive = (g != null && (g.getPowerProduced() >= 30 || g.getLastPowerProduced() >= 30 || g.getBatteryStored() >= 15000));
                     if (hasLive) {
                         awakener = nb.team;
                         break;
@@ -11004,7 +11048,7 @@ Events.run(Trigger.update, function() {
                 beaconAwakenFx.at(b.x, b.y);
                 lanceChargeSfx.at(b.x, b.y, 0.72, 1.0);
                 if (Vars.player != null && Vars.player.team() === awakener) {
-                    showGateToast("Ancient Beacon awakened! Connect 45 power/t to recall a Sovereign.");
+                    showGateToast("Ancient Beacon awakened! Connect 120 power/t to recall a Sovereign.");
                 }
             }
             Log.info("[Apex Reaper] Derelict Ancient Beacon at (" + tx0 + ", " + ty0 + ") awakened by team " + awakener);
@@ -11021,6 +11065,302 @@ Events.on(WorldLoadEvent, cons(function() {
         }
     }));
 }));
+
+// ============================================================================
+// v2.25.15 CINEMATIC ANCIENT SOVEREIGN ARRIVAL CUTSCENE
+// ============================================================================
+// Syncs with the Ancient Beacon's 3.5s subspace drop & music/sovereign-arrival.ogg:
+// - Smooth camera glide to the arrival zone (tracks Sovereign after emergence)
+// - Towering world-space golden-white subspace sky-rift tearing open above drop zone
+// - Widescreen black letterbox bars with pale-gold trim, dark edge vignette,
+//   crisp impact flash on emergence, archival telemetry subtitles & title card
+// - Unobtrusive top-right Skip button; auto-resets cleanly on map exit/reset
+var sovereignCutscene = {
+    active: false,
+    x: 0,
+    y: 0,
+    unit: null,
+    t: 0,
+    impactAt: 3.5,
+    duration: 6.8,
+    impactFired: false,
+    lastTriggerMs: -99999
+};
+
+function stopSovereignCutscene() {
+    sovereignCutscene.active = false;
+    sovereignCutscene.unit = null;
+}
+
+function startSovereignArrivalCutscene(x, y, unit, impactDelaySec) {
+    if (Vars.headless || !Vars.state.isPlaying()) return;
+    var now = Time.millis();
+    // If already running for an inbound Beacon drop, just attach the emerged Sovereign unit
+    if (sovereignCutscene.active) {
+        if (unit != null && sovereignCutscene.unit == null) {
+            sovereignCutscene.unit = unit;
+            sovereignCutscene.x = unit.x;
+            sovereignCutscene.y = unit.y;
+        }
+        return;
+    }
+    if (now - sovereignCutscene.lastTriggerMs < 24000) return;
+    sovereignCutscene.lastTriggerMs = now;
+    var imp = Math.max(0.9, Math.min(4.5, impactDelaySec != null ? impactDelaySec : 3.5));
+    sovereignCutscene.active = true;
+    sovereignCutscene.x = x;
+    sovereignCutscene.y = y;
+    sovereignCutscene.unit = unit || null;
+    sovereignCutscene.t = 0;
+    sovereignCutscene.impactAt = imp;
+    sovereignCutscene.duration = imp + 3.3;
+    sovereignCutscene.impactFired = false;
+}
+
+Events.on(ResetEvent, cons(function() { stopSovereignCutscene(); }));
+Events.on(WorldLoadEvent, cons(function() { stopSovereignCutscene(); }));
+
+// Advance cutscene clock & smoothly glide camera onto the Sovereign arrival zone
+Events.run(Trigger.preDraw, function() {
+    if (Vars.headless || !sovereignCutscene.active) return;
+    if (!Vars.state.isPlaying()) {
+        stopSovereignCutscene();
+        return;
+    }
+    if (!Vars.state.isPaused()) {
+        sovereignCutscene.t += Core.graphics.getDeltaTime();
+    }
+    var cs = sovereignCutscene;
+    if (cs.unit != null) {
+        if (!cs.unit.dead && cs.unit.isAdded()) {
+            cs.x = cs.unit.x;
+            cs.y = cs.unit.y;
+        } else {
+            cs.unit = null;
+        }
+    }
+    if (!cs.impactFired && cs.t >= cs.impactAt) {
+        cs.impactFired = true;
+        Effect.shake(24, 42, cs.x, cs.y);
+    }
+    // Smooth camera pan during approach + reveal, releasing control smoothly over the final 1.2s
+    var remain = cs.duration - cs.t;
+    if (remain > 0.9 && Core.camera != null && Core.camera.position != null) {
+        var releaseFade = Mathf.clamp((remain - 0.9) / 0.8, 0, 1);
+        var lerpAmt = Math.min(0.18, Core.graphics.getDeltaTime() * 4.2) * releaseFade;
+        Core.camera.position.x = Mathf.lerp(Core.camera.position.x, cs.x, lerpAmt);
+        Core.camera.position.y = Mathf.lerp(Core.camera.position.y, cs.y, lerpAmt);
+    }
+    if (cs.t >= cs.duration) {
+        stopSovereignCutscene();
+    }
+});
+
+// World-space towering subspace sky-rift tearing open above the arrival point
+Events.run(Trigger.draw, function() {
+    if (Vars.headless || !sovereignCutscene.active || !Vars.state.isPlaying()) return;
+    var cs = sovereignCutscene;
+    var t = cs.t;
+    var imp = cs.impactAt;
+    if (t > imp + 0.85) return;
+
+    var x = cs.x;
+    var y = cs.y;
+    var pre = Mathf.clamp(t / imp, 0, 1);
+    var post = t > imp ? Mathf.clamp((t - imp) / 0.85, 0, 1) : 0;
+    var fade = 1 - post;
+    var ease = Interp.pow2In.apply(pre);
+    var riftLen = (48 + 310 * ease) * (1 - post * 0.45);
+    var riftW = (4 + 34 * ease * ease) * fade;
+
+    // Soft golden atmospheric sky-bloom over the arrival zone
+    gateBloom(x, y, 70 + 210 * ease + 120 * post, COL_ANCIENT_GOLD, (0.22 + 0.58 * ease) * fade, Layer.effect + 0.22);
+
+    Draw.z(Layer.effect + 0.25);
+
+    // Tightening concentric octagonal lock-on rings
+    Draw.blend(Blending.additive);
+    var ringR = (210 * (1 - 0.65 * ease) + 18) * (1 + post * 0.9);
+    Draw.color(COL_ANCIENT_GOLD, (0.45 + 0.45 * pre) * fade);
+    Lines.stroke((2.2 + 3.0 * ease) * fade);
+    Lines.poly(x, y, 8, ringR, 22.5 + t * 28);
+    Draw.color(COL_VOID_BRIGHT, (0.35 + 0.40 * pre) * fade);
+    Lines.stroke((1.5 + 2.0 * ease) * fade);
+    Lines.poly(x, y, 8, ringR * 0.68, 22.5 - t * 44);
+
+    // Inward-pulling light shards rushing into the tearing rift
+    for (var i = 0; i < 12; i++) {
+        var ang = i * 30 + t * 34;
+        var phase = ((t * 1.65 + i * 0.23) % 1.0);
+        var dist = (220 - 195 * Interp.pow2In.apply(phase)) * (0.55 + 0.45 * pre);
+        var sx = x + Angles.trnsx(ang, dist);
+        var sy = y + Angles.trnsy(ang, dist);
+        var sa = Math.sin(phase * 3.14159) * fade * (0.45 + 0.55 * pre);
+        Draw.color(i % 2 === 0 ? COL_ANCIENT_GOLD : Color.white, sa);
+        Lines.stroke((1.4 + 1.6 * ease) * fade);
+        Lines.lineAngle(sx, sy, ang + 180, 14 + 28 * phase);
+    }
+
+    // Blazing vertical golden-white subspace sky-rift slit
+    Draw.color(COL_ANCIENT_GOLD, 0.85 * fade);
+    Drawf.tri(x, y, riftW * 1.85, riftLen, 90);
+    Drawf.tri(x, y, riftW * 1.85, riftLen, 270);
+    Draw.color(Color.white, 0.95 * fade);
+    Drawf.tri(x, y, riftW * 0.85, riftLen * 0.86, 90);
+    Drawf.tri(x, y, riftW * 0.85, riftLen * 0.86, 270);
+    Draw.blend();
+
+    // Pitch-black void core inside the tear right before the Sovereign emerges
+    Draw.color(Color.black, 0.92 * fade * pre);
+    Drawf.tri(x, y, riftW * 0.52, riftLen * 0.62, 90);
+    Drawf.tri(x, y, riftW * 0.52, riftLen * 0.62, 270);
+
+    // Expanding horizontal flare on emergence
+    if (post > 0) {
+        var fl = 1 - post;
+        Draw.blend(Blending.additive);
+        Draw.color(Color.white, fl * fl * 0.95);
+        Drawf.tri(x, y, 22 * fl, 380 * Interp.pow2Out.apply(post) + 60, 0);
+        Drawf.tri(x, y, 22 * fl, 380 * Interp.pow2Out.apply(post) + 60, 180);
+        Draw.blend();
+    }
+
+    Drawf.light(x, y, 360 * fade, COL_ANCIENT_GOLD, 0.92);
+    Draw.reset();
+});
+
+// Screen-space widescreen letterbox bars, impact flash, archival title card & Skip button
+var _v22515CutsceneUiAdded = false;
+Events.on(ClientLoadEvent, cons(function() {
+    if (Vars.headless || _v22515CutsceneUiAdded || Vars.ui == null || Vars.ui.hudGroup == null) return;
+    _v22515CutsceneUiAdded = true;
+    try {
+        // 1) Non-blocking visual backdrop (letterbox bars, gold trim, vignette, impact flash, divider hairline)
+        var backdrop = extend(Element, {
+            draw: function() {
+                if (!sovereignCutscene.active || !Vars.state.isPlaying()) return;
+                var cs = sovereignCutscene;
+                var t = cs.t;
+                var imp = cs.impactAt;
+                var dur = cs.duration;
+                var w = Core.graphics.getWidth();
+                var h = Core.graphics.getHeight();
+
+                var barIn = Interp.pow2Out.apply(Mathf.clamp(t / 0.55, 0, 1));
+                var barOut = Interp.pow2Out.apply(Mathf.clamp((dur - t) / 0.85, 0, 1));
+                var barProg = Math.min(barIn, barOut);
+                var barH = Math.max(46, h * 0.115) * barProg;
+
+                // Subtle dark atmospheric frame wash while the rift builds
+                var dim = (t < imp ? (0.12 + 0.16 * (t / imp)) : 0.14 * barOut) * barProg;
+                if (dim > 0.005) {
+                    Draw.color(Color.black, dim);
+                    Fill.rect(w * 0.5, h * 0.5, w, h);
+                }
+
+                // Top & bottom widescreen cinema letterbox bars
+                Draw.color(Color.black, 0.96 * barProg);
+                Fill.rect(w * 0.5, h - barH * 0.5, w, barH);
+                Fill.rect(w * 0.5, barH * 0.5, w, barH);
+
+                // Crisp pale-gold inner trim lines along both bars
+                Draw.color(COL_ANCIENT_GOLD, 0.55 * barProg);
+                Lines.stroke(2.0);
+                Lines.line(0, h - barH, w, h - barH);
+                Lines.line(0, barH, w, barH);
+
+                // Expanding golden hairline divider centered in the lower title banner after emergence
+                if (t >= imp + 0.08) {
+                    var titleIn = Interp.pow3Out.apply(Mathf.clamp((t - (imp + 0.08)) / 0.55, 0, 1));
+                    var titleOut = Mathf.clamp((dur - t) / 0.75, 0, 1);
+                    var ta = Math.min(titleIn, titleOut);
+                    var lineHalf = Math.min(w * 0.34, 240) * titleIn;
+                    var ly = barH + Math.max(54, h * 0.085);
+                    Draw.color(COL_ANCIENT_GOLD, 0.85 * ta);
+                    Lines.stroke(2.0);
+                    Lines.line(w * 0.5 - lineHalf, ly, w * 0.5 + lineHalf, ly);
+                    Draw.color(Color.white, 0.9 * ta);
+                    Fill.poly(w * 0.5, ly, 4, 4.5 * ta, 45);
+                }
+
+                // Crisp white-gold emergence impact flash frame
+                if (t >= imp && t < imp + 0.38) {
+                    var fl = 1.0 - (t - imp) / 0.38;
+                    Draw.blend(Blending.additive);
+                    Draw.color(COL_ANCIENT_GOLD, fl * fl * 0.42);
+                    Fill.rect(w * 0.5, h * 0.5, w, h);
+                    Draw.color(Color.white, fl * fl * fl * 0.38);
+                    Fill.rect(w * 0.5, h * 0.5, w, h);
+                    Draw.blend();
+                }
+
+                Draw.reset();
+            }
+        });
+        backdrop.touchable = Touchable.disabled;
+        backdrop.setFillParent(true);
+        Vars.ui.hudGroup.addChild(backdrop);
+
+        // 2) Non-blocking cinematic title & archival telemetry captions
+        Vars.ui.hudGroup.fill(cons(function(overlay) {
+            overlay.touchable = Touchable.disabled;
+            overlay.visibility = boolp(function() {
+                return sovereignCutscene.active && Vars.state.isPlaying();
+            });
+            overlay.bottom();
+
+            var titleLbl = overlay.add("").padBottom(10).get();
+            titleLbl.setAlignment(Align.center);
+            overlay.row();
+            var subLbl = overlay.add("").padBottom(24).get();
+            subLbl.setAlignment(Align.center);
+
+            overlay.update(run(function() {
+                if (!sovereignCutscene.active) return;
+                var cs = sovereignCutscene;
+                var t = cs.t;
+                var imp = cs.impactAt;
+                var dur = cs.duration;
+                var compact = Core.graphics.getWidth() < 760;
+
+                if (t < imp) {
+                    var preA = Math.min(Mathf.clamp(t / 0.45, 0, 1), Mathf.clamp((imp - t) / 0.30, 0, 1));
+                    titleLbl.setText("");
+                    titleLbl.color.a = 0;
+                    subLbl.setFontScale(compact ? 0.92 : 1.08);
+                    subLbl.setText(t < imp * 0.52
+                        ? "[#d89f6b]// SIGNAL LOCKED  —  SUBSPACE DISTORTION DETECTED"
+                        : "[#f2e878]THE BEACON HAS BEEN ANSWERED");
+                    subLbl.color.a = preA;
+                } else {
+                    var tIn = Mathf.clamp((t - (imp + 0.12)) / 0.45, 0, 1);
+                    var tOut = Mathf.clamp((dur - t) / 0.70, 0, 1);
+                    var a = Math.min(tIn, tOut);
+                    titleLbl.setFontScale(compact ? 1.45 : 1.85);
+                    titleLbl.setText("[#f2e878]ANCIENT SOVEREIGN");
+                    titleLbl.color.a = a;
+                    subLbl.setFontScale(compact ? 0.85 : 1.0);
+                    subLbl.setText("[lightgray]PRE-SERPULO REMNANT  //  UNCREWED FLAGSHIP");
+                    subLbl.color.a = a * 0.92;
+                }
+            }));
+        }));
+
+        // 3) Unobtrusive top-right Skip button (only clickable during cutscene)
+        Vars.ui.hudGroup.fill(cons(function(skipWrap) {
+            skipWrap.top().right().margin(12);
+            skipWrap.visibility = boolp(function() {
+                return sovereignCutscene.active && Vars.state.isPlaying();
+            });
+            skipWrap.button("Skip", Styles.cleart, run(function() {
+                stopSovereignCutscene();
+            })).size(84, 38);
+        }));
+    } catch (csErr) {
+        Log.err("Sovereign cutscene UI error: " + csErr);
+    }
+}));
+
 
 
 
