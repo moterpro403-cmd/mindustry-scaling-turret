@@ -326,6 +326,13 @@ Changes:
   - `sounds/beacon-powered-arc.ogg`: Crisp golden plasma-arc discharge snap synced to energized pylon sparks.
   - `sounds/beacon-awaken.ogg`: Dramatic turbine spin-up and resonant golden lock-in chord played when awakening a wild Derelict Beacon or powering up a Beacon from cold.
 
+Apex Reaper v2.25.19 - Real Curated CC0 Sound FX for Derelict & Powered Ancient Beacons
+
+Changes:
+- Replaced all 7 synthesized Ancient Beacon `.ogg` files with authentic, studio-crafted **CC0-1.0 (Public Domain)** game/ambient audio effects:
+  - **Derelict Beacon**: Deep desolate metallic ruin wind loop (`beacon-derelict-loop.ogg`, 8.2s), crisp electrical short-circuit spark zap (`beacon-derelict-spark.ogg`), and heavy mechanical power-down thud (`beacon-derelict-pulse.ogg`).
+  - **Powered Beacon**: Rich resonant sci-fi monolith/reactor ambient hum (`beacon-powered-loop.ogg`, 6.2s), deep reverberating ancient sonar chime (`beacon-powered-ping.ogg`, 5.0s, throttled cleanly to never overlap), crackling high-voltage plasma arc (`beacon-powered-arc.ogg`), and a sweeping ancient monolith awakening chord (`beacon-awaken.ogg`, 4.3s).
+
 
 
 

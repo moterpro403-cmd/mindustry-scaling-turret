@@ -7283,7 +7283,7 @@ ancientJumpGate.buildType = function() {
                 st.wasPowered = false;
                 var idOff = (this.id % 197);
                 if (!paused && !Vars.headless && Vars.control != null && Vars.control.sound != null && beaconDerelictLoopSfx !== Sounds.none) {
-                    try { Vars.control.sound.loop(beaconDerelictLoopSfx, this, 0.36); } catch (sndErr) {}
+                    try { Vars.control.sound.loop(beaconDerelictLoopSfx, this, 0.42); } catch (sndErr) {}
                 }
                 // 1) Ghostly dim residual pit heartbeat (brief dying flicker inside empty octagonal pit)
                 var hbWave = Math.sin((t + idOff) * 0.026);
@@ -7291,8 +7291,8 @@ ancientJumpGate.buildType = function() {
                     var hb = (hbWave - 0.72) / 0.28;
                     var stutter = 0.65 + 0.35 * Math.sin(t * 0.85);
                     if (!paused && !Vars.headless && (st.nextDerelictPulseSfx == null || t >= st.nextDerelictPulseSfx)) {
-                        st.nextDerelictPulseSfx = t + 210;
-                        playBeaconSfx(beaconDerelictPulseSfx, this.x, this.y, Mathf.random(0.92, 1.05), 0.28, 440);
+                        st.nextDerelictPulseSfx = t + 230;
+                        playBeaconSfx(beaconDerelictPulseSfx, this.x, this.y, Mathf.random(0.82, 0.96), 0.34, 460);
                     }
                     Draw.z(Layer.blockOver + 0.02);
                     Draw.blend(Blending.additive);
@@ -7354,7 +7354,7 @@ ancientJumpGate.buildType = function() {
                         var spAng = leftPylon ? 135 : 45;
                         derelictDeadSparkFx.at(spx, spy, spAng);
                         if (Mathf.chance(0.75)) derelictEmberShowerFx.at(spx, spy, spAng);
-                        playBeaconSfx(beaconDerelictSparkSfx, spx, spy, Mathf.random(0.88, 1.14), 0.34, 460);
+                        playBeaconSfx(beaconDerelictSparkSfx, spx, spy, Mathf.random(0.85, 1.15), 0.36, 460);
                     }
                 }
                 Draw.reset();
@@ -7375,11 +7375,11 @@ ancientJumpGate.buildType = function() {
             if (warm > 0.02) {
                 if (!paused && !Vars.headless) {
                     if (Vars.control != null && Vars.control.sound != null && beaconPoweredLoopSfx !== Sounds.none) {
-                        try { Vars.control.sound.loop(beaconPoweredLoopSfx, this, (st.charging ? 0.56 : 0.38) * warm); } catch (sndErr2) {}
+                        try { Vars.control.sound.loop(beaconPoweredLoopSfx, this, (st.charging ? 0.58 : 0.40) * warm); } catch (sndErr2) {}
                     }
                     if (!st.wasPowered && warm > 0.35) {
                         st.wasPowered = true;
-                        playBeaconSfx(beaconAwakenSfx, this.x, this.y, 1.0, 0.46, 560);
+                        playBeaconSfx(beaconAwakenSfx, this.x, this.y, 1.0, 0.52, 580);
                     }
                 }
                 var poweredReg = Core.atlas.find("scaling-turret-ancient-jump-gate-powered");
@@ -7460,12 +7460,15 @@ ancientJumpGate.buildType = function() {
                         var psx = this.x + (isLeft ? -21 : 21);
                         var psy = this.y + 21;
                         beaconPylonSparkFx.at(psx, psy, isLeft ? 135 : 45, arcCol);
-                        playBeaconSfx(beaconPoweredArcSfx, psx, psy, Mathf.random(0.92, 1.16), st.charging ? 0.30 : 0.22, 480);
+                        playBeaconSfx(beaconPoweredArcSfx, psx, psy, Mathf.random(0.90, 1.15), st.charging ? 0.34 : 0.24, 480);
                     }
                     if (st.nextPingFx == null || t >= st.nextPingFx) {
                         st.nextPingFx = t + (st.charging ? 58 : 88);
                         beaconHarmonicPingFx.at(this.x, this.y, 0, arcCol);
-                        playBeaconSfx(beaconPoweredPingSfx, this.x, this.y, st.charging ? 1.08 : 0.98, st.charging ? 0.34 : 0.26, 540);
+                        if (st.nextPingSfx == null || t >= st.nextPingSfx) {
+                            st.nextPingSfx = t + (st.charging ? 200 : 280);
+                            playBeaconSfx(beaconPoweredPingSfx, this.x, this.y, st.charging ? 1.05 : 0.96, st.charging ? 0.40 : 0.32, 540);
+                        }
                     }
                 }
             }
