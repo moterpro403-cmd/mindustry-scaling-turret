@@ -409,3 +409,18 @@ Changes:
   - **Upper & Lower Einstein Gravitational Lensing Arches**: Warps light from the rear disk smoothly over the top and under the bottom of the event horizon for an authentic Gargantua silhouette.
   - **3D Containment & Polar Jets**: Dual counter-precessing thin 3D Pre-Serpulo magnetic containment rings, translucent 3D spin-axis relativistic polar jets with twisting 3D plasma helices emerging cleanly from the poles, and 14 true 3D spiral-infall comets occluded behind the horizon.
   - Automatically shifts into a blazing **Crimson-Obsidian 3D Gargantua** during Execute Frenzy or on Rogue Corrupted Sovereign bosses.
+
+Apex Reaper v2.29.0 - Ancient Sovereign Hull Detailing & Live Shipboard Systems
+
+Changes:
+- **Crisp Pixel-Art Hull Surface Detailing (`sprites/units/ancient-sovereign.png`)**: Added surgical, native-palette Mindustry/Pre-Serpulo hull greebles across the exposed armor plates without altering the silhouette or turret mounts:
+  - **Port Bow Lance Energy Conduit**: Recessed dark-steel spine channel with Pre-Serpulo brass inlays, glowing capacitor nodes, and beveled armor ribs leading to the prow blade tip.
+  - **Starboard Command Bridge & Rail-Breech Capacitor Bank**: Armored command bridge deck with twin recessed amber-gold viewport slits, telemetry console, and a 4-bar capacitor louver feeding into the twin-rail spinal cannon.
+  - **Mid-Hull & Stern Armor Greebles**: Symmetrical bolted mid-hull cooling cheek plates, diagonal brass inlays, upper stern flank exhaust louvers, swept stern winglet trim, a central aft transom reactor louver, and 4 inner octagonal Singularity Bay containment emitter lenses.
+- **5 Zero-Allocation Live Animated Shipboard Systems (`ancientSovereign.draw`)**:
+  - **4 Aft Singularity Bay Magnetic Containment Tethers**: The 4 inner bay emitters project flickering energy-lock beams and traveling containment pulses onto the 3D Gargantua black hole.
+  - **Dynamic Turning RCS Attitude-Control Thrusters**: Tracks live angular velocity and fires opposing bow + stern torque-couple plasma verniers whenever the dreadnought turns left or right.
+  - **Starboard Bridge 3D Holographic Sensor Astrolabe**: A delicate 3D-tilted golden holographic astrolabe with a live sweeping radar hand and micro target blips hovering over the command bridge.
+  - **Port Bow Lance Energy Vein & Combat-Reactive Vent Overdrive**: Live plasma pulse streaming up the port lance spine and reactive overdrive glow across the new bridge, capacitor, mid-hull, stern, and transom vents when firing or scaling tiers.
+  - **High-Speed Gravitic Slipstream Ribbons & Adaptive Shield Emitter Nodes**: Sleek velocity-scaled Mach-shear ribbons peeling off the razor bow lance tip and outer wingtips while cruising, plus 6 pulsing hexagonal Pre-Serpulo shield emitter nodes around the hull perimeter whenever the Adaptive Shield is active.
+

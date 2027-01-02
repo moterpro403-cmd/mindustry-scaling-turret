@@ -4762,6 +4762,36 @@ var sovereignAccretionMoteFx = new Effect(42, 160, cons(function(e) {
     Draw.reset();
 }));
 
+// Zero-allocation hull detail anchor tables for Ancient Sovereign (v2.29.0)
+var SOV_BAY_EMITTERS = [
+    [-23.5, -129.0, 0.00],
+    [ 23.5, -129.0, 0.25],
+    [-23.5, -175.0, 0.50],
+    [ 23.5, -175.0, 0.75]
+];
+var SOV_DETAIL_VENTS = [
+    [ 39.5,   58.2,  8.5, 0.0, 1], // Starboard Command Bridge viewport glow
+    [ 28.5,  104.5, 11.0, 0.8, 0], // Starboard Rail-Breech capacitor bank
+    [-68.0,  -43.0, 10.0, 1.6, 0], // Port Mid-Hull cooling cheek
+    [ 68.0,  -43.0, 10.0, 1.6, 0], // Starboard Mid-Hull cooling cheek
+    [-49.0, -130.0, 10.5, 2.4, 0], // Port Upper Stern flank louver
+    [ 49.0, -130.0, 10.5, 2.4, 0], // Starboard Upper Stern flank louver
+    [  0.0, -206.0, 12.5, 3.1, 0]  // Central Aft Transom reactor exhaust
+];
+var SOV_SHIELD_NODES = [
+    [-34.0,  185.0, 0.0],
+    [ 28.5,  104.5, 1.1],
+    [-68.0,  -43.0, 2.2],
+    [ 68.0,  -43.0, 3.3],
+    [-49.0, -130.0, 4.4],
+    [ 49.0, -130.0, 5.5]
+];
+var SOV_WAKE_TIPS = [
+    [-21.2,  234.5, 1.00], // Razor Port Bow Lance tip
+    [-136.5, -60.2, 0.82], // Port Outer Wingtip antenna
+    [ 137.0, -60.0, 0.82]  // Starboard Outer Wingtip antenna
+];
+
 // --- Ancient Sovereign Endgame Boss Dreadnought UnitType ---
 var ancientSovereign = extend(UnitType, "ancient-sovereign", {
     draw: function(unit) {
@@ -5179,6 +5209,190 @@ var ancientSovereign = extend(UnitType, "ancient-sovereign", {
                 var tky = gravY + Angles.trnsy(tickAng, idleHaloR + 4.5 * scale);
                 Draw.color(Color.white, (0.38 + 0.25 * hoverBreath) * scale);
                 Drawf.tri(tkx, tky, 2.2 * scale, 5.2 * scale, tickAng + 180);
+            }
+            Draw.blend();
+
+            // 1c. v2.29.0 Live Shipboard Details — Singularity Bay Containment Tethers, Port Lance Conduit,
+            //     Command Bridge 3D Holographic Astrolabe, Dynamic Turning RCS Thrusters, Slipstream Ribbons & Shield Nodes!
+            var combatHeat = (unit.isShooting ? 0.55 : 0.0) + Mathf.clamp((s.tier - 1) * 0.16, 0, 0.55) + ((isRogue || s.frenzy) ? 0.45 : 0.0);
+            var detHotCol = (isRogue || s.frenzy) ? COL_CRIMSON : COL_ANCIENT_GOLD;
+            var detSubCol = (isRogue || s.frenzy) ? COL_LOCKON : COL_VOID_BRIGHT;
+
+            // (A) 4 Aft Singularity Bay Magnetic Containment Emitters & Field-Lock Tethers -> 3D Black Hole
+            Draw.z(Layer.flyingUnit + 0.052);
+            Draw.blend(Blending.additive);
+            for (var bi = 0; bi < SOV_BAY_EMITTERS.length; bi++) {
+                var be = SOV_BAY_EMITTERS[bi];
+                var bex = unit.x + Angles.trnsx(rot, be[0], be[1]);
+                var bey = unit.y + Angles.trnsy(rot, be[0], be[1]);
+                var toHoleAng = Angles.angle(bex, bey, ex, ey);
+                var toHoleDst = Mathf.dst(bex, bey, ex, ey);
+                var lockDst = Math.max(4.0, toHoleDst - rad * 1.04);
+                var endX = bex + Angles.trnsx(toHoleAng, lockDst);
+                var endY = bey + Angles.trnsy(toHoleAng, lockDst);
+                var bPulse = 0.55 + 0.45 * Mathf.sin(t * 0.085 + be[2] * 6.283);
+
+                // Emitter lens flare
+                Tmp.c2.set(detHotCol);
+                Tmp.c2.a = (0.34 + 0.24 * bPulse) * scale;
+                Fill.light(bex, bey, 10, (7.5 + 2.5 * bPulse) * scale, Tmp.c2, Color.clear);
+                Draw.color(Color.white, (0.62 + 0.30 * bPulse) * scale);
+                Fill.circle(bex, bey, (1.1 + 0.45 * bPulse) * scale);
+
+                // Magnetic lock tether beam (outer glow + crisp white core)
+                Draw.color(detHotCol, (0.28 + 0.24 * bPulse + combatHeat * 0.14) * scale);
+                Lines.stroke((2.1 + 0.7 * bPulse) * scale);
+                Lines.line(bex, bey, endX, endY);
+                Draw.color(Color.white, (0.45 + 0.32 * bPulse) * scale);
+                Lines.stroke(0.75 * scale);
+                Lines.line(bex, bey, endX, endY);
+
+                // Traveling containment pulse riding inward toward the 3D event horizon
+                var tProg = ((t * (0.028 + combatHeat * 0.014) + be[2]) % 1.0);
+                var pxT = Mathf.lerp(bex, endX, tProg);
+                var pyT = Mathf.lerp(bey, endY, tProg);
+                var tEnv = Math.sin(tProg * Math.PI);
+                Draw.color(Color.white, detHotCol, 0.35);
+                Draw.alpha(tEnv * 0.85 * scale);
+                Fill.poly(pxT, pyT, 4, (1.8 + 0.7 * tEnv) * scale, toHoleAng + 45);
+            }
+
+            // (B) Combat-Reactive Detail Vent & Bridge Viewport Overdrive + Port Bow Lance Energy Vein
+            Draw.z(Layer.flyingUnit + 0.048);
+            for (var dvi = 0; dvi < SOV_DETAIL_VENTS.length; dvi++) {
+                var dv = SOV_DETAIL_VENTS[dvi];
+                var dvx = unit.x + Angles.trnsx(rot, dv[0], dv[1]);
+                var dvy = unit.y + Angles.trnsy(rot, dv[0], dv[1]);
+                var dvWave = 0.5 + 0.5 * Mathf.sin(t * (0.062 + combatHeat * 0.035) - dv[3]);
+                var dvAlpha = Mathf.clamp((0.22 + 0.24 * dvWave + combatHeat * 0.20) * scale, 0, 0.85);
+                Tmp.c2.set(dv[4] === 1 ? detHotCol : ((isRogue || s.frenzy) ? COL_CRIMSON : COL_ANCIENT_ORANGE));
+                Tmp.c2.a = dvAlpha;
+                Fill.light(dvx, dvy, 12, (dv[2] + (2.5 + combatHeat * 3.0) * dvWave) * scale, Tmp.c2, Color.clear);
+                if (combatHeat > 0.25) {
+                    Draw.color(Color.white, Mathf.clamp(combatHeat * 0.42 * dvWave * scale, 0, 0.65));
+                    Fill.circle(dvx, dvy, (1.1 + 0.9 * dvWave) * scale);
+                }
+            }
+
+            // Port Bow Lance Blade Energy Vein (-34.0, 185.0) -> (-26.5, 215.0)
+            var lv1x = unit.x + Angles.trnsx(rot, -34.0, 185.0);
+            var lv1y = unit.y + Angles.trnsy(rot, -34.0, 185.0);
+            var lv2x = unit.x + Angles.trnsx(rot, -26.5, 215.0);
+            var lv2y = unit.y + Angles.trnsy(rot, -26.5, 215.0);
+            var lvProg = ((t * (0.024 + combatHeat * 0.022)) % 1.0);
+            var lvEnv = Math.sin(lvProg * Math.PI);
+            var lvx = Mathf.lerp(lv1x, lv2x, lvProg);
+            var lvy = Mathf.lerp(lv1y, lv2y, lvProg);
+            Draw.color(detHotCol, (0.28 + 0.24 * hoverBreath + combatHeat * 0.22) * scale);
+            Lines.stroke((1.5 + combatHeat * 0.6) * scale);
+            Lines.line(lv1x, lv1y, lv2x, lv2y);
+            Tmp.c2.set(detHotCol);
+            Tmp.c2.a = (0.55 * lvEnv) * scale;
+            Fill.light(lvx, lvy, 10, (6.8 + 2.5 * combatHeat) * scale, Tmp.c2, Color.clear);
+            Draw.color(Color.white, 0.92 * lvEnv * scale);
+            Fill.poly(lvx, lvy, 4, (1.8 + 0.7 * combatHeat) * scale, unit.rotation + 45);
+
+            // (C) Starboard Command Bridge 3D-Tilted Holographic Pre-Serpulo Astrolabe / Tactical Sweep
+            Draw.z(Layer.flyingUnit + 0.072);
+            var brX = unit.x + Angles.trnsx(rot, 39.5, 62.0);
+            var brY = unit.y + Angles.trnsy(rot, 39.5, 62.0);
+            if (typeof draw3DRing === "function") {
+                draw3DRing(brX, brY, (9.4 + 0.6 * hoverBreath) * scale, 18, 1.08, 0.16 * Math.sin(t * 0.021), t * 0.026, 220, 4.0 * scale, 1.15 * scale, detHotCol, detSubCol, (0.48 + 0.16 * hoverBreath) * scale, 3, 0);
+            }
+            // Sweeping radar scan hand + micro holographic target ping
+            var scanAng = unit.rotation + t * 1.45;
+            Draw.color(detHotCol, 0.48 * scale);
+            Lines.stroke(0.95 * scale);
+            Lines.lineAngle(brX, brY, scanAng, 8.2 * scale);
+            Draw.color(Color.white, 0.72 * scale);
+            Fill.circle(brX, brY, 1.0 * scale);
+            var blipPhase = ((t * 0.016) % 1.0);
+            if (blipPhase < 0.55) {
+                var bFade = Math.sin((blipPhase / 0.55) * Math.PI);
+                var bAng = unit.rotation + 55 + Math.floor(t / 62) * 73;
+                var bpx = brX + Angles.trnsx(bAng, 5.4 * scale);
+                var bpy = brY + Angles.trnsy(bAng, 5.4 * scale);
+                Draw.color(Color.white, bFade * 0.85 * scale);
+                Fill.poly(bpx, bpy, 4, 1.35 * scale, bAng + 45);
+            }
+
+            // (D) Dynamic Turning RCS Attitude-Control Thrusters (real aerospace torque couple!)
+            var angVel = 0;
+            if (st != null) {
+                if (st.lastSovRot != null && !paused) {
+                    var dRot = unit.rotation - st.lastSovRot;
+                    while (dRot > 180) dRot -= 360;
+                    while (dRot < -180) dRot += 360;
+                    st.sovAngVel = Mathf.lerp(st.sovAngVel || 0, dRot, 0.28);
+                }
+                st.lastSovRot = unit.rotation;
+                angVel = st.sovAngVel || 0;
+            }
+            var turnMag = Mathf.clamp(Math.abs(angVel) / 0.34, 0, 1);
+            if (turnMag > 0.08) {
+                var turnLeft = angVel > 0;
+                // Turning LEFT (CCW): Starboard bow fires right (-90) + Port stern winglet fires left (+90)
+                // Turning RIGHT (CW): Port bow lance fires left (+90) + Starboard stern winglet fires right (-90)
+                var bowLx = turnLeft ? 54.0 : -40.5;
+                var bowLy = turnLeft ? 102.0 : 192.0;
+                var bowDir = unit.rotation + (turnLeft ? -90 : 90);
+                var stnLx = turnLeft ? -88.0 : 88.0;
+                var stnLy = -162.0;
+                var stnDir = unit.rotation + (turnLeft ? 90 : -90);
+                var rcsLen = (11.0 + 16.0 * turnMag + Mathf.absin(t, 1.4, 3.0)) * scale;
+                var rcsWid = (2.8 + 1.8 * turnMag) * scale;
+                var rcsAl = (0.38 + 0.56 * turnMag) * scale;
+                Draw.z(Layer.flyingUnit + 0.042);
+                for (var ri = 0; ri < 2; ri++) {
+                    var rx0 = unit.x + Angles.trnsx(rot, ri === 0 ? bowLx : stnLx, ri === 0 ? bowLy : stnLy);
+                    var ry0 = unit.y + Angles.trnsy(rot, ri === 0 ? bowLx : stnLx, ri === 0 ? bowLy : stnLy);
+                    var rDir = ri === 0 ? bowDir : stnDir;
+                    Tmp.c2.set(detHotCol);
+                    Tmp.c2.a = 0.42 * rcsAl;
+                    Fill.light(rx0, ry0, 10, (9.0 + 5.0 * turnMag) * scale, Tmp.c2, Color.clear);
+                    Draw.color(detSubCol, 0.42 * rcsAl);
+                    Drawf.tri(rx0, ry0, rcsWid * 1.25, rcsLen * 1.12, rDir);
+                    Draw.color(detHotCol, 0.84 * rcsAl);
+                    Drawf.tri(rx0, ry0, rcsWid * 0.85, rcsLen, rDir);
+                    Draw.color(Color.white, 0.94 * rcsAl);
+                    Drawf.tri(rx0, ry0, rcsWid * 0.40, rcsLen * 0.62, rDir);
+                }
+            }
+
+            // (E) High-Speed Gravitic Bow & Wingtip Slipstream Ribbons + Adaptive Shield Perimeter Emitter Nodes
+            if (spdRoot > 0.12) {
+                var wakeFactor = Mathf.clamp((spdRoot - 0.12) / 0.88, 0, 1);
+                var velAng = unit.vel.angle() + 180;
+                Draw.z(Layer.flyingUnit + 0.032);
+                for (var wi = 0; wi < SOV_WAKE_TIPS.length; wi++) {
+                    var wt = SOV_WAKE_TIPS[wi];
+                    var wx0 = unit.x + Angles.trnsx(rot, wt[0], wt[1]);
+                    var wy0 = unit.y + Angles.trnsy(rot, wt[0], wt[1]);
+                    var wLen = (18.0 + 34.0 * wakeFactor + Mathf.absin(t + wi * 1.9, 2.5, 4.5)) * wt[2] * scale;
+                    var wWid = (1.6 + 1.6 * wakeFactor) * wt[2] * scale;
+                    Draw.color(detSubCol, 0.24 * wakeFactor * scale);
+                    Drawf.tri(wx0, wy0, wWid * 1.6, wLen * 1.15, velAng);
+                    Draw.color(detHotCol, 0.36 * wakeFactor * scale);
+                    Drawf.tri(wx0, wy0, wWid, wLen, velAng);
+                    Draw.color(Color.white, 0.48 * wakeFactor * scale);
+                    Drawf.tri(wx0, wy0, wWid * 0.42, wLen * 0.52, velAng);
+                }
+            }
+
+            if (unit.shield > 50) {
+                var shAlpha = Mathf.clamp(unit.shield / 14000.0, 0.22, 1.0) * scale;
+                Draw.z(Layer.flyingUnit + 0.068);
+                for (var si = 0; si < SOV_SHIELD_NODES.length; si++) {
+                    var sn = SOV_SHIELD_NODES[si];
+                    var snx = unit.x + Angles.trnsx(rot, sn[0], sn[1]);
+                    var sny = unit.y + Angles.trnsy(rot, sn[0], sn[1]);
+                    var snP = 0.45 + 0.55 * Mathf.sin(t * 0.075 + sn[2]);
+                    Draw.color(detHotCol, 0.36 * snP * shAlpha);
+                    Lines.stroke(0.95 * scale);
+                    Lines.poly(snx, sny, 6, (4.0 + 1.6 * snP) * scale, unit.rotation + t * 0.45 * (si % 2 === 0 ? 1 : -1));
+                    Draw.color(Color.white, 0.55 * snP * shAlpha);
+                    Fill.poly(snx, sny, 4, (1.1 + 0.45 * snP) * scale, unit.rotation + 45);
+                }
             }
             Draw.blend();
 
