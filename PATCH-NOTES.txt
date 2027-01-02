@@ -187,3 +187,9 @@ Changes:
   - Reads and erodes Empathy's authoritative health across both EmpathyUnit$1 (synthetic float[13] array) and EmpathyUnit.trueHealth (compatible with Desktop JVM and Android D8/ART).
   - Paces Sovereign's Void damage against Empathy (EMPATHY_KILL_SECONDS = 90 per Sovereign) with a 10% authoritative HP Execute (EMPATHY_EXECUTE_AT = 0.10) and clamps parry/heal rollback.
   - On lethal finish, ensures EmpathyHolder.time satisfies removeEmpathy's threshold so Empathy plays its authentic EmpathyDeath animation and dies cleanly instead of cloning via unit.duplicate().
+
+Apex Reaper v2.25.4 - Fix FlameOut Bullet.update() NullPointerException Crash
+
+Changes:
+- Fixed a crash (`NullPointerException: BulletType.accel on null` in `Bullet.update()`) when fighting FlameOut bosses: Sovereign's CIWS aura and Stern Disruptor pulse were calling raw `eb.remove()` inside `Groups.bullet.intersect(...)` on un-absorbable special boss laser/sword bullets without checking `eb.type.absorbable` or `eb.type.hittable`, causing pooled bullets with `type = null` to be updated.
+- Bullet interception now collects only `eb.isAdded() && eb.type != null && eb.type.absorbable && eb.type.hittable` projectiles first and calls `eb.absorb()` outside the quadtree iteration.

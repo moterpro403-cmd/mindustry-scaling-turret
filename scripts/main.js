@@ -1,4 +1,4 @@
-// Apex Reaper v2.25.3 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
+// Apex Reaper v2.25.4 - Balanced Endgame Scaling Turret, Ancient Sovereign & Hyper Ancient Jump Gate Mod (Mindustry v7 & v8)
 // Core Philosophy: Humble, fair early-game start -> Earned late-game hyper-carry apex godhood.
 // Mechanics:
 //  1. Pure Hit Scaling (+1 per direct hit, +3 bonus stacks on Executes) across 5 Evolution Tiers:
@@ -4498,22 +4498,26 @@ function triggerSternDisruptPulse(b) {
         }
     }
 
-    // 3) Intercept up to 3 incoming enemy projectiles within 64 wu!
-    var intercepted = 0;
+    // 3) Safely intercept up to 3 incoming absorbable enemy projectiles within 64 wu
+    var toIntercept = [];
     Groups.bullet.intersect(bx - 64, by - 64, 128, 128, cons(function(eb) {
-        if (intercepted >= 3) return;
-        if (eb == null || eb.team === team || !eb.type.hittable) return;
+        if (toIntercept.length >= 3) return;
+        if (eb == null || !eb.isAdded() || eb.type == null || !eb.type.hittable || !eb.type.absorbable || eb.team === team) return;
         if (Mathf.dst(bx, by, eb.x, eb.y) > 64) return;
-        intercepted++;
+        toIntercept.push(eb);
+    }));
+    for (var ii = 0; ii < toIntercept.length; ii++) {
+        var eb = toIntercept[ii];
+        if (!eb.isAdded() || eb.type == null) continue;
         if (!Vars.headless) {
             sternInterceptArcFx.at(bx, by, 0, COL_VOID_BRIGHT, { x: eb.x, y: eb.y });
         }
         if (eb.damage <= 450) {
-            eb.remove();
+            eb.absorb();
         } else {
             eb.damage -= 450;
         }
-    }));
+    }
 }
 
 var sternDisruptorBolt = extend(BasicBulletType, {
@@ -7459,14 +7463,18 @@ triggerSternDisruptPulse = function(b) {
             dealVoidTrueDamage(u, Math.max(1200, u.maxHealth * 0.008), b.owner);
         }
     }));
-    var intercepted = 0;
+    var toIntercept = [];
     Groups.bullet.intersect(bx - 110, by - 110, 220, 220, cons(function(eb) {
-        if (intercepted >= 6 || eb == null || eb.team === team) return;
+        if (toIntercept.length >= 6 || eb == null || !eb.isAdded() || eb.type == null || !eb.type.absorbable || !eb.type.hittable || eb.team === team) return;
         if (Mathf.dst(bx, by, eb.x, eb.y) > 110) return;
-        intercepted++;
-        if (!Vars.headless && intercepted <= 3) sternInterceptArcFx.at(bx, by, 0, COL_VOID_BRIGHT, { x: eb.x, y: eb.y });
-        eb.remove();
+        toIntercept.push(eb);
     }));
+    for (var ti = 0; ti < toIntercept.length; ti++) {
+        var eb = toIntercept[ti];
+        if (!eb.isAdded() || eb.type == null) continue;
+        if (!Vars.headless && ti < 3) sternInterceptArcFx.at(bx, by, 0, COL_VOID_BRIGHT, { x: eb.x, y: eb.y });
+        eb.absorb();
+    }
 };
 
 // Balanced endgame stat-assimilation ceilings (strong snowball, finite cap).
@@ -7657,14 +7665,18 @@ ancientSovereign.constructor = prov(function() {
                 var sx0 = this.x;
                 var sy0 = this.y;
                 var myTeam0 = this.team;
-                var zapped = 0;
+                var toZap = [];
                 Groups.bullet.intersect(sx0 - 190, sy0 - 190, 380, 380, cons(function(eb) {
-                    if (zapped >= 5 || eb == null || eb.team === myTeam0) return;
+                    if (toZap.length >= 5 || eb == null || !eb.isAdded() || eb.type == null || !eb.type.absorbable || !eb.type.hittable || eb.team === myTeam0) return;
                     if (Mathf.dst(sx0, sy0, eb.x, eb.y) > 190) return;
-                    zapped++;
-                    if (!Vars.headless && zapped <= 2) sternInterceptArcFx.at(sx0, sy0, 0, COL_ANCIENT_GOLD, { x: eb.x, y: eb.y });
-                    eb.remove();
+                    toZap.push(eb);
                 }));
+                for (var zi = 0; zi < toZap.length; zi++) {
+                    var eb = toZap[zi];
+                    if (!eb.isAdded() || eb.type == null) continue;
+                    if (!Vars.headless && zi < 2) sternInterceptArcFx.at(sx0, sy0, 0, COL_ANCIENT_GOLD, { x: eb.x, y: eb.y });
+                    eb.absorb();
+                }
             }
 
             // Signature Void Singularity shockwave pulse.
