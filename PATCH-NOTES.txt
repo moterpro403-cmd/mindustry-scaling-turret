@@ -424,3 +424,11 @@ Changes:
   - **Port Bow Lance Energy Vein & Combat-Reactive Vent Overdrive**: Live plasma pulse streaming up the port lance spine and reactive overdrive glow across the new bridge, capacitor, mid-hull, stern, and transom vents when firing or scaling tiers.
   - **High-Speed Gravitic Slipstream Ribbons & Adaptive Shield Emitter Nodes**: Sleek velocity-scaled Mach-shear ribbons peeling off the razor bow lance tip and outer wingtips while cruising, plus 6 pulsing hexagonal Pre-Serpulo shield emitter nodes around the hull perimeter whenever the Adaptive Shield is active.
 
+Apex Reaper v2.29.1 - Relativistic Escort Hyperjump Arrivals
+
+Changes:
+- Replaced instant escort pop-in spawns with a full **2-Phase Relativistic Hyperjump Sequence** for both **Ancient Wardens** and **Relic Menders** across every deployment path (Ancient Sovereign Escort Bay, Ancient Beacon Fleet Console, Dormant Escort Reserve awakening events, and rescued escorts after defeating a Rogue Corrupted Sovereign):
+  - **Phase 1 — Subspace Slip-Corridor & Lorentz-Stretched Streak-In (`drawEscortHyperjumpInbound`)**: Opens a 3D-tilted counter-rotating subspace exit aperture with a 540 wu incoming slipspace guide rail, 4 cascading New Horizon chevron slip-arrows, and a subspace charge swell. In the final 0.35s, a glowing relativistically stretched ghost silhouette of the Warden or Relic Mender screams forward across 520 wu and brakes smoothly into the exit lock — dynamically tracking the moving Ancient Sovereign into wingman formation!
+  - **Phase 2 — Realspace Breakout (`escortHyperjumpArrivalFx`)**: At realspace exit, the escort spawns with realistic forward inertial momentum (`vel = 4.4`), a crisp braking star-flare, an expanding 3D tilted dimensional shockwave ring, an additive hull flash, and pixel-aligned **940 wu Golden/Violet (Warden)** or **820 wu Mint/Gold (Relic Mender)** relativistic thruster hyperjump trails with speed-lines and hyperjump snap audio.
+
+

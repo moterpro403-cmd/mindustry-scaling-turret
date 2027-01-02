@@ -5974,6 +5974,19 @@ if (ancientSovereign.shownPlanets != null) {
 // ============================================================================
 var COL_MENDER_MINT = Color.valueOf("84f491");
 
+// Zero-allocation thruster offset tables for escort hyperjump breakout trails
+var WARDEN_JUMP_NOZZLES = [
+    [-4.3,  -26.2, 8.8, 940, 1], // Port primary stern plasma vernier
+    [ 4.3,  -26.2, 8.8, 940, 1], // Starboard primary stern plasma vernier
+    [-24.0, -16.8, 3.8, 560, 0], // Port outer wingtip shear wake
+    [ 24.0, -16.8, 3.8, 560, 0]  // Starboard outer wingtip shear wake
+];
+var MENDER_JUMP_NOZZLES = [
+    [  0.0, -18.0, 9.6, 820, 1], // Central recessed harmonic thruster
+    [-12.0, -12.0, 4.2, 520, 0], // Port truss slipstream pod
+    [ 12.0, -12.0, 4.2, 520, 0]  // Starboard truss slipstream pod
+];
+
 var escortWarpInFx = new Effect(42, 160, cons(function(e) {
     var fin = e.fin();
     var fout = e.fout();
@@ -5993,6 +6006,199 @@ var escortWarpInFx = new Effect(42, 160, cons(function(e) {
     Drawf.tri(e.x, e.y, 6 * fout, 24 * fout, e.rotation);
     Drawf.tri(e.x, e.y, 6 * fout, 24 * fout, e.rotation + 180);
     Draw.blend();
+    Draw.reset();
+}));
+
+// Phase 1 Renderer: Subspace Slip Corridor + 3D Aperture Lock + Relativistic Lorentz-Stretched Ghost Streak-In!
+function drawEscortHyperjumpInbound(x, y, rot, fin, col, uType, seed, showAperture) {
+    if (Vars.headless) return;
+    var t = Time.time;
+    var f = Mathf.clamp(fin, 0, 1);
+    var fout = 1.0 - f;
+    var baseCol = col != null ? col : COL_ANCIENT_GOLD;
+    var secCol = (uType === relicMender) ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT;
+    var ux = Angles.trnsx(rot, 1);
+    var uy = Angles.trnsy(rot, 1);
+    var corrLen = 540.0;
+
+    Draw.z(Layer.effect - 0.12);
+    Draw.blend(Blending.additive);
+
+    // 1) Incoming Subspace Corridor Vector Guide + 4 Cascading New Horizon Slip-Arrows
+    var guideAlpha = Math.sin(Math.min(1, f * 1.15) * Math.PI * 0.5) * (0.45 + 0.55 * f);
+    var tailX = x - ux * corrLen;
+    var tailY = y - uy * corrLen;
+    Draw.color(secCol, 0.24 * guideAlpha);
+    Lines.stroke(5.5 * (0.4 + 0.6 * f));
+    Lines.line(tailX, tailY, x, y);
+    Draw.color(baseCol, 0.52 * guideAlpha);
+    Lines.stroke(2.0 * (0.5 + 0.5 * f));
+    Lines.line(tailX, tailY, x, y);
+
+    for (var ai = 0; ai < 4; ai++) {
+        var aProg = ((f * 2.4 + ai * 0.25) % 1.0);
+        var aDist = corrLen * (1.0 - aProg);
+        var ax = x - ux * aDist;
+        var ay = y - uy * aDist;
+        var aEnv = Math.sin(aProg * Math.PI);
+        if (typeof drawNhArrow === "function") {
+            drawNhArrow(ax, ay, rot, 0.68 + 0.42 * aEnv, (ai % 2 === 0) ? baseCol : secCol, 0.86 * aEnv * guideAlpha);
+        }
+    }
+
+    // 2) 3D Tilted Subspace Exit Aperture at (x, y) (contracts & charges into a white-hot pinpoint)
+    if (showAperture !== false) {
+        var apR = (uType === relicMender ? 26.0 : 34.0) * (0.36 + 0.64 * Interp.pow2Out.apply(fout));
+        gateBloom(x, y, apR * 2.6 + 24 * f, baseCol, 0.24 + 0.46 * f, Layer.effect - 0.14);
+        Draw.z(Layer.effect - 0.08);
+        Draw.blend(Blending.additive);
+        if (typeof draw3DRing === "function") {
+            draw3DRing(x, y, apR * 1.35, 20, 1.04, 0.25 * Math.sin(t * 0.04 + seed), t * 0.055 + seed, 240, 0, 2.2 * (0.55 + 0.45 * f), baseCol, COL_VOID_DARK, 0.88, 4, 0);
+            draw3DRing(x, y, apR * 0.88, 18, 0.72, -0.35 * Math.cos(t * 0.05 + seed), -t * 0.075 + seed, 240, 0, 1.5 * (0.55 + 0.45 * f), secCol, COL_VOID_DARK, 0.76, 3, 0);
+        }
+        Draw.color(baseCol, 0.75 * f);
+        Lines.stroke(1.4 * (0.5 + 0.5 * f));
+        Lines.poly(x, y, 4, apR * 0.62, rot + 45 + t * 2.2);
+        Draw.color(Color.white, 0.92 * Interp.pow2In.apply(f));
+        Fill.circle(x, y, 2.5 + 9.5 * Interp.pow3In.apply(f));
+    }
+
+    // 3) Final 32%: Relativistic Lorentz-Stretched Ghost Silhouette screaming out of hyperspace!
+    if (f >= 0.68) {
+        var sFin = Mathf.clamp((f - 0.68) / 0.32, 0, 1);
+        var rem = 1.0 - Interp.pow4Out.apply(sFin);
+        var dist = 520.0 * rem;
+        var gx = x - ux * dist;
+        var gy = y - uy * dist;
+        var backAng = rot + 180;
+
+        // Blazing plasma slip-ribbon trailing behind the screaming ghost silhouette
+        var wakeLen = 220.0 + 420.0 * rem;
+        var wakeW = (uType === relicMender ? 9.5 : 13.0) * (0.55 + 0.65 * sFin);
+        Draw.z(Layer.flyingUnitLow - 0.004);
+        Draw.color(secCol, 0.42 * sFin);
+        Drawf.tri(gx, gy, wakeW * 1.65, wakeLen * 1.15, backAng);
+        Draw.color(baseCol, 0.85 * sFin);
+        Drawf.tri(gx, gy, wakeW, wakeLen, backAng);
+        Draw.color(Color.white, 0.95 * sFin);
+        Drawf.tri(gx, gy, wakeW * 0.44, wakeLen * 0.72, backAng);
+
+        // Relativistic Lorentz-stretched translucent ship icon braking smoothly to 1.0x at exit!
+        if (uType != null && uType.fullIcon != null) {
+            var reg = uType.fullIcon;
+            if (reg.found && reg.found() && reg.width > 0 && reg.height > 0) {
+                var squishX = 1.0 - 0.28 * rem;
+                var stretchY = 1.0 + 2.25 * rem;
+                Draw.z(Layer.flyingUnit + 0.07);
+                Tmp.c1.set(baseCol).lerp(Color.white, 0.55 + 0.35 * rem);
+                Tmp.c1.a = 0.28 + 0.68 * sFin;
+                Draw.color(Tmp.c1);
+                Draw.rect(reg, gx, gy, reg.width * Draw.scl * squishX, reg.height * Draw.scl * stretchY, rot - 90);
+            }
+        }
+        Drawf.light(gx, gy, 115 * sFin, baseCol, 0.75 * sFin);
+    }
+
+    Draw.blend();
+    Draw.reset();
+}
+
+// Phase 2 Realspace Breakout Effect: 3D Braking Shockwave + 940 wu Thruster Hyperjump Trails + Hull Flash!
+var escortHyperjumpArrivalFx = new Effect(76, 2200, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var rot = e.rotation;
+    var uType = e.data;
+    var isMender = (uType === relicMender);
+    var col = e.color != null ? e.color : (isMender ? COL_MENDER_MINT : COL_ANCIENT_GOLD);
+    var secCol = isMender ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT;
+    var ux = Angles.trnsx(rot, 1);
+    var uy = Angles.trnsy(rot, 1);
+    var rx = Angles.trnsx(rot - 90, 1);
+    var ry = Angles.trnsy(rot - 90, 1);
+    var backAng = rot + 180;
+    var grow = Interp.pow3Out.apply(fin);
+
+    // 1) Crisp star-flare flash at realspace snap
+    e.scaled(18, cons(function(f) {
+        drawEndFlash(f.x, f.y, isMender ? 0.68 : 0.86, col, f.fin(), f.fout());
+    }));
+
+    gateBloom(e.x, e.y, (isMender ? 68 : 88) + (isMender ? 85 : 115) * grow, col, fout * fout * 0.78);
+
+    // 2) Expanding 3D Dimensional Braking Ring + Octagonal Pre-Serpulo Shockwave
+    Draw.z(Layer.effect + 0.05);
+    Draw.blend(Blending.additive);
+    var ringR = (isMender ? 18 : 24) + (isMender ? 76 : 104) * Interp.circleOut.apply(fin);
+    if (typeof draw3DRing === "function") {
+        draw3DRing(e.x, e.y, ringR * 1.15, 22, 1.06, 0.22 * fin, (rot * Math.PI / 180) + fin * 1.2, 280, 0, (isMender ? 3.2 : 4.2) * fout, col, COL_VOID_DARK, 0.92 * fout, 0, 0);
+    }
+    Draw.color(Color.white, col, Math.min(1, fin * 1.35));
+    Draw.alpha(0.92 * fout);
+    Lines.stroke((isMender ? 2.6 : 3.6) * fout);
+    Lines.poly(e.x, e.y, 8, ringR * 0.78, rot + 22.5 + fin * 35);
+    Draw.color(secCol, 0.68 * fout);
+    Lines.stroke((isMender ? 1.5 : 2.1) * fout);
+    Lines.square(e.x, e.y, ringR * 0.58, rot + 45 - fin * 40);
+
+    // 3) Pixel-Aligned Relativistic Thruster Hyperjump Entry Trails (zero-allocation!)
+    var nozzles = isMender ? MENDER_JUMP_NOZZLES : WARDEN_JUMP_NOZZLES;
+    var trailLayer = Layer.flyingUnitLow - 0.002;
+    fxRand.setSeed(e.id * 31 + 7);
+    for (var ni = 0; ni < nozzles.length; ni++) {
+        var nz = nozzles[ni];
+        var nx = e.x + rx * nz[0] + ux * nz[1];
+        var ny = e.y + ry * nz[0] + uy * nz[1];
+        var nW = nz[2];
+        var nLen = nz[3];
+        var isMain = nz[4] === 1;
+        var nCol = isMain ? col : secCol;
+
+        // Tapered hyperspace plasma streak dissolving smoothly after breakout
+        var tFin = Math.min(1, e.time / 54.0);
+        if (tFin < 1.0) {
+            var tf = Interp.pow2Out.apply(1.0 - tFin);
+            var curLen = nLen * (0.35 + 0.65 * tf);
+            Draw.z(trailLayer);
+            Draw.color(nCol, Color.white, tf * 0.42);
+            Draw.alpha((isMain ? 0.88 : 0.56) * tf);
+            Drawf.tri(nx, ny, nW * tf, curLen, backAng);
+            Fill.circle(nx, ny, nW * 0.55 * tf);
+            Draw.color(Color.white, (isMain ? 0.94 : 0.65) * tf);
+            Drawf.tri(nx, ny, nW * 0.40 * tf, curLen * 0.86, backAng);
+        }
+
+        // Scattered relativistic speed-lines along the wake (deterministic, zero-allocation!)
+        Draw.z(trailLayer + 0.012);
+        var lineCount = isMain ? 7 : 3;
+        Lines.stroke((isMain ? 1.45 : 0.95) * fout);
+        for (var si = 0; si < lineCount; si++) {
+            var sDist = fxRand.random(24, nLen * 0.72);
+            var sSpread = fxRand.range(isMain ? 14 : 9);
+            var slx = nx - ux * sDist + rx * sSpread;
+            var sly = ny - uy * sDist + ry * sSpread;
+            Draw.color(Color.white, nCol, fin);
+            Draw.alpha(0.75 * fout);
+            Lines.lineAngle(slx, sly, backAng, 10 + 38 * fout);
+        }
+    }
+
+    // 4) Additive Hull Flash Afterimage seamlessly handing off to the real escort unit!
+    if (uType != null && uType.fullIcon != null) {
+        var reg = uType.fullIcon;
+        if (reg.found && reg.found() && reg.width > 0 && reg.height > 0) {
+            var hOut = Interp.pow2Out.apply(fout);
+            var hScl = 1.0 + 0.22 * hOut;
+            Draw.z(Layer.flyingUnit + 0.08);
+            Tmp.c1.set(col).lerp(Color.white, 0.55 * hOut);
+            Tmp.c1.a = hOut * 0.88;
+            Draw.color(Tmp.c1);
+            Draw.rect(reg, e.x, e.y, reg.width * Draw.scl * hScl, reg.height * Draw.scl * hScl, rot - 90);
+        }
+    }
+
+    Draw.blend();
+    Drawf.light(e.x, e.y, (isMender ? 120 : 165) * fout, col, 0.85 * fout);
     Draw.reset();
 }));
 
@@ -6254,12 +6460,104 @@ menderShieldPulse.display = false;
 relicMender.abilities.add(menderShieldPulse);
 modRefs.mender = relicMender;
 
-// --- 3. Ancient Sovereign Autonomous Escort Bay (maintains 2 Wardens + 2 Relic Menders around itself!) ---
+// --- 3. Ancient Sovereign Autonomous Escort Bay (Relativistic Hyperjump Deployment — 2 Wardens + 2 Relic Menders!) ---
 var sovereignEscortTimers = {};
+var pendingEscortJumps = [];
+var _escortJumpSeq = 1;
 Events.on(ResetEvent, cons(function() {
     sovereignEscortTimers = {};
+    pendingEscortJumps = [];
     menderShieldPulse._next = {};
 }));
+
+function countPendingEscortJumps(carrier, uType) {
+    var cnt = 0;
+    for (var i = 0; i < pendingEscortJumps.length; i++) {
+        var jp = pendingEscortJumps[i];
+        if (jp && jp.carrier === carrier && jp.unitType === uType) cnt++;
+    }
+    return cnt;
+}
+
+function queueEscortHyperjump(carrier, uType, offX, offY, col) {
+    if (carrier == null || carrier.dead || uType == null) return;
+    var rot = carrier.rotation - 90;
+    var tx = carrier.x + Angles.trnsx(rot, offX, offY);
+    var ty = carrier.y + Angles.trnsy(rot, offX, offY);
+    var jp = {
+        carrier: carrier,
+        team: carrier.team,
+        unitType: uType,
+        offX: offX,
+        offY: offY,
+        x: tx,
+        y: ty,
+        rot: carrier.rotation,
+        color: col || COL_ANCIENT_GOLD,
+        time: 0,
+        duration: 72, // 1.2s subspace slip-corridor + relativistic ghost streak-in!
+        seed: (_escortJumpSeq++) * 37
+    };
+    pendingEscortJumps.push(jp);
+    if (!Vars.headless) {
+        var pitch = (uType === relicMender) ? 1.62 : 1.44;
+        playBeaconSfx(sovereignLanceChargeSfx, tx, ty, pitch, 0.24, 640);
+    }
+}
+
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying() || pendingEscortJumps.length === 0) return;
+    var dt = Time.delta;
+    for (var i = pendingEscortJumps.length - 1; i >= 0; i--) {
+        var jp = pendingEscortJumps[i];
+        if (!jp || jp.team == null || jp.unitType == null) {
+            pendingEscortJumps.splice(i, 1);
+            continue;
+        }
+        // Track the moving Sovereign smoothly so escorts drop right into wingman formation!
+        if (jp.carrier != null && !jp.carrier.dead && jp.carrier.isAdded()) {
+            var cRot = jp.carrier.rotation - 90;
+            jp.x = jp.carrier.x + Angles.trnsx(cRot, jp.offX, jp.offY);
+            jp.y = jp.carrier.y + Angles.trnsy(cRot, jp.offX, jp.offY);
+            jp.rot = jp.carrier.rotation;
+        }
+        jp.time += dt;
+        if (jp.time >= jp.duration) {
+            pendingEscortJumps.splice(i, 1);
+            if (!Vars.net.client() && Units.canCreate(jp.team, jp.unitType)) {
+                var spawned = jp.unitType.create(jp.team);
+                spawned.set(jp.x, jp.y);
+                spawned.rotation = jp.rot;
+                // Realistic forward inertial breakout glide out of hyperspace!
+                if (spawned.vel != null) {
+                    spawned.vel.trns(jp.rot, 4.4);
+                }
+                spawned.add();
+                Events.fire(new UnitCreateEvent(spawned, null));
+                if (!Vars.headless) {
+                    escortHyperjumpArrivalFx.at(jp.x, jp.y, jp.rot, jp.color, jp.unitType);
+                    var isM = (jp.unitType === relicMender);
+                    playBeaconSfx(sovereignLanceFireSfx, jp.x, jp.y, isM ? 1.65 : 1.48, 0.25, 680);
+                    playBeaconSfx(beaconPoweredArcSfx, jp.x, jp.y, isM ? 1.28 : 1.14, 0.24, 580);
+                    if (Core.camera != null && Core.camera.position != null &&
+                        Mathf.dst(Core.camera.position.x, Core.camera.position.y, jp.x, jp.y) < 520) {
+                        Effect.shake(isM ? 3.0 : 4.2, 12, jp.x, jp.y);
+                    }
+                }
+            }
+        }
+    }
+});
+
+Events.run(Trigger.draw, function() {
+    if (Vars.headless || !Vars.state.isPlaying() || pendingEscortJumps.length === 0) return;
+    for (var i = 0; i < pendingEscortJumps.length; i++) {
+        var jp = pendingEscortJumps[i];
+        if (!jp) continue;
+        var fin = Mathf.clamp(jp.time / jp.duration, 0, 1);
+        drawEscortHyperjumpInbound(jp.x, jp.y, jp.rot, fin, jp.color, jp.unitType, jp.seed, true);
+    }
+});
 
 var sovereignEscortBayAbility = extend(Ability, {
     update: function(unit) {
@@ -6278,23 +6576,13 @@ var sovereignEscortBayAbility = extend(Ability, {
         if (rec.wardenTimer <= 0) {
             rec.wardenTimer = 60 * 36;
             if (Units.canCreate(unit.team, ancientWarden)) {
-                var nearW = 0;
+                var nearW = countPendingEscortJumps(unit, ancientWarden);
                 Units.nearby(unit.team, unit.x, unit.y, 480, cons(function(u) {
                     if (u != null && !u.dead && u.type === ancientWarden) nearW++;
                 }));
                 if (nearW < 2) {
                     var side = nearW % 2 === 0 ? -1 : 1;
-                    var rot = unit.rotation - 90;
-                    var sx = unit.x + Angles.trnsx(rot, side * 112, -52);
-                    var sy = unit.y + Angles.trnsy(rot, side * 112, -52);
-                    var wUnit = ancientWarden.create(unit.team);
-                    wUnit.set(sx, sy);
-                    wUnit.rotation = unit.rotation;
-                    wUnit.add();
-                    if (!Vars.headless) {
-                        escortWarpInFx.at(sx, sy, unit.rotation, COL_ANCIENT_GOLD);
-                        playBeaconSfx(beaconPoweredArcSfx, sx, sy, 1.12, 0.28, 520);
-                    }
+                    queueEscortHyperjump(unit, ancientWarden, side * 112, -52, COL_ANCIENT_GOLD);
                 }
             }
         }
@@ -6302,23 +6590,13 @@ var sovereignEscortBayAbility = extend(Ability, {
         if (rec.menderTimer <= 0) {
             rec.menderTimer = 60 * 26;
             if (Units.canCreate(unit.team, relicMender)) {
-                var nearM = 0;
+                var nearM = countPendingEscortJumps(unit, relicMender);
                 Units.nearby(unit.team, unit.x, unit.y, 380, cons(function(u) {
                     if (u != null && !u.dead && u.type === relicMender) nearM++;
                 }));
                 if (nearM < 2) {
                     var mSide = nearM % 2 === 0 ? -1 : 1;
-                    var mRot = unit.rotation - 90;
-                    var mx = unit.x + Angles.trnsx(mRot, mSide * 64, -150);
-                    var my = unit.y + Angles.trnsy(mRot, mSide * 64, -150);
-                    var mUnit = relicMender.create(unit.team);
-                    mUnit.set(mx, my);
-                    mUnit.rotation = unit.rotation;
-                    mUnit.add();
-                    if (!Vars.headless) {
-                        escortWarpInFx.at(mx, my, unit.rotation, COL_MENDER_MINT);
-                        playBeaconSfx(beaconPoweredArcSfx, mx, my, 1.25, 0.24, 520);
-                    }
+                    queueEscortHyperjump(unit, relicMender, mSide * 64, -150, COL_MENDER_MINT);
                 }
             }
         }
@@ -7092,7 +7370,9 @@ function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos, delayTicks,
             }
         } else {
             escortWarpInFx.at(tx, ty, angle, beacon.color);
-            playBeaconSfx(beaconPoweredArcSfx, tx, ty, 1.05, 0.30, 560);
+            var isM = (plan.unit === relicMender);
+            playBeaconSfx(sovereignLanceChargeSfx, tx, ty, isM ? 1.60 : 1.42, 0.24, 620);
+            playBeaconSfx(beaconPoweredArcSfx, tx, ty, 1.05, 0.28, 560);
         }
     }
     return beacon;
@@ -7142,6 +7422,9 @@ function updateGateSpawners(dt) {
             spawned.set(sp.x, sp.y);
             spawned.rotation = sp.rotation;
             if (!Vars.net.client()) {
+                if (!sp.cinematic && spawned.vel != null) {
+                    spawned.vel.trns(sp.rotation, 4.4);
+                }
                 spawned.add();
             }
             if (sp.cinematic) {
@@ -7169,9 +7452,11 @@ function updateGateSpawners(dt) {
                     sovereignJumpInFx.at(sp.x, sp.y, sp.rotation, COL_ANCIENT_GOLD, ancientSovereign);
                     playLayeredSfx(sp.x, sp.y, voidPulseSfx, 0.85, 1.35, lanceSfx, 0.9, 1.1);
                 } else {
-                    Effect.shake(4.5, 14, sp.x, sp.y);
-                    escortWarpInFx.at(sp.x, sp.y, sp.rotation, sp.color || COL_ANCIENT_GOLD);
-                    playBeaconSfx(beaconPoweredArcSfx, sp.x, sp.y, 1.14, 0.36, 560);
+                    var isMenderDrop = (uType === relicMender);
+                    Effect.shake(isMenderDrop ? 3.4 : 4.8, 14, sp.x, sp.y);
+                    escortHyperjumpArrivalFx.at(sp.x, sp.y, sp.rotation, sp.color || COL_ANCIENT_GOLD, uType);
+                    playBeaconSfx(sovereignLanceFireSfx, sp.x, sp.y, isMenderDrop ? 1.65 : 1.48, 0.28, 680);
+                    playBeaconSfx(beaconPoweredArcSfx, sp.x, sp.y, isMenderDrop ? 1.26 : 1.14, 0.30, 560);
                 }
                 if (sp.trails != null) {
                     var trW = sp.cinematic ? 4.0 : 2.2;
@@ -7199,6 +7484,11 @@ function drawGateSpawners() {
         var canCreate = Units.canCreate(sp.team, uType) || sp.team === Vars.state.rules.waveTeam;
         var baseCol = canCreate ? spCol : Tmp.c1.set(spCol).lerp(Pal.ammo, Mathf.absin(t, 8, 0.45) + 0.15);
         var scl = isBig ? 1.0 : 0.42;
+
+        if (!isBig && canCreate) {
+            // Relativistic slipspace corridor, 4 New Horizon slip-arrows, 3D aperture & ghost streak-in!
+            drawEscortHyperjumpInbound(sp.x, sp.y, sp.rotation, fin, spCol, uType, sp.seed || (i * 19), false);
+        }
 
         Drawf.light(sp.x, sp.y, (340 * fout + 120) * scl, baseCol, 0.75);
         gateBloom(sp.x, sp.y, (110 + 150 * fin + Mathf.absin(t, 4, 14)) * scl, baseCol, 0.25 + 0.5 * fin);
