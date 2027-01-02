@@ -3,11 +3,9 @@ displayName: "Apex Reaper"
 author: "moterpro403-cmd"
 repo: "moterpro403-cmd/mindustry-scaling-turret"
 description: '''
-Long before the wars of Serpulo and Erekir, a vanished Type IV stellar dynasty folded spacetime to hunt anomalies that broke the laws of reality. Their dormant relics still lie scattered across forgotten worlds.
+Long before the stars over Serpulo and Erekir ever lit up, a forgotten people rose from a cold rock, outgrew galaxies, and vanished into silence.
 
-- [accent]Apex Reaper[]: A salvaged dorsal relic that awakens permanently with every strike, unraveling armor with Void Corrosion and executing weakened foes.
-- [gold]Ancient Beacon[]: An 8x8 subspace recall array that pierces the void to summon drifting flagships. Dormant derelict Beacons have a 10% chance to appear on any new map or sector — route live power nearby to awaken them.
-- [gold]Ancient Sovereign[]: The last surviving dreadnought of the forgotten fleet — assimilating the strength of every enemy it sinks, and warping back into hyperspace if ever pushed to the brink.
+All they left behind are cracked Beacons half-buried in the dirt, a salvaged gun that still remembers how to fight, and one uncrewed flagship drifting in the dark — waiting for someone to wake the signal again.
 '''
-version: "2.25.12"
+version: "2.25.13"
 minGameVersion: "136"

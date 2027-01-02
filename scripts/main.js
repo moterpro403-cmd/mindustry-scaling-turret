@@ -5815,6 +5815,136 @@ function drawBeaconPylonArc(x1, y1, x2, y2, seed, col, alpha, width) {
     Draw.blend();
 }
 
+// 2c) Extra Particle Effects for Derelict & Powered Ancient Beacons
+var derelictSmokePlumeFx = new Effect(76, 130, cons(function(e) {
+    var fin = e.fin();
+    var slope = e.fslope();
+    fxRand.setSeed(e.id);
+    var driftX = fxRand.range(10) * fin;
+    var riseY = (10 + fxRand.random(12)) * Interp.pow2Out.apply(fin);
+    var rad = (2.2 + fxRand.random(2.4)) * (0.55 + 0.9 * fin);
+    Draw.z(Layer.effect - 0.04);
+    Draw.color(Color.valueOf("3c3d42"), Color.valueOf("6e7080"), fin);
+    Draw.alpha(slope * 0.42);
+    Fill.circle(e.x + driftX, e.y + riseY, rad);
+    Draw.reset();
+}));
+
+var derelictEmberShowerFx = new Effect(34, 120, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    fxRand.setSeed(e.id);
+    Draw.z(Layer.effect + 0.01);
+    Draw.blend(Blending.additive);
+    for (var i = 0; i < 6; i++) {
+        var ang = e.rotation + fxRand.range(65);
+        var dist = fxRand.random(6, 20) * Interp.pow2Out.apply(fin);
+        var sx = e.x + Angles.trnsx(ang, dist);
+        var sy = e.y + Angles.trnsy(ang, dist) - fin * fin * 7;
+        Draw.color(i % 2 === 0 ? COL_ANCIENT_ORANGE : COL_ANCIENT_GOLD, fout * 0.78);
+        Fill.circle(sx, sy, 1.3 * fout);
+        Lines.stroke(0.9 * fout);
+        Lines.lineAngle(sx, sy, ang + 180, 2.5 * fout);
+    }
+    Draw.blend();
+    Draw.reset();
+}));
+
+var beaconOrbitalParticleFx = new Effect(52, 180, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var slope = e.fslope();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    fxRand.setSeed(e.id);
+    var startAng = e.rotation + fxRand.range(18);
+    var startR = fxRand.random(22, 31);
+    var curR = startR * Interp.pow2In.apply(fout);
+    var curAng = startAng + fin * (fxRand.chance(0.5) ? 95 : -95);
+    var px = e.x + Angles.trnsx(curAng, curR);
+    var py = e.y + Angles.trnsy(curAng, curR);
+    Draw.z(Layer.effect + 0.03);
+    Draw.blend(Blending.additive);
+    Draw.color(col, slope * 0.9);
+    Fill.poly(px, py, 4, 1.5 + slope * 2.1, curAng + 45);
+    Lines.stroke(1.1 * slope);
+    Lines.lineAngle(px, py, curAng + 180, 4.5 * slope);
+    Draw.color(Color.white, slope * 0.95);
+    Fill.circle(px, py, 0.9 * slope);
+    Draw.blend();
+    Draw.reset();
+}));
+
+var beaconPlasmaWispFx = new Effect(48, 150, cons(function(e) {
+    var fin = e.fin();
+    var slope = e.fslope();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    fxRand.setSeed(e.id);
+    var sway = Math.sin(fin * 6.283 + fxRand.random(6.283)) * 3.5;
+    var rise = (12 + fxRand.random(14)) * Interp.pow2Out.apply(fin);
+    var px = e.x + sway;
+    var py = e.y + rise;
+    Draw.z(Layer.effect + 0.02);
+    Draw.blend(Blending.additive);
+    Draw.color(col, slope * 0.65);
+    Fill.circle(px, py, 2.4 * slope);
+    Draw.color(Color.white, slope * 0.85);
+    Fill.circle(px, py, 1.0 * slope);
+    Draw.blend();
+    Draw.reset();
+}));
+
+// 2d) Deep Foreboding Sovereign Arrival Music (music/sovereign-arrival.ogg)
+var sovereignArrivalMusic = null;
+var sovereignArrivalMusicLastPlay = -99999;
+
+function loadSovereignArrivalMusic() {
+    if (Vars.headless || sovereignArrivalMusic != null) return;
+    try {
+        if (Vars.tree != null && typeof Vars.tree.loadMusic === "function") {
+            sovereignArrivalMusic = Vars.tree.loadMusic("sovereign-arrival");
+        }
+    } catch (e) {
+        Log.err("Failed to load sovereign-arrival music: " + e);
+    }
+}
+Events.on(ClientLoadEvent, cons(function() { loadSovereignArrivalMusic(); }));
+
+function playSovereignArrivalMusic() {
+    if (Vars.headless) return;
+    if (sovereignArrivalMusic == null) loadSovereignArrivalMusic();
+    if (sovereignArrivalMusic == null) return;
+    var now = Time.millis();
+    if (now - sovereignArrivalMusicLastPlay < 24000) return;
+    sovereignArrivalMusicLastPlay = now;
+    try {
+        if (Vars.control != null && Vars.control.sound != null) {
+            if (typeof Vars.control.sound.playMusic === "function") {
+                Vars.control.sound.playMusic(sovereignArrivalMusic, true);
+                return;
+            }
+            if (typeof Vars.control.sound.playOnce === "function") {
+                Vars.control.sound.playOnce(sovereignArrivalMusic);
+                return;
+            }
+        }
+        var vol = Core.settings != null ? (Core.settings.getInt("musicvol", 100) / 100.0) : 1.0;
+        if (vol > 0.01) {
+            sovereignArrivalMusic.setLooping(false);
+            sovereignArrivalMusic.setVolume(vol);
+            sovereignArrivalMusic.play();
+        }
+    } catch (e) {
+        Log.err("playSovereignArrivalMusic error: " + e);
+    }
+}
+
+Events.on(UnitCreateEvent, cons(function(ev) {
+    if (ev != null && isSovereignUnit(ev.unit)) playSovereignArrivalMusic();
+}));
+Events.on(UnitSpawnEvent, cons(function(ev) {
+    if (ev != null && isSovereignUnit(ev.unit)) playSovereignArrivalMusic();
+}));
+
 // 3) Ancient Sovereign Relativistic Hyper-Jump Entry Effect (5-Nozzle 2,300 wu Entry Trails + Hull Flash!)
 var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
     var fin = e.fin();
@@ -5921,6 +6051,7 @@ function spawnGateBeacon(gateBuild, team, tx, ty, angle, commandPos, delayTicks)
     activeGateSpawners.push(beacon);
     if (!Vars.headless) {
         gateReleaseFx.at(tx, ty, 130, COL_ANCIENT_GOLD);
+        playSovereignArrivalMusic();
     }
     return beacon;
 }
@@ -6809,15 +6940,23 @@ ancientJumpGate.buildType = function() {
                 }
                 if (!paused && !Vars.headless) {
                     if (st.nextDerelictDust == null || t >= st.nextDerelictDust) {
-                        st.nextDerelictDust = t + Mathf.random(22, 46);
-                        derelictDustMoteFx.at(this.x + Mathf.range(24), this.y + Mathf.range(24));
+                        st.nextDerelictDust = t + Mathf.random(14, 30);
+                        derelictDustMoteFx.at(this.x + Mathf.range(25), this.y + Mathf.range(25));
+                    }
+                    if (st.nextDerelictSmoke == null || t >= st.nextDerelictSmoke) {
+                        st.nextDerelictSmoke = t + Mathf.random(28, 56);
+                        var smx = Mathf.chance(0.55) ? (this.x - 20 + Mathf.range(5)) : (this.x + Mathf.range(18));
+                        var smy = Mathf.chance(0.55) ? (this.y + 20 + Mathf.range(5)) : (this.y + Mathf.range(18));
+                        derelictSmokePlumeFx.at(smx, smy);
                     }
                     if (st.nextDerelictSpark == null || t >= st.nextDerelictSpark) {
-                        st.nextDerelictSpark = t + Mathf.random(95, 190);
+                        st.nextDerelictSpark = t + Mathf.random(80, 165);
                         var leftPylon = Mathf.chance(0.65);
                         var spx = this.x + (leftPylon ? -21 : 21) + Mathf.range(3);
                         var spy = this.y + 21 + Mathf.range(3);
-                        derelictDeadSparkFx.at(spx, spy, leftPylon ? 135 : 45);
+                        var spAng = leftPylon ? 135 : 45;
+                        derelictDeadSparkFx.at(spx, spy, spAng);
+                        if (Mathf.chance(0.55)) derelictEmberShowerFx.at(spx, spy, spAng);
                     }
                 }
                 Draw.reset();
@@ -6862,18 +7001,28 @@ ancientJumpGate.buildType = function() {
                 Draw.blend();
                 Draw.color();
 
-                // Powered ambient particle emitters (louver motes, pylon spark pops, subspace harmonic pings)
+                // Powered ambient particle emitters (louver motes, orbital sparks, plasma wisps, pylon sparks, subspace pings)
                 if (!paused && !Vars.headless && warm > 0.25) {
                     if (st.nextPowMote == null || t >= st.nextPowMote) {
-                        st.nextPowMote = t + (st.charging ? Mathf.random(7, 14) : Mathf.random(16, 30));
+                        st.nextPowMote = t + (st.charging ? Mathf.random(6, 12) : Mathf.random(14, 26));
                         var diag = 45 + Math.floor(Mathf.random(0, 4)) * 90;
                         var mDist = Mathf.chance(0.65) ? 14 : 22;
                         var mx = this.x + Angles.trnsx(diag, mDist) + Mathf.range(3);
                         var my = this.y + Angles.trnsy(diag, mDist) + Mathf.range(3);
                         beaconPoweredMoteFx.at(mx, my, diag + 180, arcCol);
                     }
+                    if (st.nextPowOrbit == null || t >= st.nextPowOrbit) {
+                        st.nextPowOrbit = t + (st.charging ? Mathf.random(8, 16) : Mathf.random(20, 38));
+                        var oAng = 45 + Math.floor(Mathf.random(0, 4)) * 90;
+                        beaconOrbitalParticleFx.at(this.x, this.y, oAng, st.charging && Mathf.chance(0.35) ? COL_VOID_BRIGHT : arcCol);
+                    }
+                    if (st.nextPowWisp == null || t >= st.nextPowWisp) {
+                        st.nextPowWisp = t + (st.charging ? Mathf.random(12, 22) : Mathf.random(26, 48));
+                        var card = Math.floor(Mathf.random(0, 4)) * 90;
+                        beaconPlasmaWispFx.at(this.x + Angles.trnsx(card, 26) + Mathf.range(3), this.y + Angles.trnsy(card, 26) + Mathf.range(3), 0, arcCol);
+                    }
                     if (st.nextPowSpark == null || t >= st.nextPowSpark) {
-                        st.nextPowSpark = t + (st.charging ? Mathf.random(24, 48) : Mathf.random(50, 95));
+                        st.nextPowSpark = t + (st.charging ? Mathf.random(22, 42) : Mathf.random(45, 85));
                         var isLeft = Mathf.chance(0.55);
                         beaconPylonSparkFx.at(this.x + (isLeft ? -21 : 21), this.y + 21, isLeft ? 135 : 45, arcCol);
                     }

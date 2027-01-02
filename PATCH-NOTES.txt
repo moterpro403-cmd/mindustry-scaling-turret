@@ -261,6 +261,16 @@ Changes:
   - Periodic pylon discharge spark pops (`beaconPylonSparkFx`), warm perimeter power-cell glow shimmer, and expanding octagonal subspace broadcast pings (`beaconHarmonicPingFx`).
 - Added a dedicated **`beaconAwakenFx`** golden shockwave + twin counter-spinning octagonal runes + four-pylon flare when a dormant Derelict Ancient Beacon is awakened by nearby live power.
 
+Apex Reaper v2.25.13 - Beacon Particle Effects, Deep Foreboding Sovereign Arrival Music & Full Forgotten-Civilization Lore
+
+Changes:
+- **Deep Foreboding Arrival Music (`music/sovereign-arrival.ogg`)**: Synthesized a 28-second stereo cinematic arrival theme (tectonic sub-bass drone, Phrygian Leviathan brass horns, dark cathedral choir, war drums, and metallic imperial chimes) that plays automatically whenever an Ancient Sovereign arrives via the Ancient Beacon or unit spawn.
+- **Expanded Particle Effects on Both Beacon States**:
+  - **Derelict / Dormant**: Added curling cold soot/ash smoke plumes (`derelictSmokePlumeFx`), sputtering broken-pylon ember showers (`derelictEmberShowerFx`), and steady drifting dust motes.
+  - **Powered / Active**: Added inward-spiraling orbital star-sparks (`beaconOrbitalParticleFx`) and rising cardinal/vent plasma wisps (`beaconPlasmaWispFx`) alongside live pylon lightning arcs and subspace harmonic pings.
+- **Handcrafted Forgotten-Civilization Lore**: Replaced all weapon-spec descriptions across `bundles/bundle.properties`, `mod.hjson`, and `README.md` with a multi-paragraph chronicle of the vanished civilization's humble origins, ascent across stars, forgotten war in the outer dark, disappearance, and the lone uncrewed Sovereign still answering the Beacons.
+
+
 
 
 

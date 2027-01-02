@@ -1,14 +1,14 @@
 # Apex Reaper
 
-> *Long before the wars of Serpulo and Erekir, a vanished Type IV stellar dynasty folded spacetime to hunt anomalies that broke the laws of reality. Their dormant relics still lie scattered across forgotten worlds.*
+> *Long before the stars over Serpulo and Erekir ever lit up, a forgotten people rose from a cold rock, outgrew galaxies, and vanished into silence.*
 
-A Mindustry mod adding the **Apex Reaper** turret, the **Ancient Beacon** subspace recall array, and the **Ancient Sovereign** flagship.
+A Mindustry mod adding the **Apex Reaper**, the **Ancient Beacon**, and the **Ancient Sovereign**.
 
-## Lore & Content
+## Relics Left Behind
 
-- **Apex Reaper**: Salvaged from the dorsal spine of a fallen pre-collapse dreadnought. Powered by an Abyssal Resonance Core, it starts weak and awakens permanently with every hit — unraveling armor with **Void Corrosion** and executing weakened targets.
-- **Ancient Beacon**: A colossal 8×8 subspace recall array whose four golden pylons broadcast an imperial frequency across the void, pulling drifting Ancient Sovereigns down onto a linked drop zone. Has a **10% (0.1)** chance to spawn naturally as a dormant **Derelict** ruin on any newly loaded map or sector — route live power nearby to awaken it onto your team and ignite it from cold derelict metal into its powered state.
-- **Ancient Sovereign**: The last surviving dreadnought of the forgotten Type IV fleet — not manufactured on-planet, only recalled from deep-space drift. Carries a dorsal Apex Reaper, spinal Prow Cannon, solar broadsides, chrono-missile bays, ion lances, prism point-defense, and stern disruptors. Assimilates stats from every enemy it sinks and executes an emergency hyperspace escape if brought to the brink of destruction.
+- **Apex Reaper**: Dug out of a vitrified crater with its core still warm. Starts sluggish and stiff, then wakes up harder and meaner with every shot it lands.
+- **Ancient Beacon**: Cracked 8×8 waystations left half-buried across dead worlds (10% chance to appear naturally as a cold derelict ruin on any new map or sector). Route live power beside a dormant ruin to wake it up, or build a fresh frame to call down the Sovereign.
+- **Ancient Sovereign**: The last surviving hull of a vanished civilization — drifting uncrewed in the dark for millions of years until a Beacon sparks to life and brings it down, accompanied by a deep foreboding arrival theme.
 
 ## Install
 
