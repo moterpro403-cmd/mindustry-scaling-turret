@@ -5725,7 +5725,7 @@ var SOVEREIGN_SUMMON_TIME = 480 * 60;  // 480 seconds (8 min) per flagship (28,8
 var GATE_COOLDOWN_TIME = 45 * 60;      // 45-second thermal venting cooldown after every drop
 var GATE_MAX_RANGE = 224;              // 28-tile drop-zone link range
 var GATE_SPAWN_RANGE = 96;             // 12-tile drop dispersion radius for pair drops
-var GATE_SPAWNER_DELAY = 210;          // 3.5-second hyperspace arrival beacon countdown (synced to cutscene & music)
+var GATE_SPAWNER_DELAY = 360;          // 6.0-second hyperspace arrival beacon countdown (synced to extended cutscene & music)
 var GATE_BATCH_STAGGER = 28;           // Stagger between ships in a x2 drop
 var GATE_MAX_BATCH = 2;                // Max ships per single queued batch
 var MAX_ACTIVE_SOVEREIGNS_PER_TEAM = 2; // Hard fleet cap per team (live + inbound beacons)
@@ -6232,7 +6232,7 @@ Events.on(UnitCreateEvent, cons(function(ev) {
     if (ev != null && isSovereignUnit(ev.unit)) {
         playSovereignArrivalMusic();
         if (typeof startSovereignArrivalCutscene === "function") {
-            startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 1.35);
+            startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 2.4);
         }
     }
 }));
@@ -6240,7 +6240,7 @@ Events.on(UnitSpawnEvent, cons(function(ev) {
     if (ev != null && isSovereignUnit(ev.unit)) {
         playSovereignArrivalMusic();
         if (typeof startSovereignArrivalCutscene === "function") {
-            startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 1.35);
+            startSovereignArrivalCutscene(ev.unit.x, ev.unit.y, ev.unit, 2.4);
         }
     }
 }));
@@ -11452,32 +11452,46 @@ Events.on(WorldLoadEvent, cons(function() {
 // v2.25.15 CINEMATIC ANCIENT SOVEREIGN ARRIVAL CUTSCENE
 // ============================================================================
 // Syncs with the Ancient Beacon's 3.5s subspace drop & music/sovereign-arrival.ogg:
-// - Smooth camera glide to the arrival zone (tracks Sovereign after emergence)
-// - Towering world-space golden-white subspace sky-rift tearing open above drop zone
-// - Widescreen black letterbox bars with pale-gold trim, dark edge vignette,
-//   crisp impact flash on emergence, archival telemetry subtitles & title card
-// - Unobtrusive top-right Skip button; auto-resets cleanly on map exit/reset
+// - 4-Act Cinematic Sequence (~12.2s Beacon / ~8.6s direct spawn, synced to sovereign-arrival.ogg)
+// - Dynamic camera pan + zoom-in tension + dramatic pull-back reveal + smooth restore on exit/Skip
+// - Multi-stage world-space subspace sky-rift: shadow dome, spatial fracture lightning, 3 rotating
+//   lock-on rings, 4 converging energy pillars, 24 inward shards, blazing abyssal tear, triple
+//   emergence shockwaves, horizontal anamorphic lens flare, and lingering starlight afterglow
+// - Widescreen cinema letterbox with double pale-gold trim, corner targeting brackets, top live
+//   archival telemetry + signal bar, ornamental golden title emblem, multi-beat captions & Skip
 var sovereignCutscene = {
     active: false,
     x: 0,
     y: 0,
     unit: null,
     t: 0,
-    impactAt: 3.5,
-    duration: 6.8,
+    impactAt: 6.0,
+    duration: 12.2,
     impactFired: false,
+    midPulseFired: false,
+    preRumbleFired: false,
+    afterShockFired: false,
+    origScale: -1,
     lastTriggerMs: -99999
 };
 
 function stopSovereignCutscene() {
+    if (sovereignCutscene.active && sovereignCutscene.origScale > 0 && !Vars.headless && Vars.renderer != null) {
+        try {
+            Vars.renderer.setScale(sovereignCutscene.origScale);
+        } catch (scErr) {
+            // Safe ignore
+        }
+    }
     sovereignCutscene.active = false;
     sovereignCutscene.unit = null;
+    sovereignCutscene.origScale = -1;
 }
 
 function startSovereignArrivalCutscene(x, y, unit, impactDelaySec) {
     if (Vars.headless || !Vars.state.isPlaying()) return;
     var now = Time.millis();
-    // If already running for an inbound Beacon drop, just attach the emerged Sovereign unit
+    // If already running for an inbound Beacon drop, attach the emerged Sovereign unit
     if (sovereignCutscene.active) {
         if (unit != null && sovereignCutscene.unit == null) {
             sovereignCutscene.unit = unit;
@@ -11488,31 +11502,53 @@ function startSovereignArrivalCutscene(x, y, unit, impactDelaySec) {
     }
     if (now - sovereignCutscene.lastTriggerMs < 24000) return;
     sovereignCutscene.lastTriggerMs = now;
-    var imp = Math.max(0.9, Math.min(4.5, impactDelaySec != null ? impactDelaySec : 3.5));
+    var imp = Math.max(2.0, Math.min(7.5, impactDelaySec != null ? impactDelaySec : 6.0));
     sovereignCutscene.active = true;
     sovereignCutscene.x = x;
     sovereignCutscene.y = y;
     sovereignCutscene.unit = unit || null;
     sovereignCutscene.t = 0;
     sovereignCutscene.impactAt = imp;
-    sovereignCutscene.duration = imp + 3.3;
+    sovereignCutscene.duration = imp + 6.2;
     sovereignCutscene.impactFired = false;
+    sovereignCutscene.midPulseFired = false;
+    sovereignCutscene.preRumbleFired = false;
+    sovereignCutscene.afterShockFired = false;
+    sovereignCutscene.origScale = -1;
+    try {
+        if (Vars.renderer != null && typeof Vars.renderer.getScale === "function") {
+            sovereignCutscene.origScale = Vars.renderer.getScale();
+        }
+    } catch (scErr) {
+        sovereignCutscene.origScale = -1;
+    }
+    // Opening low charge hum cue
+    try {
+        playLayeredSfx(x, y, lanceChargeSfx, 0.58, 0.85, null, 1, 0);
+    } catch (sfxErr) {
+        // Safe ignore
+    }
 }
 
 Events.on(ResetEvent, cons(function() { stopSovereignCutscene(); }));
 Events.on(WorldLoadEvent, cons(function() { stopSovereignCutscene(); }));
 
-// Advance cutscene clock & smoothly glide camera onto the Sovereign arrival zone
+// Advance cutscene clock, fire multi-stage audio/shake beats & drive smooth camera pan + zoom choreography
 Events.run(Trigger.preDraw, function() {
     if (Vars.headless || !sovereignCutscene.active) return;
     if (!Vars.state.isPlaying()) {
         stopSovereignCutscene();
         return;
     }
+    var dt = Core.graphics.getDeltaTime();
     if (!Vars.state.isPaused()) {
-        sovereignCutscene.t += Core.graphics.getDeltaTime();
+        sovereignCutscene.t += dt;
     }
     var cs = sovereignCutscene;
+    var t = cs.t;
+    var imp = cs.impactAt;
+    var dur = cs.duration;
+
     if (cs.unit != null) {
         if (!cs.unit.dead && cs.unit.isAdded()) {
             cs.x = cs.unit.x;
@@ -11521,103 +11557,268 @@ Events.run(Trigger.preDraw, function() {
             cs.unit = null;
         }
     }
-    if (!cs.impactFired && cs.t >= cs.impactAt) {
+
+    // Staged dramatic rumble & audio beats synced to the rift buildup and emergence
+    if (!cs.midPulseFired && t >= imp * 0.48) {
+        cs.midPulseFired = true;
+        Effect.shake(6.5, 24, cs.x, cs.y);
+        try { playLayeredSfx(cs.x, cs.y, lanceChargeSfx, 0.72, 0.92, null, 1, 0); } catch (e1) {}
+    }
+    if (!cs.preRumbleFired && t >= imp * 0.82) {
+        cs.preRumbleFired = true;
+        Effect.shake(12, 30, cs.x, cs.y);
+    }
+    if (!cs.impactFired && t >= imp) {
         cs.impactFired = true;
-        Effect.shake(24, 42, cs.x, cs.y);
+        Effect.shake(32, 58, cs.x, cs.y);
+        try { playLayeredSfx(cs.x, cs.y, voidPulseSfx, 0.78, 1.25, lanceSfx, 0.82, 1.0); } catch (e2) {}
     }
-    // Smooth camera pan during approach + reveal, releasing control smoothly over the final 1.2s
-    var remain = cs.duration - cs.t;
-    if (remain > 0.9 && Core.camera != null && Core.camera.position != null) {
-        var releaseFade = Mathf.clamp((remain - 0.9) / 0.8, 0, 1);
-        var lerpAmt = Math.min(0.18, Core.graphics.getDeltaTime() * 4.2) * releaseFade;
-        Core.camera.position.x = Mathf.lerp(Core.camera.position.x, cs.x, lerpAmt);
-        Core.camera.position.y = Mathf.lerp(Core.camera.position.y, cs.y, lerpAmt);
+    if (!cs.afterShockFired && t >= imp + 0.55) {
+        cs.afterShockFired = true;
+        Effect.shake(14, 34, cs.x, cs.y);
     }
+
+    // Smooth camera pan (subtle stern-to-bow majestic drift after emergence, smooth release in final 1.4s)
+    var remain = dur - t;
+    if (remain > 0.85 && Core.camera != null && Core.camera.position != null) {
+        var releaseFade = Mathf.clamp((remain - 0.85) / 0.9, 0, 1);
+        var aimX = cs.x;
+        var aimY = cs.y;
+        if (t > imp && cs.unit != null) {
+            var postFrac = Mathf.clamp((t - imp) / Math.max(0.5, dur - imp - 1.2), 0, 1);
+            var sweepOffset = Mathf.lerp(-36, 22, Interp.pow2Out.apply(postFrac));
+            var uRot = cs.unit.rotation - 90;
+            aimX = cs.x + Angles.trnsx(uRot, 0, sweepOffset);
+            aimY = cs.y + Angles.trnsy(uRot, 0, sweepOffset);
+        }
+        var lerpAmt = Math.min(0.18, dt * (t < imp ? 3.8 : 2.8)) * releaseFade;
+        Core.camera.position.x = Mathf.lerp(Core.camera.position.x, aimX, lerpAmt);
+        Core.camera.position.y = Mathf.lerp(Core.camera.position.y, aimY, lerpAmt);
+    }
+
+    // Dynamic camera zoom choreography: subtle zoom-in tension -> dramatic wide reveal pull-back -> smooth restore!
+    if (cs.origScale > 0 && Vars.renderer != null && typeof Vars.renderer.setScale === "function") {
+        try {
+            var minS = typeof Vars.renderer.minScale === "function" ? Vars.renderer.minScale() : 1.0;
+            var maxS = typeof Vars.renderer.maxScale === "function" ? Vars.renderer.maxScale() : 8.0;
+            var curS = Vars.renderer.getScale();
+            var targetS = cs.origScale;
+            if (t < imp) {
+                var zoomInP = Interp.pow2InOut.apply(Mathf.clamp(t / imp, 0, 1));
+                targetS = Mathf.clamp(cs.origScale * (1.0 + 0.14 * zoomInP), minS, maxS);
+            } else if (remain > 1.45) {
+                // Pull back smoothly so the colossal 26x26-tile Ancient Sovereign fills the widescreen frame!
+                targetS = Mathf.clamp(cs.origScale * 0.66, minS, maxS);
+            } else {
+                // Smoothly restore player's original zoom during final 1.45s
+                targetS = cs.origScale;
+            }
+            Vars.renderer.setScale(Mathf.lerp(curS, targetS, Math.min(0.18, dt * 2.8)));
+        } catch (zoomErr) {
+            // Safe ignore
+        }
+    }
+
     if (cs.t >= cs.duration) {
         stopSovereignCutscene();
     }
 });
 
-// World-space towering subspace sky-rift tearing open above the arrival point
+// World-space multi-stage subspace sky-rift, spatial fracture lightning, triple emergence shockwaves & starlight afterglow
 Events.run(Trigger.draw, function() {
     if (Vars.headless || !sovereignCutscene.active || !Vars.state.isPlaying()) return;
     var cs = sovereignCutscene;
     var t = cs.t;
     var imp = cs.impactAt;
-    if (t > imp + 0.85) return;
+    var postMax = 3.4;
+    if (t > imp + postMax) return;
 
     var x = cs.x;
     var y = cs.y;
     var pre = Mathf.clamp(t / imp, 0, 1);
-    var post = t > imp ? Mathf.clamp((t - imp) / 0.85, 0, 1) : 0;
-    var fade = 1 - post;
+    var post = t > imp ? Mathf.clamp((t - imp) / postMax, 0, 1) : 0;
+    var postFast = t > imp ? Mathf.clamp((t - imp) / 1.35, 0, 1) : 0;
+    var riftFade = 1.0 - postFast;
+    var afterFade = 1.0 - post;
     var ease = Interp.pow2In.apply(pre);
-    var riftLen = (48 + 310 * ease) * (1 - post * 0.45);
-    var riftW = (4 + 34 * ease * ease) * fade;
+    var ease3 = Interp.pow3In.apply(pre);
 
-    // Soft golden atmospheric sky-bloom over the arrival zone
-    gateBloom(x, y, 70 + 210 * ease + 120 * post, COL_ANCIENT_GOLD, (0.22 + 0.58 * ease) * fade, Layer.effect + 0.22);
+    // 1) Darkened atmospheric anomaly shadow dome + golden sky-bloom over the arrival zone
+    Draw.z(Layer.effect + 0.16);
+    if (riftFade > 0.01) {
+        Draw.color(Color.valueOf("090612"), (0.28 + 0.36 * pre) * riftFade);
+        Fill.circle(x, y, 220 + 210 * pre);
+    }
+    gateBloom(x, y, 90 + 280 * ease + 180 * postFast, COL_ANCIENT_GOLD, (0.24 + 0.64 * ease) * riftFade, Layer.effect + 0.22);
+    if (post > 0) {
+        gateBloom(x, y, 160 + 260 * Interp.pow2Out.apply(post), COL_VOID_BRIGHT, afterFade * afterFade * 0.42, Layer.effect + 0.21);
+    }
 
     Draw.z(Layer.effect + 0.25);
 
-    // Tightening concentric octagonal lock-on rings
-    Draw.blend(Blending.additive);
-    var ringR = (210 * (1 - 0.65 * ease) + 18) * (1 + post * 0.9);
-    Draw.color(COL_ANCIENT_GOLD, (0.45 + 0.45 * pre) * fade);
-    Lines.stroke((2.2 + 3.0 * ease) * fade);
-    Lines.poly(x, y, 8, ringR, 22.5 + t * 28);
-    Draw.color(COL_VOID_BRIGHT, (0.35 + 0.40 * pre) * fade);
-    Lines.stroke((1.5 + 2.0 * ease) * fade);
-    Lines.poly(x, y, 8, ringR * 0.68, 22.5 - t * 44);
+    // 2) Pre-emergence & flash stage: 3 counter-rotating lock-on rings, 4 converging energy pillars, fracture lightning & blazing sky-rift
+    if (riftFade > 0.01) {
+        var riftLen = (64 + 460 * ease) * (1.0 - postFast * 0.38);
+        var riftW = (4.5 + 48 * ease * ease) * riftFade;
 
-    // Inward-pulling light shards rushing into the tearing rift
-    for (var i = 0; i < 12; i++) {
-        var ang = i * 30 + t * 34;
-        var phase = ((t * 1.65 + i * 0.23) % 1.0);
-        var dist = (220 - 195 * Interp.pow2In.apply(phase)) * (0.55 + 0.45 * pre);
-        var sx = x + Angles.trnsx(ang, dist);
-        var sy = y + Angles.trnsy(ang, dist);
-        var sa = Math.sin(phase * 3.14159) * fade * (0.45 + 0.55 * pre);
-        Draw.color(i % 2 === 0 ? COL_ANCIENT_GOLD : Color.white, sa);
-        Lines.stroke((1.4 + 1.6 * ease) * fade);
-        Lines.lineAngle(sx, sy, ang + 180, 14 + 28 * phase);
+        Draw.blend(Blending.additive);
+
+        // 3 tightening concentric geometric lock-on rings
+        var ringR = (290 * (1.0 - 0.68 * ease) + 24) * (1.0 + postFast * 1.1);
+        Draw.color(COL_ANCIENT_GOLD, (0.42 + 0.50 * pre) * riftFade);
+        Lines.stroke((2.0 + 3.4 * ease) * riftFade);
+        Lines.poly(x, y, 8, ringR, 22.5 + t * 24);
+
+        Draw.color(COL_VOID_BRIGHT, (0.36 + 0.48 * pre) * riftFade);
+        Lines.stroke((1.6 + 2.4 * ease) * riftFade);
+        Lines.poly(x, y, 4, ringR * 0.72, -t * 42 + 45);
+
+        Draw.color(Color.white, (0.25 + 0.55 * ease) * riftFade);
+        Lines.stroke((1.1 + 1.8 * ease) * riftFade);
+        Lines.circle(x, y, ringR * 0.48);
+
+        // 4 cardinal orbital beacon pillars converging smoothly toward the center
+        for (var p = 0; p < 4; p++) {
+            var pAng = p * 90 + 45 + t * 14;
+            var pDist = (260 * (1.0 - 0.78 * ease) + 26) * (1.0 + postFast * 1.3);
+            var px = x + Angles.trnsx(pAng, pDist);
+            var py = y + Angles.trnsy(pAng, pDist);
+            Draw.color(COL_ANCIENT_GOLD, (0.45 + 0.50 * pre) * riftFade);
+            Drawf.tri(px, py, (4.5 + 5.0 * ease) * riftFade, (26 + 32 * ease) * riftFade, pAng + 180);
+            Draw.color(Color.white, (0.55 + 0.40 * pre) * riftFade);
+            Drawf.tri(px, py, (2.0 + 2.2 * ease) * riftFade, (14 + 18 * ease) * riftFade, pAng + 180);
+        }
+
+        // Spatial fracture lightning arcs tearing across the anomaly sky (escalates after 25% buildup!)
+        if (pre > 0.25) {
+            var boltIntensity = Mathf.clamp((pre - 0.25) / 0.75, 0, 1) * riftFade;
+            var boltCount = pre > 0.65 ? 6 : 3;
+            var bSeedBase = Math.floor(t * 14) * 37;
+            for (var bi = 0; bi < boltCount; bi++) {
+                var bAng = bi * (360 / boltCount) + ((bSeedBase + bi * 53) % 40) - 20;
+                var bOuter = 95 + 165 * (1.0 - 0.35 * ease) + ((bi * 29) % 45);
+                var bx1 = x + Angles.trnsx(bAng, 16 + 24 * ease);
+                var by1 = y + Angles.trnsy(bAng, 16 + 24 * ease);
+                var bx2 = x + Angles.trnsx(bAng, bOuter);
+                var by2 = y + Angles.trnsy(bAng, bOuter);
+                drawBeaconPylonArc(bx1, by1, bx2, by2, bSeedBase + bi * 97, bi % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, boltIntensity * 0.78, (1.5 + 1.8 * ease) * riftFade);
+            }
+            Draw.blend(Blending.additive);
+        }
+
+        // 24 high-speed inward-sucking gravitational light shards rushing into the rift
+        for (var i = 0; i < 24; i++) {
+            var ang = i * 15 + t * (28 + 32 * ease);
+            var phase = ((t * (1.45 + 0.8 * ease) + i * 0.17) % 1.0);
+            var dist = (310 - 285 * Interp.pow2In.apply(phase)) * (0.48 + 0.52 * pre);
+            var sx = x + Angles.trnsx(ang, dist);
+            var sy = y + Angles.trnsy(ang, dist);
+            var sa = Math.sin(phase * 3.14159) * riftFade * (0.40 + 0.60 * pre);
+            Draw.color(i % 3 === 0 ? COL_VOID_BRIGHT : (i % 2 === 0 ? COL_ANCIENT_GOLD : Color.white), sa);
+            Lines.stroke((1.3 + 2.0 * ease) * riftFade);
+            Lines.lineAngle(sx, sy, ang + 180, 16 + 38 * phase);
+        }
+
+        // Blazing towering vertical golden-white subspace sky-rift tear (520 wu tall!)
+        Draw.color(COL_VOID_BRIGHT, 0.55 * riftFade);
+        Drawf.tri(x, y, riftW * 2.5, riftLen * 1.08, 90);
+        Drawf.tri(x, y, riftW * 2.5, riftLen * 1.08, 270);
+        Draw.color(COL_ANCIENT_GOLD, 0.90 * riftFade);
+        Drawf.tri(x, y, riftW * 1.85, riftLen, 90);
+        Drawf.tri(x, y, riftW * 1.85, riftLen, 270);
+        Draw.color(Color.white, 0.96 * riftFade);
+        Drawf.tri(x, y, riftW * 0.88, riftLen * 0.88, 90);
+        Drawf.tri(x, y, riftW * 0.88, riftLen * 0.88, 270);
+        Draw.blend();
+
+        // Pitch-black abyssal void core tearing open right before the Sovereign emerges
+        Draw.color(Color.black, 0.96 * riftFade * (0.35 + 0.65 * ease3));
+        Drawf.tri(x, y, riftW * 0.56, riftLen * 0.68, 90);
+        Drawf.tri(x, y, riftW * 0.56, riftLen * 0.68, 270);
     }
 
-    // Blazing vertical golden-white subspace sky-rift slit
-    Draw.color(COL_ANCIENT_GOLD, 0.85 * fade);
-    Drawf.tri(x, y, riftW * 1.85, riftLen, 90);
-    Drawf.tri(x, y, riftW * 1.85, riftLen, 270);
-    Draw.color(Color.white, 0.95 * fade);
-    Drawf.tri(x, y, riftW * 0.85, riftLen * 0.86, 90);
-    Drawf.tri(x, y, riftW * 0.85, riftLen * 0.86, 270);
-    Draw.blend();
-
-    // Pitch-black void core inside the tear right before the Sovereign emerges
-    Draw.color(Color.black, 0.92 * fade * pre);
-    Drawf.tri(x, y, riftW * 0.52, riftLen * 0.62, 90);
-    Drawf.tri(x, y, riftW * 0.52, riftLen * 0.62, 270);
-
-    // Expanding horizontal flare on emergence
+    // 3) Post-Emergence Cataclysm: Anamorphic Lens Flare, Triple Expanding Shockwaves, Outward Plasma Rays & Lingering Starlight!
     if (post > 0) {
-        var fl = 1 - post;
+        var fl1 = 1.0 - postFast;
+        var wave1 = Interp.pow3Out.apply(Mathf.clamp((t - imp) / 1.1, 0, 1));
+        var wave2 = Interp.pow2Out.apply(Mathf.clamp((t - imp) / 1.8, 0, 1));
+        var wave3 = Interp.pow2Out.apply(Mathf.clamp((t - imp - 0.18) / 2.2, 0, 1));
+
+        Draw.z(Layer.effect + 0.28);
         Draw.blend(Blending.additive);
-        Draw.color(Color.white, fl * fl * 0.95);
-        Drawf.tri(x, y, 22 * fl, 380 * Interp.pow2Out.apply(post) + 60, 0);
-        Drawf.tri(x, y, 22 * fl, 380 * Interp.pow2Out.apply(post) + 60, 180);
+
+        // Colossal horizontal anamorphic lens flare streaking across the screen
+        if (fl1 > 0.01) {
+            var flareLen = 120 + 680 * Interp.pow2Out.apply(postFast);
+            Draw.color(COL_ANCIENT_GOLD, fl1 * fl1 * 0.85);
+            Drawf.tri(x, y, 36 * fl1, flareLen, 0);
+            Drawf.tri(x, y, 36 * fl1, flareLen, 180);
+            Draw.color(Color.white, fl1 * fl1 * 0.98);
+            Drawf.tri(x, y, 16 * fl1, flareLen * 0.92, 0);
+            Drawf.tri(x, y, 16 * fl1, flareLen * 0.92, 180);
+        }
+
+        // Triple expanding emergence shockwaves (White core blast, Ancient Gold octagon, Violet subspace echo)
+        if (wave1 < 1) {
+            var w1Out = 1.0 - wave1;
+            Draw.color(Color.white, w1Out * w1Out * 0.95);
+            Lines.stroke(11.0 * w1Out);
+            Lines.circle(x, y, 32 + 440 * wave1);
+        }
+        if (wave2 < 1) {
+            var w2Out = 1.0 - wave2;
+            Draw.color(COL_ANCIENT_GOLD, w2Out * 0.88);
+            Lines.stroke(6.5 * w2Out);
+            Lines.poly(x, y, 8, 42 + 520 * wave2, 22.5 + wave2 * 45);
+        }
+        if (t > imp + 0.18 && wave3 < 1) {
+            var w3Out = 1.0 - wave3;
+            Draw.color(COL_VOID_BRIGHT, w3Out * 0.72);
+            Lines.stroke(4.2 * w3Out);
+            Lines.circle(x, y, 24 + 580 * wave3);
+        }
+
+        // 20 radial emergence plasma rays blasting outward from the newly arrived flagship
+        if (fl1 > 0.02) {
+            for (var ri = 0; ri < 20; ri++) {
+                var rAng = ri * 18 + (ri % 2) * 7;
+                var rDist = 45 + (240 + (ri % 3) * 90) * Interp.pow2Out.apply(postFast);
+                var rx = x + Angles.trnsx(rAng, rDist);
+                var ry = y + Angles.trnsy(rAng, rDist);
+                Draw.color(ri % 2 === 0 ? COL_ANCIENT_GOLD : Color.white, fl1 * 0.88);
+                Lines.stroke(2.4 * fl1);
+                Lines.lineAngle(rx, ry, rAng, 22 + 54 * fl1);
+            }
+        }
+
+        // Lingering golden starlight embers drifting serenely around the flagship for 3.4s post-emergence
+        for (var si = 0; si < 18; si++) {
+            var sAng = si * 20 + t * 8;
+            var sRad = 65 + (si % 5) * 48 + post * 75;
+            var spx = x + Angles.trnsx(sAng, sRad);
+            var spy = y + Angles.trnsy(sAng, sRad) + post * (36 + (si % 4) * 14);
+            var tw = 0.5 + 0.5 * Math.sin(t * 7.5 + si * 2.1);
+            var sa2 = afterFade * afterFade * (0.45 + 0.55 * tw);
+            Draw.color(si % 3 === 0 ? COL_VOID_BRIGHT : COL_ANCIENT_GOLD, sa2);
+            Fill.poly(spx, spy, 4, (2.0 + 2.2 * tw) * afterFade, sAng + 45);
+            Draw.color(Color.white, sa2 * 0.9);
+            Fill.circle(spx, spy, 1.1 * afterFade);
+        }
+
         Draw.blend();
     }
 
-    Drawf.light(x, y, 360 * fade, COL_ANCIENT_GOLD, 0.92);
+    Drawf.light(x, y, 420 * afterFade, COL_ANCIENT_GOLD, 0.95);
     Draw.reset();
 });
 
-// Screen-space widescreen letterbox bars, impact flash, archival title card & Skip button
+// Screen-space widescreen cinema bars, targeting brackets, top live telemetry strip, ornamental boss title card & Skip button
 var _v22515CutsceneUiAdded = false;
 Events.on(ClientLoadEvent, cons(function() {
     if (Vars.headless || _v22515CutsceneUiAdded || Vars.ui == null || Vars.ui.hudGroup == null) return;
     _v22515CutsceneUiAdded = true;
     try {
-        // 1) Non-blocking visual backdrop (letterbox bars, gold trim, vignette, impact flash, divider hairline)
+        // 1) Non-blocking visual backdrop (widescreen letterbox, double gold trim, brackets, vignette, impact flash, ornamental divider & signal bar)
         var backdrop = extend(Element, {
             draw: function() {
                 if (!sovereignCutscene.active || !Vars.state.isPlaying()) return;
@@ -11627,52 +11828,109 @@ Events.on(ClientLoadEvent, cons(function() {
                 var dur = cs.duration;
                 var w = Core.graphics.getWidth();
                 var h = Core.graphics.getHeight();
+                var compact = w < 760;
 
-                var barIn = Interp.pow2Out.apply(Mathf.clamp(t / 0.55, 0, 1));
-                var barOut = Interp.pow2Out.apply(Mathf.clamp((dur - t) / 0.85, 0, 1));
+                var barIn = Interp.pow2Out.apply(Mathf.clamp(t / 0.70, 0, 1));
+                var barOut = Interp.pow2Out.apply(Mathf.clamp((dur - t) / 1.15, 0, 1));
                 var barProg = Math.min(barIn, barOut);
-                var barH = Math.max(46, h * 0.115) * barProg;
+                var barH = Math.max(54, h * (compact ? 0.115 : 0.125)) * barProg;
 
-                // Subtle dark atmospheric frame wash while the rift builds
-                var dim = (t < imp ? (0.12 + 0.16 * (t / imp)) : 0.14 * barOut) * barProg;
+                // Subtle moody atmospheric frame dim during rift buildup, clearing crisply on reveal
+                var dim = (t < imp ? (0.14 + 0.22 * (t / imp)) : 0.10 * barOut) * barProg;
                 if (dim > 0.005) {
                     Draw.color(Color.black, dim);
                     Fill.rect(w * 0.5, h * 0.5, w, h);
                 }
 
                 // Top & bottom widescreen cinema letterbox bars
-                Draw.color(Color.black, 0.96 * barProg);
+                Draw.color(Color.black, 0.97 * barProg);
                 Fill.rect(w * 0.5, h - barH * 0.5, w, barH);
                 Fill.rect(w * 0.5, barH * 0.5, w, barH);
 
-                // Crisp pale-gold inner trim lines along both bars
-                Draw.color(COL_ANCIENT_GOLD, 0.55 * barProg);
+                // Double pale-gold cinema trim lines along both bars
+                Draw.color(COL_ANCIENT_GOLD, 0.72 * barProg);
                 Lines.stroke(2.0);
                 Lines.line(0, h - barH, w, h - barH);
                 Lines.line(0, barH, w, barH);
+                Draw.color(COL_ANCIENT_GOLD, 0.26 * barProg);
+                Lines.stroke(1.0);
+                Lines.line(0, h - barH + 5, w, h - barH + 5);
+                Lines.line(0, barH - 5, w, barH - 5);
 
-                // Expanding golden hairline divider centered in the lower title banner after emergence
-                if (t >= imp + 0.08) {
-                    var titleIn = Interp.pow3Out.apply(Mathf.clamp((t - (imp + 0.08)) / 0.55, 0, 1));
-                    var titleOut = Mathf.clamp((dur - t) / 0.75, 0, 1);
+                // Crisp ancient-gold cinema viewport corner L-brackets
+                var m = compact ? 18 : 34;
+                var bLen = compact ? 22 : 34;
+                var topY = h - barH - m;
+                var botY = barH + m;
+                Draw.color(COL_ANCIENT_GOLD, 0.52 * barProg);
+                Lines.stroke(1.8);
+                // Top-left & Top-right
+                Lines.line(m, topY, m + bLen, topY);
+                Lines.line(m, topY, m, topY - bLen);
+                Lines.line(w - m, topY, w - m - bLen, topY);
+                Lines.line(w - m, topY, w - m, topY - bLen);
+                // Bottom-left & Bottom-right
+                Lines.line(m, botY, m + bLen, botY);
+                Lines.line(m, botY, m, botY + bLen);
+                Lines.line(w - m, botY, w - m - bLen, botY);
+                Lines.line(w - m, botY, w - m, botY + bLen);
+
+                // Top letterbox live buildup signal bar (fills to 100% right at emergence!)
+                var sigW = Math.min(w * 0.42, 260);
+                var sigY = h - barH + 14;
+                var sigFill = t < imp ? Interp.pow2In.apply(Mathf.clamp(t / imp, 0, 1)) : 1.0;
+                Draw.color(COL_ANCIENT_GOLD, 0.22 * barProg);
+                Lines.stroke(2.0);
+                Lines.line(w * 0.5 - sigW * 0.5, sigY, w * 0.5 + sigW * 0.5, sigY);
+                Draw.color(t >= imp ? Color.white : COL_ANCIENT_GOLD, 0.85 * barProg);
+                Lines.stroke(2.4);
+                Lines.line(w * 0.5 - sigW * 0.5 * sigFill, sigY, w * 0.5 + sigW * 0.5 * sigFill, sigY);
+
+                // Grand ornamental golden divider + rotating diamond emblem above the Boss Title Card after emergence
+                if (t >= imp + 0.14) {
+                    var titleIn = Interp.pow3Out.apply(Mathf.clamp((t - (imp + 0.14)) / 0.72, 0, 1));
+                    var titleOut = Mathf.clamp((dur - t) / 0.95, 0, 1);
                     var ta = Math.min(titleIn, titleOut);
-                    var lineHalf = Math.min(w * 0.34, 240) * titleIn;
-                    var ly = barH + Math.max(54, h * 0.085);
-                    Draw.color(COL_ANCIENT_GOLD, 0.85 * ta);
-                    Lines.stroke(2.0);
-                    Lines.line(w * 0.5 - lineHalf, ly, w * 0.5 + lineHalf, ly);
-                    Draw.color(Color.white, 0.9 * ta);
-                    Fill.poly(w * 0.5, ly, 4, 4.5 * ta, 45);
+                    var lineHalf = Math.min(w * 0.36, 280) * titleIn;
+                    var ly = barH + Math.max(compact ? 72 : 84, h * 0.115);
+
+                    Draw.blend(Blending.additive);
+                    Draw.color(COL_ANCIENT_GOLD, 0.88 * ta);
+                    Lines.stroke(2.2);
+                    Lines.line(w * 0.5 - lineHalf, ly, w * 0.5 - 14 * titleIn, ly);
+                    Lines.line(w * 0.5 + 14 * titleIn, ly, w * 0.5 + lineHalf, ly);
+                    // Secondary delicate flanking wing hairlines
+                    Draw.color(COL_ANCIENT_GOLD, 0.42 * ta);
+                    Lines.stroke(1.1);
+                    Lines.line(w * 0.5 - lineHalf * 0.72, ly - 5, w * 0.5 - 18 * titleIn, ly - 5);
+                    Lines.line(w * 0.5 + 18 * titleIn, ly - 5, w * 0.5 + lineHalf * 0.72, ly - 5);
+                    // Endpoint chevron diamonds
+                    if (lineHalf > 30) {
+                        Fill.poly(w * 0.5 - lineHalf, ly, 4, 3.2 * ta, 45);
+                        Fill.poly(w * 0.5 + lineHalf, ly, 4, 3.2 * ta, 45);
+                    }
+                    // Center rotating golden diamond emblem
+                    Draw.color(COL_ANCIENT_GOLD, 0.92 * ta);
+                    Lines.stroke(1.8);
+                    Lines.poly(w * 0.5, ly, 4, 9.5 * ta, 45 + (t - imp) * 32);
+                    Draw.color(Color.white, 0.96 * ta);
+                    Fill.poly(w * 0.5, ly, 4, 4.6 * ta, 45);
+                    Draw.blend();
                 }
 
-                // Crisp white-gold emergence impact flash frame
-                if (t >= imp && t < imp + 0.38) {
-                    var fl = 1.0 - (t - imp) / 0.38;
+                // Crisp white-gold emergence impact flash + screen-space horizontal anamorphic streak!
+                if (t >= imp && t < imp + 0.62) {
+                    var fl = 1.0 - (t - imp) / 0.62;
                     Draw.blend(Blending.additive);
-                    Draw.color(COL_ANCIENT_GOLD, fl * fl * 0.42);
+                    Draw.color(COL_ANCIENT_GOLD, fl * fl * 0.48);
                     Fill.rect(w * 0.5, h * 0.5, w, h);
-                    Draw.color(Color.white, fl * fl * fl * 0.38);
+                    Draw.color(Color.white, fl * fl * fl * 0.46);
                     Fill.rect(w * 0.5, h * 0.5, w, h);
+                    // Screen-wide horizontal lens-flare streak at emergence
+                    Draw.color(Color.white, fl * fl * 0.85);
+                    Fill.rect(w * 0.5, h * 0.5, w, Math.max(4, h * 0.032) * fl * fl);
+                    Draw.color(COL_ANCIENT_GOLD, fl * 0.65);
+                    Fill.rect(w * 0.5, h * 0.5, w, Math.max(10, h * 0.085) * fl);
                     Draw.blend();
                 }
 
@@ -11683,7 +11941,40 @@ Events.on(ClientLoadEvent, cons(function() {
         backdrop.setFillParent(true);
         Vars.ui.hudGroup.addChild(backdrop);
 
-        // 2) Non-blocking cinematic title & archival telemetry captions
+        // 2) Top letterbox archival telemetry header
+        Vars.ui.hudGroup.fill(cons(function(topWrap) {
+            topWrap.touchable = Touchable.disabled;
+            topWrap.visibility = boolp(function() {
+                return sovereignCutscene.active && Vars.state.isPlaying();
+            });
+            topWrap.top();
+            var topLbl = topWrap.add("").padTop(18).get();
+            topLbl.setAlignment(Align.center);
+            topWrap.update(run(function() {
+                if (!sovereignCutscene.active) return;
+                var cs = sovereignCutscene;
+                var t = cs.t;
+                var imp = cs.impactAt;
+                var dur = cs.duration;
+                var compact = Core.graphics.getWidth() < 760;
+                var fadeA = Math.min(Mathf.clamp(t / 0.55, 0, 1), Mathf.clamp((dur - t) / 0.85, 0, 1));
+                topLbl.setFontScale(compact ? 0.78 : 0.92);
+                if (t < imp * 0.45) {
+                    topLbl.setText("[#d89f6b]SIGNAL INTERCEPT  //  SUBSPACE CARRIER LOCK");
+                } else if (t < imp * 0.82) {
+                    topLbl.setText("[#f2e878]GRAVITATIONAL SHEAR  //  REALSPACE APERTURE EXPANDING");
+                } else if (t < imp) {
+                    topLbl.setText("[#ffffff]THRESHOLD BREACH  //  EMERGENCE IMMINENT");
+                } else if (t < imp + 2.6) {
+                    topLbl.setText("[#f2e878]HULL MASS CONFIRMED  //  PRE-SERPULO ZERO-CLASS");
+                } else {
+                    topLbl.setText("[lightgray]TRANSIT COMPLETE  //  BEACON HANDSHAKE CLOSED");
+                }
+                topLbl.color.a = fadeA * 0.9;
+            }));
+        }));
+
+        // 3) Bottom cinematic multi-beat subtitles & grand Boss Reveal Title Card
         Vars.ui.hudGroup.fill(cons(function(overlay) {
             overlay.touchable = Touchable.disabled;
             overlay.visibility = boolp(function() {
@@ -11691,11 +11982,14 @@ Events.on(ClientLoadEvent, cons(function() {
             });
             overlay.bottom();
 
-            var titleLbl = overlay.add("").padBottom(10).get();
+            var titleLbl = overlay.add("").padBottom(6).get();
             titleLbl.setAlignment(Align.center);
             overlay.row();
-            var subLbl = overlay.add("").padBottom(24).get();
+            var subLbl = overlay.add("").padBottom(4).get();
             subLbl.setAlignment(Align.center);
+            overlay.row();
+            var tagLbl = overlay.add("").padBottom(18).get();
+            tagLbl.setAlignment(Align.center);
 
             overlay.update(run(function() {
                 if (!sovereignCutscene.active) return;
@@ -11706,31 +12000,48 @@ Events.on(ClientLoadEvent, cons(function() {
                 var compact = Core.graphics.getWidth() < 760;
 
                 if (t < imp) {
-                    var preA = Math.min(Mathf.clamp(t / 0.45, 0, 1), Mathf.clamp((imp - t) / 0.30, 0, 1));
+                    var seg1End = imp * 0.36;
+                    var seg2End = imp * 0.74;
+                    var beatA = 0;
+                    var beatText = "";
+                    if (t < seg1End) {
+                        beatA = Math.min(Mathf.clamp(t / 0.45, 0, 1), Mathf.clamp((seg1End - t) / 0.32, 0, 1));
+                        beatText = "[#d89f6b]// DEEP-SPACE CARRIER DETECTED  —  REALSPACE FRACTURE FORMING";
+                    } else if (t < seg2End) {
+                        beatA = Math.min(Mathf.clamp((t - seg1End) / 0.35, 0, 1), Mathf.clamp((seg2End - t) / 0.32, 0, 1));
+                        beatText = "[#f2e878]THE BEACON HAS BEEN ANSWERED";
+                    } else {
+                        beatA = Math.min(Mathf.clamp((t - seg2End) / 0.25, 0, 1), Mathf.clamp((imp - t) / 0.18, 0, 1));
+                        beatText = "[#ffffff]BRACE  —  DIMENSIONAL EMERGENCE IMMINENT";
+                    }
                     titleLbl.setText("");
                     titleLbl.color.a = 0;
-                    subLbl.setFontScale(compact ? 0.92 : 1.08);
-                    subLbl.setText(t < imp * 0.52
-                        ? "[#d89f6b]// SIGNAL LOCKED  —  SUBSPACE DISTORTION DETECTED"
-                        : "[#f2e878]THE BEACON HAS BEEN ANSWERED");
-                    subLbl.color.a = preA;
+                    subLbl.setFontScale(compact ? 0.90 : 1.12);
+                    subLbl.setText(beatText);
+                    subLbl.color.a = beatA;
+                    tagLbl.setText("");
+                    tagLbl.color.a = 0;
                 } else {
-                    var tIn = Mathf.clamp((t - (imp + 0.12)) / 0.45, 0, 1);
-                    var tOut = Mathf.clamp((dur - t) / 0.70, 0, 1);
+                    var tIn = Mathf.clamp((t - (imp + 0.18)) / 0.60, 0, 1);
+                    var tOut = Mathf.clamp((dur - t) / 0.95, 0, 1);
                     var a = Math.min(tIn, tOut);
-                    titleLbl.setFontScale(compact ? 1.45 : 1.85);
+                    var tagIn = Mathf.clamp((t - (imp + 1.25)) / 0.65, 0, 1);
+                    titleLbl.setFontScale(compact ? 1.55 : 2.10);
                     titleLbl.setText("[#f2e878]ANCIENT SOVEREIGN");
                     titleLbl.color.a = a;
-                    subLbl.setFontScale(compact ? 0.85 : 1.0);
+                    subLbl.setFontScale(compact ? 0.86 : 1.04);
                     subLbl.setText("[lightgray]PRE-SERPULO REMNANT  //  UNCREWED FLAGSHIP");
-                    subLbl.color.a = a * 0.92;
+                    subLbl.color.a = a * 0.94;
+                    tagLbl.setFontScale(compact ? 0.72 : 0.86);
+                    tagLbl.setText("[#d89f6b]ARCHIVE DESIGNATION: ZERO-CLASS  •  ORIGIN: UNKNOWN");
+                    tagLbl.color.a = Math.min(tagIn, tOut) * 0.84;
                 }
             }));
         }));
 
-        // 3) Unobtrusive top-right Skip button (only clickable during cutscene)
+        // 4) Unobtrusive top-right Skip button (only clickable during cutscene)
         Vars.ui.hudGroup.fill(cons(function(skipWrap) {
-            skipWrap.top().right().margin(12);
+            skipWrap.top().right().margin(14);
             skipWrap.visibility = boolp(function() {
                 return sovereignCutscene.active && Vars.state.isPlaying();
             });

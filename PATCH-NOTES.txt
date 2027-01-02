@@ -305,6 +305,14 @@ Changes:
   - Replaced the blinding idle-powered NH squares/chevrons with a sleek, non-obscuring perimeter octagonal resonance halo so the revamped Powered sprite shines clearly on standby, while ramping up into the full New Horizon Hyper warp squares, lock-on pointers, and inward chevron streams when actively summoning.
   - Added a live swirling golden-violet subspace vortex inside the central pit, animated energy conduit beads streaming inward from all 4 corner pylons, brighter crackling broken-pylon lightning, and crisper, higher-visibility rising diamond motes, inward orbital streaks, cardinal plasma wisps, and harmonic octagonal pings.
 
+Apex Reaper v2.25.17 - Extended 4-Act Sovereign Arrival Cutscene Overhaul
+
+Changes:
+- **Longer, Grandiose Pacing**: Extended Ancient Beacon arrival countdown (`GATE_SPAWNER_DELAY`) from `3.5s` to `6.0s` and post-emergence showcase from `3.3s` to `6.2s` (**~12.2s** total for Beacon arrivals; **~8.6s** for direct/sandbox spawns with a `2.4s` rift buildup).
+- **Dynamic Camera & Zoom Choreography**: Smoothly glides onto the drop zone and subtly tightens zoom during rift buildup, triggers staged audio/shake beats, then pulls out smoothly on emergence to frame the entire 26x26-tile Ancient Sovereign with a stern-to-bow majestic camera drift before restoring the player's zoom (or immediately on `Skip`).
+- **Multi-Stage Subspace Sky-Rift Spectacle**: Added an atmospheric anomaly shadow dome, 3 tightening counter-rotating lock-on rings, 4 converging orbital energy pillars, escalating spatial fracture lightning bolts, 24 high-speed inward gravitational shards, a 520 wu golden-violet abyssal sky-rift, screen-wide horizontal anamorphic lens flare, triple expanding emergence shockwaves, 20 radial plasma blast rays, and 3.4 seconds of lingering starlight embers around the flagship.
+- **Cinema HUD & Multi-Beat Boss Title Card**: Upgraded widescreen letterbox bars with double pale-gold trim, viewport corner targeting brackets, a top live archival telemetry header + filling signal lock bar, 3 escalating pre-emergence caption beats, and a grand post-emergence `ANCIENT SOVEREIGN` reveal card with an expanding ornamental golden divider, rotating center diamond emblem, and archival designation tag.
+
 
 
 
