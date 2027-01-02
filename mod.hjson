@@ -9,5 +9,5 @@ Long before the wars of Serpulo and Erekir, a vanished Type IV stellar dynasty f
 - [gold]Ancient Beacon[]: An 8x8 subspace recall array that pierces the void to summon drifting flagships. Dormant derelict Beacons have a 10% chance to appear on any new map or sector — route live power nearby to awaken them.
 - [gold]Ancient Sovereign[]: The last surviving dreadnought of the forgotten fleet — assimilating the strength of every enemy it sinks, and warping back into hyperspace if ever pushed to the brink.
 '''
-version: "2.25.11"
+version: "2.25.12"
 minGameVersion: "136"

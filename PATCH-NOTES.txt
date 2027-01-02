@@ -248,6 +248,20 @@ Changes:
 - Added **Power-Proximity Awakening**: routing any live powered building within 6 tiles of a Derelict Ancient Beacon's edge awakens the ruin onto your team with a golden shockwave burst, restoring it to full hull and igniting it from its cold Derelict sprite into the Powered sprite.
 - Updated mod lore in `mod.hjson`, `bundles/bundle.properties`, and `README.md` to reflect the vanished Type IV dynasty and dormant derelict Beacons scattered across worlds.
 
+Apex Reaper v2.25.12 - Derelict, Powered & Awakening Ancient Beacon VFX
+
+Changes:
+- Added dedicated **Derelict / Dormant** ambient effects for unpowered and `Team.derelict` Ancient Beacons:
+  - Drifting ancient ash/dust motes (`derelictDustMoteFx`) with rare dying amber specks.
+  - Occasional erratic short-circuit micro-sparks & smoke puffs (`derelictDeadSparkFx`) sputtering from the shattered upper-left and fractured upper-right pylons.
+  - A dim, slow residual ember heartbeat flickering deep inside the dark central pit and shattered pylon.
+- Added dedicated **Powered / Active** live effects:
+  - Animated jagged golden-white lightning arcs (`drawBeaconPylonArc`) crackling across the shattered upper-left and fractured upper-right pylons.
+  - Rising golden-amber subspace motes (`beaconPoweredMoteFx`) lifting from the four diagonal louver vents and corner truss cores (accelerating while charging).
+  - Periodic pylon discharge spark pops (`beaconPylonSparkFx`), warm perimeter power-cell glow shimmer, and expanding octagonal subspace broadcast pings (`beaconHarmonicPingFx`).
+- Added a dedicated **`beaconAwakenFx`** golden shockwave + twin counter-spinning octagonal runes + four-pylon flare when a dormant Derelict Ancient Beacon is awakened by nearby live power.
+
+
 
 
 

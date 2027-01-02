@@ -5632,6 +5632,189 @@ var gateDataSparkFx = new Effect(44, 280, cons(function(e) {
     Draw.reset();
 }));
 
+// 2b) Ancient Beacon — Derelict (Dormant) & Powered (Active) Ambient VFX + Awakening Burst
+var derelictDustMoteFx = new Effect(58, 120, cons(function(e) {
+    var fin = e.fin();
+    var slope = e.fslope();
+    fxRand.setSeed(e.id);
+    var driftAng = fxRand.random(360);
+    var dist = fxRand.random(5, 15) * Interp.pow2Out.apply(fin);
+    var mx = e.x + Angles.trnsx(driftAng, dist);
+    var my = e.y + Angles.trnsy(driftAng, dist) + fin * 7;
+    var r = fxRand.random(0.9, 2.2) * slope;
+    Draw.z(Layer.effect - 0.05);
+    Draw.color(Pal.gray, Color.valueOf("6e7080"), fin);
+    Draw.alpha(slope * 0.45);
+    Fill.circle(mx, my, r);
+    if (e.id % 5 === 0) {
+        Draw.color(COL_ANCIENT_ORANGE, slope * 0.35);
+        Fill.circle(mx, my, r * 0.55);
+    }
+    Draw.reset();
+}));
+
+var derelictDeadSparkFx = new Effect(20, 90, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    fxRand.setSeed(e.id);
+    var segs = 3;
+    var px = e.x, py = e.y;
+    var baseAng = e.rotation + fxRand.range(40);
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    for (var s = 0; s < segs; s++) {
+        var step = fxRand.random(3.2, 6.2) * (0.4 + 0.6 * fout);
+        var a = baseAng + fxRand.range(55);
+        var nx = px + Angles.trnsx(a, step);
+        var ny = py + Angles.trnsy(a, step);
+        Draw.color(COL_ANCIENT_ORANGE, fout * 0.65);
+        Lines.stroke(1.4 * fout);
+        Lines.line(px, py, nx, ny);
+        Draw.color(Color.white, fout * 0.75);
+        Lines.stroke(0.55 * fout);
+        Lines.line(px, py, nx, ny);
+        px = nx;
+        py = ny;
+    }
+    Draw.blend();
+    Draw.color(Color.valueOf("4a4b53"), fout * 0.38);
+    Fill.circle(e.x, e.y + fin * 5, 1.5 + fin * 3.5);
+    Draw.reset();
+}));
+
+var beaconPoweredMoteFx = new Effect(46, 140, cons(function(e) {
+    var fin = e.fin();
+    var slope = e.fslope();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    fxRand.setSeed(e.id);
+    var swirl = e.rotation + fin * fxRand.range(35);
+    var lift = fin * fxRand.random(10, 20);
+    var mx = e.x + Angles.trnsx(swirl, lift * 0.45);
+    var my = e.y + Angles.trnsy(swirl, lift * 0.45) + lift * 0.55;
+    Draw.z(Layer.effect + 0.02);
+    Draw.blend(Blending.additive);
+    Draw.color(col, slope * 0.85);
+    Fill.poly(mx, my, 4, 1.6 + slope * 1.9, swirl + 45);
+    Draw.color(Color.white, slope * 0.9);
+    Fill.circle(mx, my, 0.85 * slope);
+    Draw.blend();
+    Draw.reset();
+}));
+
+var beaconPylonSparkFx = new Effect(24, 120, cons(function(e) {
+    var fout = e.fout();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    fxRand.setSeed(e.id);
+    Draw.z(Layer.effect + 0.03);
+    Draw.blend(Blending.additive);
+    for (var b = 0; b < 2; b++) {
+        var px = e.x, py = e.y;
+        var baseAng = e.rotation + fxRand.range(70);
+        for (var s = 0; s < 4; s++) {
+            var step = fxRand.random(3.5, 6.8);
+            var a = baseAng + fxRand.range(48);
+            var nx = px + Angles.trnsx(a, step);
+            var ny = py + Angles.trnsy(a, step);
+            Draw.color(col, fout * 0.88);
+            Lines.stroke(1.9 * fout);
+            Lines.line(px, py, nx, ny);
+            Draw.color(Color.white, fout * 0.95);
+            Lines.stroke(0.75 * fout);
+            Lines.line(px, py, nx, ny);
+            px = nx;
+            py = ny;
+        }
+    }
+    Draw.color(Color.white, fout * 0.85);
+    Fill.circle(e.x, e.y, 2.2 * fout);
+    Draw.blend();
+    Draw.reset();
+}));
+
+var beaconHarmonicPingFx = new Effect(68, 260, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var col = e.color != null ? e.color : COL_ANCIENT_GOLD;
+    var r = 9 + Interp.pow2Out.apply(fin) * 58;
+    Draw.z(Layer.effect + 0.01);
+    Draw.blend(Blending.additive);
+    Draw.color(col, fout * fout * 0.55);
+    Lines.stroke(2.2 * fout);
+    Lines.poly(e.x, e.y, 8, r, 22.5 + fin * 18);
+    Draw.color(Color.white, fout * fout * 0.42);
+    Lines.stroke(0.9 * fout);
+    Lines.circle(e.x, e.y, r * 0.92);
+    Draw.blend();
+    Draw.reset();
+}));
+
+var beaconAwakenFx = new Effect(88, 520, cons(function(e) {
+    var fin = e.fin();
+    var fout = e.fout();
+    var grow = Interp.pow3Out.apply(fin);
+    gateBloom(e.x, e.y, 34 + 92 * grow, COL_ANCIENT_GOLD, fout * 0.82);
+    Draw.z(Layer.effect + 0.04);
+    Draw.blend(Blending.additive);
+    Draw.color(COL_ANCIENT_GOLD, fout * 0.92);
+    Lines.stroke(5.2 * fout);
+    Lines.circle(e.x, e.y, 12 + grow * 128);
+    Lines.stroke(2.8 * fout);
+    Lines.poly(e.x, e.y, 8, 16 + grow * 88, 22.5 + fin * 65);
+    Lines.poly(e.x, e.y, 8, 12 + grow * 64, 22.5 - fin * 85);
+    for (var i = 0; i < 4; i++) {
+        var ang = 45 + i * 90;
+        var d = 16 + grow * 76;
+        var px = e.x + Angles.trnsx(ang, d);
+        var py = e.y + Angles.trnsy(ang, d);
+        Draw.color(COL_ANCIENT_GOLD, fout * 0.9);
+        Drawf.tri(px, py, 6.5 * fout, 24 * fout, ang);
+        Draw.color(Color.white, fout);
+        Drawf.tri(px, py, 2.5 * fout, 14 * fout, ang);
+    }
+    fxRand.setSeed(e.id);
+    for (var s = 0; s < 14; s++) {
+        var sa = s * (360 / 14) + fxRand.range(10);
+        var sd = (18 + fxRand.random(24, 96)) * grow;
+        var sx = e.x + Angles.trnsx(sa, sd);
+        var sy = e.y + Angles.trnsy(sa, sd);
+        Draw.color(s % 2 === 0 ? COL_ANCIENT_GOLD : Color.white, fout * 0.88);
+        Lines.stroke(1.8 * fout);
+        Lines.lineAngle(sx, sy, sa, 5 + 12 * fout);
+    }
+    Draw.blend();
+    Drawf.light(e.x, e.y, 160 * fout, COL_ANCIENT_GOLD, 0.9);
+    Draw.reset();
+}));
+
+function drawBeaconPylonArc(x1, y1, x2, y2, seed, col, alpha, width) {
+    if (alpha <= 0.01) return;
+    fxRand.setSeed(seed);
+    var segs = 5;
+    var dx = x2 - x1;
+    var dy = y2 - y1;
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) return;
+    var nx = -dy / len;
+    var ny = dx / len;
+    var px = x1, py = y1;
+    Draw.blend(Blending.additive);
+    for (var i = 1; i <= segs; i++) {
+        var u = i / segs;
+        var jitter = (i === segs) ? 0 : fxRand.range(3.6);
+        var cx = x1 + dx * u + nx * jitter;
+        var cy = y1 + dy * u + ny * jitter;
+        Draw.color(col, alpha * 0.85);
+        Lines.stroke(width);
+        Lines.line(px, py, cx, cy);
+        Draw.color(Color.white, alpha * 0.95);
+        Lines.stroke(width * 0.38);
+        Lines.line(px, py, cx, cy);
+        px = cx;
+        py = cy;
+    }
+    Draw.blend();
+}
+
 // 3) Ancient Sovereign Relativistic Hyper-Jump Entry Effect (5-Nozzle 2,300 wu Entry Trails + Hull Flash!)
 var sovereignJumpInFx = new Effect(128, 5000, cons(function(e) {
     var fin = e.fin();
@@ -6605,6 +6788,43 @@ ancientJumpGate.buildType = function() {
             var rot = st.totalProgress;
             var t = Time.time;
 
+            var isDerelictState = (this.team === Team.derelict || warm <= 0.02);
+            var paused = Vars.state.isPaused();
+
+            // Derelict / Dormant ambient effects (works on both Team.derelict ruins and unpowered Beacons)
+            if (isDerelictState) {
+                var hbWave = Math.sin((t + (this.id % 197)) * 0.022);
+                if (hbWave > 0.78) {
+                    var hb = (hbWave - 0.78) / 0.22;
+                    Draw.z(Layer.blockOver);
+                    Draw.blend(Blending.additive);
+                    Tmp.c2.set(COL_ANCIENT_ORANGE);
+                    Tmp.c2.a = 0.14 * hb;
+                    Fill.light(this.x, this.y, 18, 13 * (0.85 + 0.25 * hb), Tmp.c2, Color.clear);
+                    // Faint residual flicker in shattered upper-left pylon
+                    Tmp.c2.a = 0.12 * hb;
+                    Fill.light(this.x - 21, this.y + 21, 14, 9, Tmp.c2, Color.clear);
+                    Draw.blend();
+                    Draw.color();
+                }
+                if (!paused && !Vars.headless) {
+                    if (st.nextDerelictDust == null || t >= st.nextDerelictDust) {
+                        st.nextDerelictDust = t + Mathf.random(22, 46);
+                        derelictDustMoteFx.at(this.x + Mathf.range(24), this.y + Mathf.range(24));
+                    }
+                    if (st.nextDerelictSpark == null || t >= st.nextDerelictSpark) {
+                        st.nextDerelictSpark = t + Mathf.random(95, 190);
+                        var leftPylon = Mathf.chance(0.65);
+                        var spx = this.x + (leftPylon ? -21 : 21) + Mathf.range(3);
+                        var spy = this.y + 21 + Mathf.range(3);
+                        derelictDeadSparkFx.at(spx, spy, leftPylon ? 135 : 45);
+                    }
+                }
+                Draw.reset();
+                return;
+            }
+
+            // Powered state: crossfade Powered sprite + pulsing golden heat overlay + live pylon lightning & subspace pings
             if (warm > 0.02) {
                 var poweredReg = Core.atlas.find("scaling-turret-ancient-jump-gate-powered");
                 if (poweredReg != null && poweredReg.found()) {
@@ -6622,11 +6842,46 @@ ancientJumpGate.buildType = function() {
                     Draw.blend();
                     Draw.color();
                 }
-            }
 
-            if (warm <= 0.02) {
-                Draw.reset();
-                return;
+                // Live crackling lightning arcs bridging the shattered top-left & fractured top-right pylons
+                var arcCol = st.cooling ? Pal.lancerLaser : COL_ANCIENT_GOLD;
+                var arcSeed = Math.floor(t / 4) * 31 + this.id * 17;
+                var arcAlpha = warm * (0.55 + 0.35 * (st.charging ? (0.4 + 0.6 * prog) : Mathf.absin(t, 5, 0.5)));
+                Draw.z(Layer.blockOver + 0.1);
+                drawBeaconPylonArc(this.x - 25, this.y + 24, this.x - 15, this.y + 16, arcSeed, arcCol, arcAlpha, 1.8 * warm);
+                drawBeaconPylonArc(this.x + 15, this.y + 16, this.x + 25, this.y + 24, arcSeed + 97, arcCol, arcAlpha * 0.88, 1.5 * warm);
+
+                // Warm perimeter power-cell glow shimmer (4 cardinal cells)
+                Draw.blend(Blending.additive);
+                Tmp.c2.set(arcCol);
+                Tmp.c2.a = warm * (0.18 + 0.16 * Mathf.absin(t, 7, 1));
+                for (var ci = 0; ci < 4; ci++) {
+                    var ca = ci * 90;
+                    Fill.light(this.x + Angles.trnsx(ca, 26.5), this.y + Angles.trnsy(ca, 26.5), 14, 11 * warm, Tmp.c2, Color.clear);
+                }
+                Draw.blend();
+                Draw.color();
+
+                // Powered ambient particle emitters (louver motes, pylon spark pops, subspace harmonic pings)
+                if (!paused && !Vars.headless && warm > 0.25) {
+                    if (st.nextPowMote == null || t >= st.nextPowMote) {
+                        st.nextPowMote = t + (st.charging ? Mathf.random(7, 14) : Mathf.random(16, 30));
+                        var diag = 45 + Math.floor(Mathf.random(0, 4)) * 90;
+                        var mDist = Mathf.chance(0.65) ? 14 : 22;
+                        var mx = this.x + Angles.trnsx(diag, mDist) + Mathf.range(3);
+                        var my = this.y + Angles.trnsy(diag, mDist) + Mathf.range(3);
+                        beaconPoweredMoteFx.at(mx, my, diag + 180, arcCol);
+                    }
+                    if (st.nextPowSpark == null || t >= st.nextPowSpark) {
+                        st.nextPowSpark = t + (st.charging ? Mathf.random(24, 48) : Mathf.random(50, 95));
+                        var isLeft = Mathf.chance(0.55);
+                        beaconPylonSparkFx.at(this.x + (isLeft ? -21 : 21), this.y + 21, isLeft ? 135 : 45, arcCol);
+                    }
+                    if (st.nextPingFx == null || t >= st.nextPingFx) {
+                        st.nextPingFx = t + (st.charging ? 75 : 155);
+                        beaconHarmonicPingFx.at(this.x, this.y, 0, arcCol);
+                    }
+                }
             }
 
             var mainCol = st.cooling ? Pal.lancerLaser
@@ -10597,7 +10852,7 @@ Events.run(Trigger.update, function() {
             b.changeTeam(awakener);
             b.health = b.maxHealth;
             if (!Vars.headless) {
-                gateReleaseBurstFx.at(b.x, b.y, 0, COL_ANCIENT_GOLD);
+                beaconAwakenFx.at(b.x, b.y);
                 lanceChargeSfx.at(b.x, b.y, 0.72, 1.0);
                 if (Vars.player != null && Vars.player.team() === awakener) {
                     showGateToast("Ancient Beacon awakened! Connect 45 power/t to recall a Sovereign.");
