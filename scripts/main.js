@@ -11120,155 +11120,723 @@ var IMPACT_SHAKE = 1.0; // 0 turns the execute screen shake off
 var executeShaken = {};
 Events.on(ResetEvent, cons(function() { executeShaken = {}; }));
 
-// e.rotation carries the victim's size
+// ============================================================================
+// v2.27.0 TRUE 3D PERSPECTIVE VFX ENGINE — 3D EXECUTE & 3D VOID CORROSION DoT
+// ============================================================================
+// Zero-allocation Rhino ES5 3D projection helpers: Euler 3D rotation, perspective
+// foreshortening, back-to-front depth sorting, directional facet lighting,
+// ground-shadow elevation cues, and front/back core occlusion.
+var _v3Px = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var _v3Py = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var _v3Pz = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var _v3Pp = [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1];
+var _v3Rx = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var _v3Ry = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var _v3Rz = [0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+var _v3Out = { sx: 0, sy: 0, z: 0, p: 1, rx: 0, ry: 0, rz: 0 };
+
+var _v3OctVerts = [
+    [ 0,  0,  1.25], // 0: top apex
+    [ 0,  0, -1.25], // 1: bottom apex
+    [ 1,  0,  0   ], // 2: +X
+    [ 0,  1,  0   ], // 3: +Y
+    [-1,  0,  0   ], // 4: -X
+    [ 0, -1,  0   ]  // 5: -Y
+];
+var _v3OctFaces = [
+    [0, 2, 3], [0, 3, 4], [0, 4, 5], [0, 5, 2],
+    [1, 3, 2], [1, 4, 3], [1, 5, 4], [1, 2, 5]
+];
+var _v3OctEdges = [
+    [0,2],[0,3],[0,4],[0,5],
+    [1,2],[1,3],[1,4],[1,5],
+    [2,3],[3,4],[4,5],[5,2]
+];
+
+var _v3CubeVerts = [
+    [-1,-1,-1],[ 1,-1,-1],[ 1, 1,-1],[-1, 1,-1],
+    [-1,-1, 1],[ 1,-1, 1],[ 1, 1, 1],[-1, 1, 1]
+];
+var _v3CubeEdges = [
+    [0,1],[1,2],[2,3],[3,0],
+    [4,5],[5,6],[6,7],[7,4],
+    [0,4],[1,5],[2,6],[3,7]
+];
+var _v3CubeFaces = [
+    [0,1,2,3],[4,7,6,5],[0,4,5,1],[2,6,7,3],[1,5,6,2],[0,3,7,4]
+];
+
+function v3ProjectPoint(cx, cy, x, y, z, rx, ry, rz, camDist, elevY) {
+    var cz = Math.cos(rz), sz = Math.sin(rz);
+    var x1 = x * cz - y * sz;
+    var y1 = x * sz + y * cz;
+    var z1 = z;
+
+    var cy2 = Math.cos(ry), sy2 = Math.sin(ry);
+    var x2 = x1 * cy2 + z1 * sy2;
+    var y2 = y1;
+    var z2 = -x1 * sy2 + z1 * cy2;
+
+    var cx3 = Math.cos(-rx), sx3 = Math.sin(-rx);
+    var x3 = x2;
+    var y3 = y2 * cx3 - z2 * sx3;
+    var z3 = y2 * sx3 + z2 * cx3;
+
+    var cd = Math.max(80, camDist || 320);
+    var p = cd / Math.max(36, cd - z3);
+    _v3Out.rx = x3;
+    _v3Out.ry = y3;
+    _v3Out.rz = z3;
+    _v3Out.z = z3;
+    _v3Out.p = p;
+    _v3Out.sx = cx + x3 * p;
+    _v3Out.sy = cy + elevY + y3 * p;
+    return _v3Out;
+}
+
+// True 3D perspective tilted ring with split back/front pass (passMode: -1 back only, 1 front only, 0 both)
+function draw3DRing(cx, cy, radius, segs, rx, ry, rz, camDist, elevY, strokeW, frontCol, backCol, alpha, dashMod, passMode) {
+    if (radius <= 0.5 || alpha <= 0.01) return;
+    var n = segs || 22;
+    var step = (Math.PI * 2) / n;
+    var pm = passMode || 0;
+    var dMod = dashMod || 0;
+
+    var prevSx = 0, prevSy = 0, prevZ = 0, prevP = 1;
+    for (var pass = 0; pass < 2; pass++) {
+        if (pass === 0 && pm === 1) continue;
+        if (pass === 1 && pm === -1) continue;
+        var isFrontPass = (pass === 1);
+
+        for (var i = 0; i <= n; i++) {
+            var a = i * step;
+            var pt = v3ProjectPoint(cx, cy, Math.cos(a) * radius, Math.sin(a) * radius, 0, rx, ry, rz, camDist, elevY);
+            var sx = pt.sx, sy = pt.sy, pz = pt.z, pp = pt.p;
+            if (i > 0) {
+                var zMid = (prevZ + pz) * 0.5;
+                var segFront = (zMid >= 0);
+                if (segFront === isFrontPass) {
+                    if (dMod <= 1 || ((i % dMod) !== 0)) {
+                        var pMid = (prevP + pp) * 0.5;
+                        var depthK = Mathf.clamp(0.5 + (zMid / Math.max(1, radius)) * 0.5, 0, 1);
+                        if (isFrontPass) {
+                            Draw.color(frontCol, alpha * (0.68 + 0.32 * depthK));
+                            Lines.stroke(strokeW * pMid * (0.90 + 0.25 * depthK));
+                            Lines.line(prevSx, prevSy, sx, sy);
+                            Draw.color(Color.white, alpha * (0.45 + 0.45 * depthK));
+                            Lines.stroke(strokeW * pMid * 0.34);
+                            Lines.line(prevSx, prevSy, sx, sy);
+                        } else {
+                            Draw.color(backCol || frontCol, alpha * (0.24 + 0.28 * depthK));
+                            Lines.stroke(strokeW * pMid * (0.58 + 0.20 * depthK));
+                            Lines.line(prevSx, prevSy, sx, sy);
+                        }
+                    }
+                }
+            }
+            prevSx = sx; prevSy = sy; prevZ = pz; prevP = pp;
+        }
+    }
+}
+
+// Translucent, depth-lit 3D Octahedron crystal (with dark/glow facets, wireframe edges & glowing vertex stars)
+function draw3DOctahedron(cx, cy, radius, rx, ry, rz, camDist, elevY, strokeW, frontCol, backCol, alpha, faceAlpha, drawNodes) {
+    if (radius <= 0.5 || alpha <= 0.01) return;
+    for (var i = 0; i < 6; i++) {
+        var v = _v3OctVerts[i];
+        var pt = v3ProjectPoint(cx, cy, v[0] * radius, v[1] * radius, v[2] * radius, rx, ry, rz, camDist, elevY);
+        _v3Px[i] = pt.sx; _v3Py[i] = pt.sy; _v3Pz[i] = pt.z; _v3Pp[i] = pt.p;
+        _v3Rx[i] = pt.rx; _v3Ry[i] = pt.ry; _v3Rz[i] = pt.rz;
+    }
+
+    // 1) Translucent crystalline faces (back faces dimmer, front faces directionally lit!)
+    if (faceAlpha > 0.01) {
+        for (var fpass = 0; fpass < 2; fpass++) {
+            for (var fi = 0; fi < 8; fi++) {
+                var f = _v3OctFaces[fi];
+                var a = f[0], b = f[1], c = f[2];
+                // 3D face normal via cross product
+                var ux = _v3Rx[b] - _v3Rx[a], uy = _v3Ry[b] - _v3Ry[a], uz = _v3Rz[b] - _v3Rz[a];
+                var vx = _v3Rx[c] - _v3Rx[a], vy = _v3Ry[c] - _v3Ry[a], vz = _v3Rz[c] - _v3Rz[a];
+                var nx = uy * vz - uz * vy;
+                var ny = uz * vx - ux * vz;
+                var nz = ux * vy - uy * vx;
+                var isFront = (nz >= 0);
+                if ((fpass === 1) !== isFront) continue;
+                var nLen = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+                // Directional light from upper-left-front (-0.38, 0.52, 0.76)
+                var light = Mathf.clamp(((-0.38 * nx + 0.52 * ny + 0.76 * nz) / nLen) * 0.5 + 0.5, 0, 1);
+                if (isFront) {
+                    Tmp.c1.set(backCol || frontCol).lerp(frontCol, 0.45 + 0.55 * light);
+                    if (light > 0.78) Tmp.c1.lerp(Color.white, (light - 0.78) * 1.6);
+                    Draw.color(Tmp.c1, faceAlpha * alpha * (0.45 + 0.55 * light));
+                } else {
+                    Draw.color(backCol || frontCol, faceAlpha * alpha * 0.24);
+                }
+                Fill.tri(_v3Px[a], _v3Py[a], _v3Px[b], _v3Py[b], _v3Px[c], _v3Py[c]);
+            }
+        }
+    }
+
+    // 2) Depth-sorted wireframe edges (back dim, front crisp + white highlight)
+    for (var epass = 0; epass < 2; epass++) {
+        var frontPass = (epass === 1);
+        for (var ei = 0; ei < 12; ei++) {
+            var e = _v3OctEdges[ei];
+            var i0 = e[0], i1 = e[1];
+            var zm = (_v3Pz[i0] + _v3Pz[i1]) * 0.5;
+            if ((zm >= 0) !== frontPass) continue;
+            var pm = (_v3Pp[i0] + _v3Pp[i1]) * 0.5;
+            if (frontPass) {
+                Draw.color(frontCol, alpha * 0.92);
+                Lines.stroke(strokeW * pm);
+                Lines.line(_v3Px[i0], _v3Py[i0], _v3Px[i1], _v3Py[i1]);
+                Draw.color(Color.white, alpha * 0.65);
+                Lines.stroke(strokeW * pm * 0.34);
+                Lines.line(_v3Px[i0], _v3Py[i0], _v3Px[i1], _v3Py[i1]);
+            } else {
+                Draw.color(backCol || frontCol, alpha * 0.36);
+                Lines.stroke(strokeW * pm * 0.62);
+                Lines.line(_v3Px[i0], _v3Py[i0], _v3Px[i1], _v3Py[i1]);
+            }
+        }
+    }
+
+    // 3) Luminous perspective-scaled vertex nodes
+    if (drawNodes) {
+        for (var ni = 0; ni < 6; ni++) {
+            var nf = (_v3Pz[ni] >= 0);
+            var nr = Math.max(0.8, strokeW * (nf ? 1.15 : 0.7) * _v3Pp[ni]);
+            Draw.color(nf ? Color.white : frontCol, alpha * (nf ? 0.92 : 0.42));
+            Fill.circle(_v3Px[ni], _v3Py[ni], nr);
+        }
+    }
+}
+
+// Translucent 3D Hyper-Cube / Tesseract Containment Cage
+function draw3DCubeCage(cx, cy, radius, rx, ry, rz, camDist, elevY, strokeW, frontCol, backCol, alpha, faceAlpha) {
+    if (radius <= 0.5 || alpha <= 0.01) return;
+    var r = radius * 0.62;
+    for (var i = 0; i < 8; i++) {
+        var v = _v3CubeVerts[i];
+        var pt = v3ProjectPoint(cx, cy, v[0] * r, v[1] * r, v[2] * r, rx, ry, rz, camDist, elevY);
+        _v3Px[i] = pt.sx; _v3Py[i] = pt.sy; _v3Pz[i] = pt.z; _v3Pp[i] = pt.p;
+        _v3Rx[i] = pt.rx; _v3Ry[i] = pt.ry; _v3Rz[i] = pt.rz;
+    }
+
+    if (faceAlpha > 0.01) {
+        for (var fi = 0; fi < 6; fi++) {
+            var f = _v3CubeFaces[fi];
+            var a = f[0], b = f[1], c = f[2], d = f[3];
+            var zm = (_v3Pz[a] + _v3Pz[b] + _v3Pz[c] + _v3Pz[d]) * 0.25;
+            var front = (zm >= 0);
+            Draw.color(front ? frontCol : (backCol || frontCol), faceAlpha * alpha * (front ? 0.26 : 0.11));
+            Fill.quad(_v3Px[a], _v3Py[a], _v3Px[b], _v3Py[b], _v3Px[c], _v3Py[c], _v3Px[d], _v3Py[d]);
+        }
+    }
+
+    for (var pass = 0; pass < 2; pass++) {
+        var isF = (pass === 1);
+        for (var ei = 0; ei < 12; ei++) {
+            var e = _v3CubeEdges[ei];
+            var i0 = e[0], i1 = e[1];
+            var zm2 = (_v3Pz[i0] + _v3Pz[i1]) * 0.5;
+            if ((zm2 >= 0) !== isF) continue;
+            var pm = (_v3Pp[i0] + _v3Pp[i1]) * 0.5;
+            if (isF) {
+                Draw.color(frontCol, alpha * 0.88);
+                Lines.stroke(strokeW * pm);
+                Lines.line(_v3Px[i0], _v3Py[i0], _v3Px[i1], _v3Py[i1]);
+                Draw.color(Color.white, alpha * 0.55);
+                Lines.stroke(strokeW * pm * 0.30);
+                Lines.line(_v3Px[i0], _v3Py[i0], _v3Px[i1], _v3Py[i1]);
+            } else {
+                Draw.color(backCol || frontCol, alpha * 0.32);
+                Lines.stroke(strokeW * pm * 0.58);
+                Lines.line(_v3Px[i0], _v3Py[i0], _v3Px[i1], _v3Py[i1]);
+            }
+        }
+    }
+    for (var ni = 0; ni < 8; ni++) {
+        var nf = (_v3Pz[ni] >= 0);
+        Draw.color(nf ? Color.white : frontCol, alpha * (nf ? 0.85 : 0.35));
+        Fill.circle(_v3Px[ni], _v3Py[ni], Math.max(0.8, strokeW * (nf ? 1.0 : 0.65) * _v3Pp[ni]));
+    }
+}
+
+// Rising 3D Helical Energy Ribbon wrapping upward around a vertical axis (front bright, back dimmed)
+function draw3DHelix(cx, cy, radBot, radTop, height, turns, phase, segs, strokeW, frontCol, backCol, alpha) {
+    if (alpha <= 0.01 || height <= 1) return;
+    var n = segs || 24;
+    var prevX = 0, prevY = 0, prevZ = 0;
+    for (var pass = 0; pass < 2; pass++) {
+        var isF = (pass === 1);
+        for (var i = 0; i <= n; i++) {
+            var u = i / n;
+            var ang = phase + u * turns * Math.PI * 2;
+            var r = Mathf.lerp(radBot, radTop, u);
+            var sx = cx + Math.cos(ang) * r;
+            var pz = Math.sin(ang); // -1 back (upper), +1 front (lower)
+            var sy = cy + u * height - pz * r * 0.34;
+            if (i > 0) {
+                var zm = (prevZ + pz) * 0.5;
+                if ((zm >= 0) === isF) {
+                    var env = Math.sin(u * Math.PI);
+                    if (isF) {
+                        Draw.color(frontCol, alpha * env * (0.65 + 0.35 * zm));
+                        Lines.stroke(strokeW * (0.6 + 0.5 * env));
+                        Lines.line(prevX, prevY, sx, sy);
+                        Draw.color(Color.white, alpha * env * 0.65);
+                        Lines.stroke(strokeW * 0.28 * env);
+                        Lines.line(prevX, prevY, sx, sy);
+                    } else {
+                        Draw.color(backCol || frontCol, alpha * env * 0.28);
+                        Lines.stroke(strokeW * 0.55 * env);
+                        Lines.line(prevX, prevY, sx, sy);
+                    }
+                }
+            }
+            prevX = sx; prevY = sy; prevZ = pz;
+        }
+    }
+}
+
+// Compact tumbling 3D diamond crystal shard (4-facet lit bipyramid!)
+function draw3DCrystalShard(sx, sy, len, wid, rx, ry, rz, frontCol, backCol, alpha) {
+    if (len <= 0.4 || alpha <= 0.01) return;
+    var cam = 180;
+    var pTop = v3ProjectPoint(sx, sy, 0, len, 0, rx, ry, rz, cam, 0);
+    var tx = pTop.sx, ty = pTop.sy;
+    var pBot = v3ProjectPoint(sx, sy, 0, -len * 0.72, 0, rx, ry, rz, cam, 0);
+    var bx = pBot.sx, by = pBot.sy;
+    var pL = v3ProjectPoint(sx, sy, -wid, 0, wid * 0.35, rx, ry, rz, cam, 0);
+    var lx = pL.sx, ly = pL.sy;
+    var pR = v3ProjectPoint(sx, sy, wid, 0, -wid * 0.35, rx, ry, rz, cam, 0);
+    var rxp = pR.sx, ryp = pR.sy;
+    var pM = v3ProjectPoint(sx, sy, 0, len * 0.08, wid * 0.9, rx, ry, rz, cam, 0);
+    var mx = pM.sx, my = pM.sy;
+
+    // Shaded left & right crystal facets
+    Draw.color(backCol || frontCol, alpha * 0.80);
+    Fill.tri(tx, ty, lx, ly, mx, my);
+    Fill.tri(bx, by, mx, my, rxp, ryp);
+    Draw.color(frontCol, alpha * 0.95);
+    Fill.tri(tx, ty, mx, my, rxp, ryp);
+    Fill.tri(bx, by, lx, ly, mx, my);
+    // Specular white ridge along front crest
+    Draw.color(Color.white, alpha * 0.88);
+    Lines.stroke(Math.max(0.7, wid * 0.22));
+    Lines.line(tx, ty, mx, my);
+}
+
+// ============================================================================
+// 1) ANCIENT SOVEREIGN 3D DIMENSIONAL COLLAPSE EXECUTE (Gold + Violet + Void)
+// ============================================================================
 executeEffect = new Effect(120, 2800, guardedFx(function(e) {
     var fin = e.fin();
-    var size = Math.max(90, Math.min(320, e.rotation * 2.2)) * IMPACT_SCALE;
+    var size = Math.max(84, Math.min(300, (e.rotation > 10 ? e.rotation : 52) * 2.05)) * IMPACT_SCALE;
+    var cam = Math.max(260, size * 3.4);
+    var elev = size * 0.14;
+    var seedAng = (e.id % 360) * 0.017453;
 
-    if (fin < 0.24) {
-        // 1) Gravity collapse: segmented runic lock ring + inward streaks + tension star
-        var k = fin / 0.24;
+    // Subtle grounded gravity shadow disc beneath the 3D construct (anchors 3D depth!)
+    Draw.z(Layer.effect - 0.14);
+    var shFade = fin < 0.26 ? (fin / 0.26) : (1.0 - (fin - 0.26) / 0.74);
+    Draw.color(Color.valueOf("07040e"), 0.44 * shFade);
+    Fill.poly(e.x, e.y - size * 0.08, 24, size * (fin < 0.26 ? (1.35 - 0.65 * (fin / 0.26)) : (1.65 * Interp.pow2Out.apply((fin - 0.26) / 0.74))), 0);
+
+    if (fin < 0.26) {
+        // ACT 1: 3D Singularity Containment — Nested Tesseract Cage + Octahedron + 3D Armillary Rings Crushing Inward!
+        var k = fin / 0.26;
         var ease = Interp.pow2In.apply(k);
-        gateBloom(e.x, e.y, size * (2.3 - 1.5 * k), COL_VOID_BRIGHT, 0.28 + 0.62 * k);
-        drawArcRing(e.x, e.y, size * 2.4 * (1 - k) + 10, 4, 58, k * 140, 2.5 + 5.5 * k, COL_VOID_BRIGHT, 0.9);
-        drawArcRing(e.x, e.y, size * 1.5 * (1 - k) + 8, 3, 72, -k * 180, 2.0 + 3.5 * k, COL_ANCIENT_GOLD, 0.85);
-        Draw.z(Layer.effect);
+        var shrink = 1.0 - 0.72 * ease;
+        var spin = k * 3.4 + seedAng;
+
+        gateBloom(e.x, e.y + elev, size * (2.1 - 1.2 * k), COL_VOID_BRIGHT, 0.26 + 0.58 * k);
+
+        // Back halves of 3 interlocking 3D gyroscopic armillary rings
+        Draw.z(Layer.effect - 0.02);
+        Draw.blend(Blending.additive);
+        draw3DRing(e.x, e.y, size * 1.95 * shrink + 12, 24, 1.05, spin * 0.85, spin * 0.4, cam, elev, 2.2 + 3.2 * k, COL_VOID_BRIGHT, COL_VOID_DARK, 0.86, 4, -1);
+        draw3DRing(e.x, e.y, size * 1.48 * shrink + 9,  22, 0.72, -spin * 1.25, 0.6 + spin * 0.5, cam, elev, 2.0 + 2.8 * k, COL_ANCIENT_GOLD, COL_ANCIENT_MID, 0.90, 0, -1);
+        draw3DRing(e.x, e.y, size * 1.08 * shrink + 6,  20, 1.25, spin * 1.65, -spin * 0.9, cam, elev, 1.6 + 2.4 * k, Color.white, COL_VOID_MID, 0.78, 3, -1);
+
+        // Outer 3D Hyper-Cube Cage + Inner Counter-Rotating 3D Gold Crystal Octahedron crushing inward
+        draw3DCubeCage(e.x, e.y, size * 1.65 * shrink + 14, 0.68 + spin * 0.55, spin * 1.1, spin * 0.35, cam, elev, 1.8 + 1.8 * k, COL_VOID_BRIGHT, COL_VOID_DARK, 0.88, 0.28);
+        draw3DOctahedron(e.x, e.y, size * 1.05 * shrink + 8, -0.55 - spin * 0.9, -spin * 1.45, spin * 0.5, cam, elev, 1.6 + 2.0 * k, COL_ANCIENT_GOLD, COL_VOID_MID, 0.94, 0.34, true);
+
+        // 12 inward-rushing 3D spherical light shards converging on the event horizon
         for (var i = 0; i < 12; i++) {
-            var a = i * 30 + k * 75;
-            var d = size * 2.5 * (1 - k) + 10;
-            drawDiamondSpark(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), size * 0.08 * k, size * 0.45 * k, a + 180, i % 2 === 0 ? Color.white : COL_VOID_BRIGHT, k);
+            var theta = i * 0.5236 + spin * 1.1;
+            var phi = ((i % 3) - 1) * 0.58 + Math.sin(spin + i) * 0.2;
+            var rDist = size * (2.25 * (1.0 - ease) + 0.14);
+            var sx3 = Math.cos(theta) * Math.cos(phi) * rDist;
+            var sy3 = Math.sin(theta) * Math.cos(phi) * rDist;
+            var sz3 = Math.sin(phi) * rDist;
+            var sp = v3ProjectPoint(e.x, e.y, sx3, sy3, sz3, 0.95, 0, 0, cam, elev);
+            var toCoreAng = Angles.angle(sp.sx, sp.sy, e.x, e.y + elev);
+            drawDiamondSpark(sp.sx, sp.sy, size * 0.065 * k * sp.p, size * 0.38 * k * sp.p, toCoreAng, i % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, (sp.z >= 0 ? 0.95 : 0.45) * k);
         }
+        Draw.blend();
+
+        // Forming pitch-black 3D singularity sphere at exact center
+        Draw.z(Layer.effect + 0.04);
         Draw.color(Color.black);
-        Fill.circle(e.x, e.y, size * 0.56 * ease);
-        starFlare(e.x, e.y, size * 1.15 * ease, size * 0.14 * ease, k * 90, COL_ANCIENT_GOLD, ease);
+        Fill.circle(e.x, e.y + elev, size * 0.48 * ease);
+        Draw.color(COL_ANCIENT_GOLD, 0.85 * ease);
+        Lines.stroke(2.4 * ease);
+        Lines.circle(e.x, e.y + elev, size * 0.51 * ease);
+
+        // Front halves of the 3 interlocking 3D armillary rings sweeping IN FRONT of the black sphere!
+        Draw.z(Layer.effect + 0.08);
+        Draw.blend(Blending.additive);
+        draw3DRing(e.x, e.y, size * 1.95 * shrink + 12, 24, 1.05, spin * 0.85, spin * 0.4, cam, elev, 2.2 + 3.2 * k, COL_VOID_BRIGHT, COL_VOID_DARK, 0.92, 4, 1);
+        draw3DRing(e.x, e.y, size * 1.48 * shrink + 9,  22, 0.72, -spin * 1.25, 0.6 + spin * 0.5, cam, elev, 2.0 + 2.8 * k, COL_ANCIENT_GOLD, COL_ANCIENT_MID, 0.96, 0, 1);
+        draw3DRing(e.x, e.y, size * 1.08 * shrink + 6,  20, 1.25, spin * 1.65, -spin * 0.9, cam, elev, 1.6 + 2.4 * k, Color.white, COL_VOID_MID, 0.86, 3, 1);
+        starFlare(e.x, e.y + elev, size * 1.05 * ease, size * 0.13 * ease, k * 95, COL_ANCIENT_GOLD, ease);
+        Draw.blend();
         return;
     }
 
-    var p = (fin - 0.24) / 0.76, q = 1 - p;
+    // ACT 2: 3D Dimensional Rupture — Orthogonal 3D Shockwaves, Rising Double Helix, Relativistic Accretion Black Hole & 3D Tumbling Crystal Shards!
+    var p = (fin - 0.26) / 0.74;
+    var q = 1.0 - p;
     var grow = Interp.pow3Out.apply(p);
+    var grow2 = Interp.pow2Out.apply(p);
+    var spin2 = p * 2.8 + seedAng;
+
     if (!executeShaken[e.id]) {
         executeShaken[e.id] = true;
         Effect.shake(22 * IMPACT_SHAKE, 50, e.x, e.y);
     }
 
-    // Impact flash frame right as the twin cuts land
-    if (p < 0.12) {
-        var fl = 1 - p / 0.12;
-        gateBloom(e.x, e.y, size * (2.6 + 1.4 * (1 - fl)), Color.white, fl * 0.95);
-        starFlare(e.x, e.y, size * 3.8 * fl, size * 0.36 * fl, (e.id % 45), Color.white, fl);
+    // Crisp opening emergence flash + golden-white lens streak
+    if (p < 0.13) {
+        var fl = 1.0 - p / 0.13;
+        gateBloom(e.x, e.y + elev, size * (2.5 + 1.5 * (1.0 - fl)), Color.white, fl * 0.95);
+        starFlare(e.x, e.y + elev, size * 3.6 * fl, size * 0.34 * fl, (e.id % 45), Color.white, fl);
     }
 
-    // Darkened void crater and branching glowing fissures
-    Draw.z(Layer.effect - 0.1);
-    Draw.color(Color.black, 0.52 * q);
-    Fill.circle(e.x, e.y, size * 2.1 * Interp.pow3Out.apply(Math.min(1, p * 4)));
-    for (var n = 0; n < 9; n++) {
-        var base = n * 40 + (e.id * 7 + n * 31) % 25;
-        var px = e.x, py = e.y;
-        for (var seg = 1; seg <= 4; seg++) {
-            var len = size * 0.75 * seg * Interp.pow3Out.apply(Math.min(1, p * 2.6));
-            var wob = base + ((n * 13 + seg * 29 + e.id) % 34) - 17;
-            var nx = e.x + Angles.trnsx(wob, len), ny = e.y + Angles.trnsy(wob, len);
-            Draw.color(n % 3 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, q);
-            Lines.stroke((7.5 - seg * 1.5) * q);
-            Lines.line(px, py, nx, ny);
-            Draw.color(Color.white, q * 0.85);
-            Lines.stroke((2.4 - seg * 0.45) * q);
-            Lines.line(px, py, nx, ny);
-            px = nx;
-            py = ny;
+    gateBloom(e.x, e.y + elev, size * (1.4 + 2.0 * p), COL_ANCIENT_GOLD, q * q * 0.88);
+    gateBloom(e.x, e.y + elev, size * (1.1 + 1.6 * p), COL_VOID_BRIGHT, q * q * 0.55);
+
+    // 1) Back-plane 3D equatorial & orthogonal meridian shockwaves + back half of relativistic accretion disk
+    Draw.z(Layer.effect - 0.01);
+    Draw.blend(Blending.additive);
+    var coreRad = size * 0.52 * q * q;
+    draw3DRing(e.x, e.y, size * 3.25 * grow, 28, 1.06, 0.12, spin2 * 0.35, cam, elev, 9.5 * q, COL_VOID_BRIGHT, COL_VOID_DARK, q * 0.92, 0, -1);
+    draw3DRing(e.x, e.y, size * 2.55 * grow2, 24, 0.98, 0.38, -spin2 * 0.65, cam, elev, 5.2 * q, COL_ANCIENT_GOLD, COL_ANCIENT_MID, q * 0.88, 4, -1);
+    // Vertical tilted meridian 3D shockwave ring (creates unmistakable 3D spherical blast volume!)
+    draw3DRing(e.x, e.y, size * 2.25 * grow, 24, 0.25, 1.18 + spin2 * 0.35, 0.55, cam, elev, 4.6 * q, Color.white, COL_VOID_MID, q * 0.76, 0, -1);
+    // Relativistic accretion disk BACK arc (passes cleanly behind the pitch-black singularity sphere!)
+    if (coreRad > 2) {
+        draw3DRing(e.x, e.y, coreRad * 2.45 + size * 0.35 * q, 24, 1.12, 0.18, spin2 * 1.4, cam, elev, 4.2 * q, COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, q * 0.92, 0, -1);
+    }
+
+    // 2) Rising 3D Twin Energy Double-Helix Pillar surging skyward out of the rupture
+    var pillarH = size * (1.2 + 1.45 * grow2);
+    draw3DHelix(e.x, e.y + elev * 0.4, size * 0.22 * q, size * 0.68 * q, pillarH, 1.85, spin2 * 2.4, 22, 3.6 * q, COL_ANCIENT_GOLD, COL_VOID_DARK, q * 0.85);
+    draw3DHelix(e.x, e.y + elev * 0.4, size * 0.22 * q, size * 0.68 * q, pillarH, 1.85, spin2 * 2.4 + Math.PI, 22, 3.2 * q, COL_VOID_BRIGHT, COL_VOID_DARK, q * 0.80);
+
+    // 3) Expanding shattered 3D Octahedron echo wireframe
+    draw3DOctahedron(e.x, e.y, size * (0.45 + 1.85 * grow), 0.7 + spin2 * 0.8, spin2 * 1.25, -spin2 * 0.5, cam, elev + size * 0.25 * grow2, 2.4 * q, COL_ANCIENT_GOLD, COL_VOID_BRIGHT, q * 0.72, 0.12 * q, false);
+    Draw.blend();
+
+    // 4) Central Pitch-Black 3D Singularity Event Horizon Sphere (occludes back arcs!)
+    Draw.z(Layer.effect + 0.03);
+    if (coreRad > 1) {
+        Draw.color(Color.black, 0.98);
+        Fill.circle(e.x, e.y + elev, coreRad);
+        Draw.color(COL_ANCIENT_GOLD, q * 0.92);
+        Lines.stroke(2.4 * q);
+        Lines.circle(e.x, e.y + elev, coreRad * 1.06);
+        Draw.color(Color.white, q * 0.85);
+        Lines.stroke(1.0 * q);
+        Lines.circle(e.x, e.y + elev, coreRad * 1.02);
+    }
+
+    // 5) Twin 3D Angled Dimensional Cross-Slashes + Front Arcs of 3D Shockwaves & Relativistic Accretion Disk
+    Draw.z(Layer.effect + 0.07);
+    Draw.blend(Blending.additive);
+    var reach = size * 2.95 * Interp.pow3Out.apply(Math.min(1, p * 3.1));
+    for (var c = 0; c < 2; c++) {
+        var cut = (e.id % 35) + 22 + c * 96;
+        Draw.color(COL_VOID_BRIGHT, q * 0.70);
+        Drawf.tri(e.x, e.y + elev, size * 0.36 * q, reach * 1.06, cut);
+        Drawf.tri(e.x, e.y + elev, size * 0.36 * q, reach * 1.06, cut + 180);
+        Draw.color(COL_ANCIENT_GOLD, q * 0.95);
+        Drawf.tri(e.x, e.y + elev, size * 0.22 * q, reach, cut);
+        Drawf.tri(e.x, e.y + elev, size * 0.22 * q, reach, cut + 180);
+        Draw.color(Color.white, q * 0.95);
+        Drawf.tri(e.x, e.y + elev, size * 0.09 * q, reach * 0.90, cut);
+        Drawf.tri(e.x, e.y + elev, size * 0.09 * q, reach * 0.90, cut + 180);
+    }
+
+    // Front halves of 3D shockwave rings & accretion disk sweeping brightly IN FRONT of the black hole!
+    draw3DRing(e.x, e.y, size * 3.25 * grow, 28, 1.06, 0.12, spin2 * 0.35, cam, elev, 9.5 * q, COL_VOID_BRIGHT, COL_VOID_DARK, q * 0.95, 0, 1);
+    draw3DRing(e.x, e.y, size * 2.55 * grow2, 24, 0.98, 0.38, -spin2 * 0.65, cam, elev, 5.2 * q, COL_ANCIENT_GOLD, COL_ANCIENT_MID, q * 0.94, 4, 1);
+    draw3DRing(e.x, e.y, size * 2.25 * grow, 24, 0.25, 1.18 + spin2 * 0.35, 0.55, cam, elev, 4.6 * q, Color.white, COL_VOID_MID, q * 0.84, 0, 1);
+    if (coreRad > 2) {
+        draw3DRing(e.x, e.y, coreRad * 2.45 + size * 0.35 * q, 24, 1.12, 0.18, spin2 * 1.4, cam, elev, 4.6 * q, COL_ANCIENT_GOLD, COL_ANCIENT_ORANGE, q * 0.98, 0, 1);
+    }
+
+    // 6) 14 Tumbling 3D Faceted Crystal Shards erupting in 3D spherical parabolic arcs!
+    for (var s = 0; s < 14; s++) {
+        var hAng = s * 0.4488 + ((e.id * 11 + s * 37) % 20) * 0.02;
+        var vElev = (((s * 5) % 7) - 2) * 0.26; // some soar high, some skim low!
+        var spdMul = 1.05 + ((s * 7) % 5) * 0.28;
+        var rOut = size * spdMul * grow;
+        var sx3 = Math.cos(hAng) * Math.cos(vElev) * rOut;
+        var sy3 = Math.sin(hAng) * Math.cos(vElev) * rOut;
+        var sz3 = Math.sin(vElev) * rOut + size * 0.48 * Math.sin(p * Math.PI);
+        var pt = v3ProjectPoint(e.x, e.y, sx3, sy3, sz3, 0.92, 0, 0, cam, elev);
+        var shLen = size * (0.14 + (s % 3) * 0.045) * q * pt.p;
+        var shWid = shLen * 0.42;
+        var depthA = (pt.z >= 0 ? 0.96 : 0.56) * q;
+        var fCol = (s % 2 === 0) ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT;
+        var bCol = (s % 2 === 0) ? COL_ANCIENT_ORANGE : COL_VOID_DARK;
+        draw3DCrystalShard(pt.sx, pt.sy, shLen, shWid, spin2 * 2.2 + s, spin2 * 1.7 + s * 0.6, hAng, fCol, bCol, depthA);
+    }
+    Draw.blend();
+}));
+
+// ============================================================================
+// 2) APEX REAPER 3D HYPER-PRISM EXECUTE (Crimson + Electric Violet + Obsidian)
+// ============================================================================
+reaperExecuteEffect = new Effect(54, 360, guardedFx(function(e) {
+    var fin = e.fin();
+    var rad = Math.max(24, Math.min(82, (e.rotation > 8 ? e.rotation * 1.25 : 32))) * IMPACT_SCALE;
+    var cam = Math.max(180, rad * 4.0);
+    var elev = rad * 0.16;
+    var seedAng = (e.id % 360) * 0.017453;
+
+    // Grounded dark shadow anchor
+    Draw.z(Layer.effect - 0.10);
+    Draw.color(Color.valueOf("090310"), 0.42 * (1.0 - fin));
+    Fill.poly(e.x, e.y - rad * 0.08, 16, rad * (fin < 0.28 ? (1.15 - 0.45 * (fin / 0.28)) : (1.35 * Interp.pow2Out.apply((fin - 0.28) / 0.72))), 0);
+
+    if (fin < 0.28) {
+        // Phase 1: 3D Crimson-Violet Octahedron Prison snapping shut around the target
+        var k = fin / 0.28;
+        var ease = Interp.pow2In.apply(k);
+        var shrink = 1.0 - 0.68 * ease;
+        var sp = k * 3.2 + seedAng;
+
+        gateBloom(e.x, e.y + elev, rad * (1.6 - 0.8 * k), COL_CRIMSON, 0.25 + 0.55 * k);
+        Draw.z(Layer.effect);
+        Draw.blend(Blending.additive);
+        draw3DRing(e.x, e.y, rad * 1.55 * shrink + 4, 20, 1.05, sp, sp * 0.4, cam, elev, 2.0 + 1.8 * k, COL_CRIMSON, COL_VOID_DARK, 0.90, 0, 0);
+        draw3DRing(e.x, e.y, rad * 1.15 * shrink + 3, 18, 0.65, -sp * 1.35, 0.7, cam, elev, 1.6 + 1.4 * k, COL_VOID_BRIGHT, COL_VOID_DARK, 0.85, 3, 0);
+        draw3DOctahedron(e.x, e.y, rad * 1.20 * shrink + 4, 0.55 + sp * 0.9, sp * 1.3, 0.3, cam, elev, 1.7 + 1.2 * k, COL_CRIMSON, COL_VOID_MID, 0.94, 0.36, true);
+        Draw.blend();
+
+        Draw.color(Color.black, 0.92 * ease);
+        Fill.circle(e.x, e.y + elev, rad * 0.32 * ease);
+        return;
+    }
+
+    // Phase 2: 3D Prism Shatter — Orthogonal 3D Shockwave Rings + Rising Crimson Spire + 8 Tumbling 3D Crystal Shards
+    var p = (fin - 0.28) / 0.72;
+    var q = 1.0 - p;
+    var grow = Interp.pow3Out.apply(p);
+    var sp2 = p * 2.6 + seedAng;
+
+    gateBloom(e.x, e.y + elev, rad * (1.1 + 1.4 * p), COL_CRIMSON, q * q * 0.78);
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+
+    // Orthogonal 3D shockwave disks (tilted horizontal + steep vertical meridian)
+    draw3DRing(e.x, e.y, rad * 1.85 * grow + 4, 22, 1.04, 0.15, sp2 * 0.5, cam, elev, 4.2 * q, COL_CRIMSON, COL_VOID_DARK, q * 0.94, 0, 0);
+    draw3DRing(e.x, e.y, rad * 1.45 * grow + 3, 20, 0.32, 1.15 + sp2 * 0.4, 0.4, cam, elev, 2.8 * q, COL_VOID_BRIGHT, COL_VOID_DARK, q * 0.84, 3, 0);
+
+    // Rising compact 3D crimson-violet helix spike
+    draw3DHelix(e.x, e.y + elev * 0.3, rad * 0.18 * q, rad * 0.45 * q, rad * (0.9 + 1.0 * grow), 1.35, sp2 * 2.6, 16, 2.2 * q, COL_CRIMSON, COL_VOID_DARK, q * 0.82);
+
+    // 8 tumbling 3D crimson/violet shards bursting outward in 3D
+    for (var s = 0; s < 8; s++) {
+        var hAng = s * 0.7854 + ((e.id * 7 + s * 23) % 16) * 0.03;
+        var vEl = ((s % 3) - 1) * 0.38;
+        var rOut = rad * (1.05 + (s % 3) * 0.25) * grow;
+        var pt = v3ProjectPoint(e.x, e.y, Math.cos(hAng) * Math.cos(vEl) * rOut, Math.sin(hAng) * Math.cos(vEl) * rOut, Math.sin(vEl) * rOut + rad * 0.35 * Math.sin(p * Math.PI), 0.92, 0, 0, cam, elev);
+        var shL = rad * 0.22 * q * pt.p;
+        draw3DCrystalShard(pt.sx, pt.sy, shL, shL * 0.42, sp2 * 2.4 + s, sp2 * 1.9 + s, hAng, s % 2 === 0 ? COL_CRIMSON : COL_VOID_BRIGHT, COL_VOID_DARK, q * (pt.z >= 0 ? 0.95 : 0.55));
+    }
+    Draw.blend();
+
+    // Collapsing obsidian void core
+    Draw.color(Color.black, 0.92 * q);
+    Fill.circle(e.x, e.y + elev, rad * 0.30 * q * q);
+    Draw.color(Color.white, q * 0.85);
+    Lines.stroke(1.4 * q);
+    Lines.circle(e.x, e.y + elev, rad * 0.33 * q * q);
+}));
+
+// ============================================================================
+// 3) 3D VOID CORROSION DoT EFFECTS (Apply, Tumbling 3D Embers, 3D Helix Pulse)
+// ============================================================================
+voidApplyEffect = new Effect(26, 120, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var r = 6 + 18 * Interp.pow2Out.apply(fout);
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    draw3DOctahedron(e.x, e.y, r, 0.72 + fin * 1.8, fin * 2.6, 0.2, 180, 4 * fin, 1.8 * fout, COL_VOID_BRIGHT, COL_CRIMSON, fout * 0.92, 0.28 * fout, true);
+    draw3DRing(e.x, e.y, r * 1.35, 18, 1.05, fin * 1.2, 0, 180, 4 * fin, 1.8 * fout, COL_CRIMSON, COL_VOID_DARK, fout * 0.88, 0, 0);
+    Draw.blend();
+}));
+voidCorrosion.applyEffect = voidApplyEffect;
+
+// Sovereign 3D DoT Tick: tumbling 3D gold-violet crystal ember spiraling upward in 3D space
+voidTickEffect = new Effect(36, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var phase = (e.id % 19) * 0.35 + fin * 4.8;
+    var orbitR = (3.5 + 4.5 * fin) * IMPACT_SCALE;
+    var sx = e.x + Math.cos(phase) * orbitR;
+    var sy = e.y + 30 * Interp.pow2Out.apply(fin) + Math.sin(phase) * orbitR * 0.35;
+    var depthScl = 0.82 + 0.28 * Math.sin(phase);
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    draw3DCrystalShard(sx, sy, 6.2 * fout * depthScl * IMPACT_SCALE, 2.8 * fout * depthScl * IMPACT_SCALE, fin * 5.2 + e.id, fin * 4.1, 0.2, fin < 0.42 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, COL_VOID_DARK, fout * 0.92);
+    Draw.color(Color.white, fout * fout * 0.85);
+    Fill.circle(sx, sy, 1.6 * fout * depthScl * IMPACT_SCALE);
+    Draw.blend();
+}));
+
+// Apex Reaper 3D DoT Tick: tumbling 3D crimson-violet crystal shard spiraling upward
+reaperVoidTickEffect = new Effect(32, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var phase = (e.id % 17) * 0.4 + fin * 5.0;
+    var orbitR = (3.0 + 4.0 * fin) * IMPACT_SCALE;
+    var sx = e.x + Math.cos(phase) * orbitR;
+    var sy = e.y + 24 * Interp.pow2Out.apply(fin) + Math.sin(phase) * orbitR * 0.35;
+    var depthScl = 0.82 + 0.26 * Math.sin(phase);
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    draw3DCrystalShard(sx, sy, 5.2 * fout * depthScl * IMPACT_SCALE, 2.4 * fout * depthScl * IMPACT_SCALE, fin * 5.4 + e.id, fin * 3.8, 0.15, fin < 0.45 ? COL_CRIMSON : COL_VOID_BRIGHT, COL_VOID_DARK, fout * 0.90);
+    Draw.blend();
+}));
+
+// Sovereign 3D DoT Pulse: tilted 3D harmonic ring + rising 3D spiral ribbon + counter-tilted lock ring
+voidPulseEffect = new Effect(36, 900, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var grow = Interp.pow2Out.apply(fin);
+    var rad = Math.max(24, Math.min(180, (e.rotation > 8 ? e.rotation : 24) * 1.15)) * IMPACT_SCALE;
+    var cam = Math.max(200, rad * 3.6);
+    var alpha = Math.min(1, fin * 3.8) * fout;
+    var elev = rad * (0.08 + 0.32 * grow);
+    var spin = (e.id % 60) * 0.1 + fin * 2.2;
+
+    gateBloom(e.x, e.y + elev * 0.5, rad * 1.35, COL_VOID_BRIGHT, alpha * 0.30);
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    // Ascending tilted 3D harmonic wave ring (front bright, back deep violet)
+    draw3DRing(e.x, e.y, rad * (0.72 + 0.78 * grow), 22, 1.08, 0.14 * Math.sin(spin), spin, cam, elev, 2.8 * fout + 0.8, COL_VOID_BRIGHT, COL_VOID_DARK, alpha * 0.90, 0, 0);
+    // Counter-tilted golden inner 3D gyro ring contracting onto the victim
+    draw3DRing(e.x, e.y, rad * (1.25 - 0.48 * grow), 20, 0.86, -0.45, -spin * 1.4, cam, elev * 0.6, 2.0 * fout + 0.6, COL_ANCIENT_GOLD, COL_ANCIENT_MID, alpha * 0.85, 3, 0);
+    // Crisp rising 3D spiral energy filament
+    draw3DHelix(e.x, e.y, rad * 0.65, rad * (0.85 + 0.30 * grow), rad * (0.55 + 0.75 * grow), 1.15, spin * 1.9, 16, 1.9 * fout + 0.4, COL_ANCIENT_GOLD, COL_VOID_DARK, alpha * 0.75);
+    Draw.blend();
+}));
+
+// Apex Reaper 3D DoT Pulse: sleek crimson-violet 3D ascending gyro ring & spiral filament
+reaperVoidPulseEffect = new Effect(32, 320, guardedFx(function(e) {
+    var fin = e.fin(), fout = e.fout();
+    var grow = Interp.pow2Out.apply(fin);
+    var rad = Math.max(14, Math.min(96, (e.rotation > 8 ? e.rotation : 18) * 0.95)) * IMPACT_SCALE;
+    var cam = Math.max(170, rad * 3.8);
+    var alpha = Math.min(1, fin * 4.0) * fout;
+    var elev = rad * (0.06 + 0.28 * grow);
+    var spin = (e.id % 60) * 0.1 + fin * 2.4;
+
+    Draw.z(Layer.effect);
+    Draw.blend(Blending.additive);
+    draw3DRing(e.x, e.y, rad * (0.68 + 0.72 * grow), 20, 1.08, 0.12, spin, cam, elev, 2.4 * fout + 0.6, COL_CRIMSON, COL_VOID_DARK, alpha * 0.88, 0, 0);
+    draw3DRing(e.x, e.y, rad * (1.15 - 0.42 * grow), 18, 0.82, -0.38, -spin * 1.4, cam, elev * 0.5, 1.7 * fout + 0.5, COL_VOID_BRIGHT, COL_VOID_DARK, alpha * 0.82, 3, 0);
+    draw3DHelix(e.x, e.y, rad * 0.58, rad * (0.78 + 0.25 * grow), rad * (0.45 + 0.65 * grow), 1.05, spin * 2.0, 14, 1.5 * fout + 0.35, COL_CRIMSON, COL_VOID_DARK, alpha * 0.72);
+    Draw.blend();
+}));
+
+// ============================================================================
+// 4) CONTINUOUS 3D VOID CORROSION DoT AURA ON UNITS, BOSSES & BUILDINGS
+// ============================================================================
+drawVoidCorrosionAt = function(tx, ty, size, hp, maxHp, dot, isBuild) {
+    var stacks = dot ? dot.stacks : 1;
+    var execPct = dot ? dot.execPct : 0.08;
+    var isSov = (dot != null && isSovereignUnit(dot.sourceBuild));
+    if (!isBuild && maxHp > 200000) {
+        var sDmg = isSov ? getStolenStats(dot.sourceBuild).dmgBonus : 0;
+        execPct = Math.min(execPct, Math.min(0.24, 0.16 + sDmg * 0.08));
+    } else if (isBuild) {
+        execPct = Math.min(execPct, 0.30);
+    }
+
+    var t = Time.time;
+    var hitRad = Math.max(7, size * 0.64);
+    var cam = Math.max(180, hitRad * 4.2);
+    var intensity = Mathf.clamp(0.50 + stacks * 0.07, 0.50, 1.0);
+    var hpFrac = maxHp > 0 ? (hp / maxHp) : 1;
+    var nearExec = hpFrac <= Math.min(0.95, execPct * 1.9);
+
+    var accentCol = nearExec ? COL_LOCKON : (isSov ? COL_ANCIENT_GOLD : COL_CRIMSON);
+    var primaryCol = nearExec ? COL_CRIMSON : COL_VOID_BRIGHT;
+    var spin = t * (0.032 + stacks * 0.005);
+    var hoverElev = hitRad * 0.16 + Math.sin(t * 0.07) * 1.8;
+
+    // 1) Subtle grounded shadow ring anchoring the 3D hover height
+    Draw.z(Layer.effect - 0.06);
+    Draw.color(Color.valueOf("090412"), 0.28 * intensity);
+    Fill.poly(tx, ty - hitRad * 0.06, 16, hitRad * 0.72, 0);
+
+    // 2) Back half of primary tilted 3D Armillary Orbit Ring (passes behind target!)
+    var ringRad = hitRad + 4.2 + Math.sin(t * 0.11) * 1.1;
+    Draw.z(Layer.effect - 0.03);
+    Draw.blend(Blending.additive);
+    draw3DRing(tx, ty, ringRad, 22, 1.06, 0.22 * Math.sin(spin * 0.7), spin, cam, hoverElev * 0.45, 1.2 + Math.min(1.6, stacks * 0.16), primaryCol, COL_VOID_DARK, intensity * 0.85, 0, -1);
+
+    // 3) 3D Orbiting Crystalline Shards (back half drawn behind, front half drawn in front!)
+    var shardCount = Math.min(6, Math.max(2, stacks));
+    var orbitR = ringRad + 2.5;
+    for (var pass = 0; pass < 2; pass++) {
+        var frontPass = (pass === 1);
+        Draw.z(frontPass ? (Layer.effect + 0.05) : (Layer.effect - 0.02));
+        for (var i = 0; i < shardCount; i++) {
+            var a = -spin * 1.45 + i * ((Math.PI * 2) / shardCount);
+            var pt = v3ProjectPoint(tx, ty, Math.cos(a) * orbitR, Math.sin(a) * orbitR, Math.sin(a * 2 + t * 0.08) * hitRad * 0.22, 1.06, 0.22 * Math.sin(spin * 0.7), spin * 0.3, cam, hoverElev * 0.55);
+            if ((pt.z >= 0) !== frontPass) continue;
+            var shLen = Math.min(11.5, (3.8 + hitRad * 0.09)) * pt.p;
+            var shWid = shLen * 0.42;
+            var col = (i % 2 === 0) ? accentCol : primaryCol;
+            draw3DCrystalShard(pt.sx, pt.sy, shLen, shWid, spin * 2.1 + i, spin * 1.5, a, col, COL_VOID_DARK, (frontPass ? 0.94 : 0.46) * intensity);
         }
     }
-    gateBloom(e.x, e.y, size * (1.5 + 2.1 * p), COL_ANCIENT_GOLD, q * q);
 
-    // 2) Twin razor cross-slashes with violet-gold additive glow
-    Draw.z(Layer.effect);
-    Draw.blend(Blending.additive);
-    var reach = size * 3.1 * Interp.pow3Out.apply(Math.min(1, p * 3.2));
-    for (var c = 0; c < 2; c++) {
-        var cut = (e.id % 40) + 25 + c * 95;
-        Draw.color(COL_VOID_BRIGHT, q * 0.72);
-        Drawf.tri(e.x, e.y, size * 0.46 * q, reach * 1.06, cut);
-        Drawf.tri(e.x, e.y, size * 0.46 * q, reach * 1.06, cut + 180);
-        Draw.color(COL_ANCIENT_GOLD, q);
-        Drawf.tri(e.x, e.y, size * 0.28 * q, reach, cut);
-        Drawf.tri(e.x, e.y, size * 0.28 * q, reach, cut + 180);
-        Draw.color(Color.white, q);
-        Drawf.tri(e.x, e.y, size * 0.11 * q, reach * 0.92, cut);
-        Drawf.tri(e.x, e.y, size * 0.11 * q, reach * 0.92, cut + 180);
+    // 4) Hovering Translucent 3D Void Octahedron Crown (appears at >= 2 stacks; scales smoothly!)
+    if (stacks >= 2) {
+        Draw.z(Layer.effect + 0.03);
+        var octRad = Math.min(hitRad * 0.58, 7.5 + stacks * 1.45 + hitRad * 0.16);
+        var crownElev = hitRad * 0.48 + Math.sin(t * 0.09) * 2.2;
+        draw3DOctahedron(tx, ty, octRad, 0.65 + Math.sin(t * 0.04) * 0.22, spin * 1.35, 0.18, cam, crownElev, 1.05 + Math.min(0.9, stacks * 0.08), accentCol, COL_VOID_DARK, 0.82 * intensity, 0.24 * intensity, true);
     }
-    Draw.blend();
 
-    // 3) Dual shockwaves + spinning shattered runic ring
-    Draw.color(Color.white, COL_VOID_BRIGHT, p);
-    Lines.stroke(20 * q);
-    Lines.circle(e.x, e.y, size * 3.45 * grow);
-    Lines.stroke(8 * q);
-    Lines.circle(e.x, e.y, size * 2.15 * Interp.pow2Out.apply(p));
-    drawArcRing(e.x, e.y, size * 2.65 * grow, 6, 32, (e.id % 60) + p * 95, 5.5 * q, COL_ANCIENT_GOLD, q * 0.9);
+    // 5) Front half of primary tilted 3D Armillary Ring sweeping brightly across the front!
+    Draw.z(Layer.effect + 0.06);
+    draw3DRing(tx, ty, ringRad, 22, 1.06, 0.22 * Math.sin(spin * 0.7), spin, cam, hoverElev * 0.45, 1.2 + Math.min(1.6, stacks * 0.16), primaryCol, COL_VOID_DARK, intensity * 0.92, 0, 1);
 
-    // 4) Faceted crystalline shards blasting outward
-    Draw.blend(Blending.additive);
-    for (var s = 0; s < 16; s++) {
-        var ang = s * 22.5 + (e.id * 13 + s * 47) % 20;
-        var dist = size * (1.2 + (s * 7 % 5) * 0.40) * grow;
-        var x = e.x + Angles.trnsx(ang, dist), y = e.y + Angles.trnsy(ang, dist);
-        drawDiamondSpark(x, y, size * 0.14 * q, size * 0.46 * q, ang, s % 2 === 0 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, q);
+    // 6) Execute-Ready 3D Dual Gyroscopic Lock-On Prism (unmistakable 3D crimson-gold kill reticle!)
+    if (nearExec) {
+        var pulse = 0.55 + 0.45 * Math.sin(t * 0.30);
+        var lockRad = hitRad + 6.8 - pulse * 2.2;
+        Draw.z(Layer.effect + 0.08);
+        draw3DRing(tx, ty, lockRad, 22, 0.92, 0.52, t * 0.055, cam, hoverElev * 0.6, 1.7 + pulse * 0.8, COL_LOCKON, COL_VOID_DARK, 0.88 + pulse * 0.12, 3, 0);
+        draw3DRing(tx, ty, lockRad * 0.88, 20, 0.92, -0.52, -t * 0.065, cam, hoverElev * 0.6, 1.4 + pulse * 0.6, isSov ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, COL_VOID_DARK, 0.82 + pulse * 0.14, 3, 0);
+
+        // Pulsing 3D Execute-Ready Lock Diamond hovering high above the target
+        var reticleY = hitRad * 0.78 + pulse * 2.6;
+        draw3DOctahedron(tx, ty, Math.min(14, 5.5 + hitRad * 0.18) * (0.9 + 0.18 * pulse), 0.45, t * 0.08, 0, cam, reticleY, 1.45, COL_LOCKON, COL_CRIMSON, 0.95, 0.38, true);
     }
-    Draw.blend();
 
-    // 5) Collapsing singularity remnant
-    Draw.color(Color.black);
-    Fill.circle(e.x, e.y, size * 0.58 * q * q);
-    Draw.color(Color.white, q);
-    Lines.stroke(3 * q);
-    Lines.circle(e.x, e.y, size * 0.62 * q * q);
-}));
-
-// Frequent & crisp: glowing diamond embers peeling off a corroding target
-voidTickEffect = new Effect(34, guardedFx(function(e) {
-    var fin = e.fin(), fout = e.fout();
-    var drift = (e.id % 7) - 3;
-    var x = e.x + drift * 2.6 * fin, y = e.y + 42 * Interp.pow2Out.apply(fin);
-    Draw.z(Layer.effect);
-    Draw.blend(Blending.additive);
-    drawDiamondSpark(x, y, 5.5 * fout * IMPACT_SCALE, 14 * fout * IMPACT_SCALE, 90 - drift * 8, fin < 0.35 ? COL_ANCIENT_GOLD : COL_VOID_BRIGHT, fout * 0.92);
-    Draw.color(Color.white, fout * fout);
-    Fill.circle(x, y, 2.4 * fout * IMPACT_SCALE);
     Draw.blend();
-}));
-
-// Repeating cursed brand around a Void-Corrosion target
-voidPulseEffect = new Effect(34, 900, guardedFx(function(e) {
-    var fin = e.fin(), fout = e.fout();
-    var rad = Math.max(36, Math.min(220, e.rotation * 1.4)) * IMPACT_SCALE;
-    var spin = Time.time * 2.2;
-    var alpha = Math.min(1, fin * 4) * fout;
-    gateBloom(e.x, e.y, rad * 1.65, COL_VOID_BRIGHT, alpha * 0.38);
-    Draw.z(Layer.effect);
-    Draw.color(Color.black, alpha * 0.32);
-    Fill.circle(e.x, e.y, rad * 1.05);
-    Draw.blend(Blending.additive);
-    Draw.color(COL_VOID_BRIGHT, Color.white, fin);
-    Draw.alpha(Math.min(1, fin * 3) * fout);
-    Lines.stroke(2 + 6 * fin);
-    Lines.circle(e.x, e.y, rad * (2.25 - 1.45 * Interp.pow2Out.apply(fin)));
-    Draw.blend();
-    // Segmented hex seal + counter-spinning inner lock
-    drawArcRing(e.x, e.y, rad * 1.15, 6, 36, spin, 3.6, COL_VOID_BRIGHT, alpha);
-    drawArcRing(e.x, e.y, rad * 0.88, 3, 72, -spin * 1.35, 2.2, COL_ANCIENT_GOLD, alpha * 0.85);
-    // Three luminous fangs biting inward
-    Draw.blend(Blending.additive);
-    for (var i = 0; i < 3; i++) {
-        var a = spin + i * 120;
-        var d = rad * (1.58 - 0.48 * fin);
-        Draw.color(COL_VOID_BRIGHT, alpha);
-        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), rad * 0.32, rad * 0.72, a + 180);
-        Draw.color(Color.white, alpha * 0.9);
-        Drawf.tri(e.x + Angles.trnsx(a, d), e.y + Angles.trnsy(a, d), rad * 0.12, rad * 0.46, a + 180);
-    }
-    Draw.blend();
-}));
+    Draw.reset();
+};
 
 // ============================================================================
 // v2.25.1: upgraded grandeur layer - tapered additive lightning, star flares,

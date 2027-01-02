@@ -373,3 +373,16 @@ Changes:
   - **Ancient Warden**: Sleek swept-wing predatory delta interceptor with twin needle bow lance prongs, open cross-trussed bow canyon, exposed wing-root truss struts, and a bespoke compact dorsal point-defense turret (`ancient-warden-pd.png`, `36x36`) seated cleanly inside its central octagonal deck.
   - **Relic Mender**: Intricate octagonal support chassis with four Beacon-style diagonal truss stabilizer pylons, twin articulated forward repair-beam prongs, recessed golden-orange louvers, and a luminous mint-emerald central repair iris.
 - Re-aligned all lance muzzles, repair beam emitters, stern thrusters, shoulder louver glows, wingtip navigation strobes, hit sizes, and shield arcs to the exact pixel coordinates of the new sprites.
+
+Apex Reaper v2.27.0 - True 3D Execute & 3D Void Corrosion DoT Visual Overhaul
+
+Changes:
+- **Zero-Allocation 3D Perspective VFX Engine**: Built lightweight Rhino ES5 3D projection, Euler rotation, perspective foreshortening, back-to-front depth sorting, directional facet lighting, and front/back core occlusion primitives (`draw3DRing`, `draw3DOctahedron`, `draw3DCubeCage`, `draw3DHelix`, `draw3DCrystalShard`).
+- **3D Ancient Sovereign Execute (`executeEffect`)**:
+  - **Act 1 (3D Singularity Collapse)**: Nested 3D violet Hyper-Cube Tesseract cage + counter-rotating Ancient Gold translucent 3D Crystal Octahedron + 3 interlocking 3D Armillary gyro rings compressing around a forming black singularity sphere, with 12 inward-spiraling 3D shards.
+  - **Act 2 (3D Dimensional Rupture)**: Orthogonal 3D equatorial & vertical meridian shockwave rings, a twin gold-violet rising 3D Double-Helix energy pillar, a pitch-black singularity sphere wrapped by a front/back-occluded 3D relativistic golden accretion disk, twin cross-slashes, and 14 tumbling 3D faceted crystal shards flying in 3D parabolic arcs.
+- **3D Apex Reaper Execute (`reaperExecuteEffect`)**:
+  - Distinct crimson/electric-violet/obsidian **3D Octahedron Prison** collapse that shatters into orthogonal 3D shockwave disks, a rising 3D crimson helix spire, and 8 tumbling 3D crystal shards (keeping Apex Reaper's distinct aesthetic separate from the Sovereign).
+- **3D Void Corrosion DoT (`drawVoidCorrosionAt`, `voidApplyEffect`, `voidPulseEffect`, `voidTickEffect`, `reaperVoidPulseEffect`, `reaperVoidTickEffect`)**:
+  - Targets afflicted with Void Corrosion now display a depth-sorted tilted **3D Armillary Orbit Ring** (dim back arc passing behind the target, bright specular front arc sweeping across the front), **3D orbiting faceted crystal shards** with perspective scaling, a hovering translucent **3D spinning Void Octahedron crown** (at 2+ stacks), and an unmistakable **3D Dual-Gyro Execute-Ready Lock-On Prism** with a floating crimson 3D diamond reticle when in Execute range.
+  - Periodic DoT ticks emit spiraling **3D tumbling crystal embers**, and periodic pulses radiate ascending **3D harmonic rings + 3D spiral energy filaments**.
