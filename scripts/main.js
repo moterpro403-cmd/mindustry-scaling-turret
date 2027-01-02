@@ -6089,6 +6089,10 @@ function gateTryStartNext(build) {
 // Authentic New Horizon Hyper Jump Gate Console — Responsive for BOTH Portrait Mobile & Landscape Desktop!
 function openAncientGateConsole(build) {
     if (Vars.headless || build == null || !build.isValid() || gateConsoleOpen) return;
+    if (build.team === Team.derelict) {
+        showGateToast("Dormant Derelict Beacon — Route live power nearby to awaken it.");
+        return;
+    }
     try {
     gateConsoleOpen = true;
     var dialog = new BaseDialog("Ancient Beacon");
@@ -6479,10 +6483,18 @@ ancientJumpGate.buildType = function() {
             var st = getGateState(this);
             if (!st) return;
             var dt = this.delta();
+
+            // Dormant Derelict Ancient Beacon stays cold until awakened via power proximity
+            if (this.team === Team.derelict) {
+                st.warmup = 0;
+                st.charging = false;
+                return;
+            }
+
             var powOk = gateHasPower(this);
             var activeEff = this.power != null ? Math.max(this.efficiency, this.power.status) : this.efficiency;
 
-            // Smooth Hyper Jump Gate warmup physics (warms up immediately whenever powered so animations always shine!)
+            // Smooth Ancient Beacon warmup physics (warms up immediately whenever powered so powered sprite & animations shine!)
             if (powOk) {
                 st.warmup = Mathf.equal(st.warmup, 1, 0.002) ? 1 : Mathf.lerpDelta(st.warmup, 1, 0.02);
             } else {
@@ -10445,6 +10457,167 @@ function registerV8GroupsAllSanitizer() {
 Events.on(ClientLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
 Events.on(ServerLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
 Events.on(WorldLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
+
+// ============================================================================
+// v2.25.11 WORLD-WIDE DERELICT ANCIENT BEACON SPAWNER (0.1 / 10% CHANCE)
+// ============================================================================
+// Fits the lore of a vanished Type IV dynasty whose dormant recall beacons still
+// lie scattered across forgotten worlds (Serpulo, Erekir, and custom maps).
+// Rolls once on fresh map/sector load (never duplicates on save reload or editor).
+var DERELICT_BEACON_SPAWN_CHANCE = 0.1;
+
+function canPlaceDerelictBeaconAt(tx, ty, cores, spawns, minCoreDist, minSpawnDist) {
+    var w = Vars.world.width();
+    var h = Vars.world.height();
+    if (tx < 6 || ty < 6 || tx > w - 7 || ty > h - 7) return false;
+    for (var ci = 0; ci < cores.length; ci++) {
+        if (Mathf.dst(tx, ty, cores[ci].x, cores[ci].y) < minCoreDist) return false;
+    }
+    for (var si = 0; si < spawns.length; si++) {
+        if (Mathf.dst(tx, ty, spawns[si].x, spawns[si].y) < minSpawnDist) return false;
+    }
+    // 8x8 block footprint spans [-3..4] in Mindustry
+    for (var dy = -3; dy <= 4; dy++) {
+        for (var dx = -3; dx <= 4; dx++) {
+            var t = Vars.world.tile(tx + dx, ty + dy);
+            if (t == null || t.solid() || t.build != null) return false;
+            if (t.block() != Blocks.air) return false;
+            var fl = t.floor();
+            if (fl == null || fl.isDeep() || !fl.placeableOn) return false;
+        }
+    }
+    try {
+        if (!Build.validPlaceIgnoreUnits(ancientJumpGate, Team.derelict, tx, ty, 0, true, false)) return false;
+    } catch (e) {
+        try {
+            if (!Build.validPlace(ancientJumpGate, Team.derelict, tx, ty, 0, false)) return false;
+        } catch (e2) {}
+    }
+    return true;
+}
+
+function trySpawnDerelictBeacon(force) {
+    if (Vars.net.client() || Vars.state.isEditor() || !Vars.state.isPlaying()) return false;
+    if (!force && Vars.state.tick > 90) return false;
+    if (Vars.world == null || Vars.world.width() < 24 || Vars.world.height() < 24) return false;
+
+    // Skip if a Derelict Ancient Beacon already exists on this map
+    var bn = Groups.build.size();
+    for (var bi = 0; bi < bn; bi++) {
+        var b = Groups.build.index(bi);
+        if (b != null && b.block === ancientJumpGate && b.team === Team.derelict) return false;
+    }
+
+    if (!force && !Mathf.chance(DERELICT_BEACON_SPAWN_CHANCE)) return false;
+
+    var cores = [];
+    try {
+        var teams = Vars.state.teams.present;
+        for (var ti = 0; ti < teams.size; ti++) {
+            var td = teams.get(ti);
+            if (td == null || td.cores == null) continue;
+            for (var cj = 0; cj < td.cores.size; cj++) {
+                var c = td.cores.get(cj);
+                if (c != null) cores.push({ x: c.tileX(), y: c.tileY() });
+            }
+        }
+    } catch (ec) {}
+
+    var spawns = [];
+    try {
+        if (Vars.spawner != null) {
+            var sp = Vars.spawner.getSpawns();
+            for (var sj = 0; sj < sp.size; sj++) {
+                var stTile = sp.get(sj);
+                if (stTile != null) spawns.push({ x: stTile.x, y: stTile.y });
+            }
+        }
+    } catch (es) {}
+
+    var w = Vars.world.width();
+    var h = Vars.world.height();
+    var minDim = Math.min(w, h);
+    var minCoreDist = minDim < 80 ? 14 : 22;
+    var minSpawnDist = minDim < 80 ? 10 : 14;
+
+    for (var attempt = 0; attempt < 450; attempt++) {
+        var tx = Math.floor(Mathf.random(6, w - 7));
+        var ty = Math.floor(Mathf.random(6, h - 7));
+        if (!canPlaceDerelictBeaconAt(tx, ty, cores, spawns, minCoreDist, minSpawnDist)) continue;
+        var centerTile = Vars.world.tile(tx, ty);
+        if (centerTile == null) continue;
+        centerTile.setNet(ancientJumpGate, Team.derelict, 0);
+        if (centerTile.build != null) {
+            centerTile.build.health = centerTile.build.maxHealth * 0.72;
+            var gs = getGateState(centerTile.build);
+            if (gs) {
+                gs.warmup = 0;
+                gs.charging = false;
+            }
+        }
+        Log.info("[Apex Reaper] Derelict Ancient Beacon spawned at (" + tx + ", " + ty + ")");
+        return true;
+    }
+    return false;
+}
+
+// Power-proximity awakening for dormant Team.derelict Ancient Beacons
+// (Runs in Trigger.update because Mindustry skips Building.updateTile on Team.derelict)
+var _v22511DerelictTick = 0;
+Events.run(Trigger.update, function() {
+    if (!Vars.state.isPlaying() || Vars.net.client()) return;
+    _v22511DerelictTick++;
+    if (_v22511DerelictTick < 30) return;
+    _v22511DerelictTick = 0;
+
+    var bn = Groups.build.size();
+    for (var bi = 0; bi < bn; bi++) {
+        var b = Groups.build.index(bi);
+        if (b == null || b.block !== ancientJumpGate || b.team !== Team.derelict || !b.isValid()) continue;
+        var tx0 = b.tileX(), ty0 = b.tileY();
+        var awakener = null;
+        for (var dy = -7; dy <= 8 && awakener == null; dy++) {
+            for (var dx = -7; dx <= 8; dx++) {
+                if (dx >= -3 && dx <= 4 && dy >= -3 && dy <= 4) continue;
+                var nt = Vars.world.tile(tx0 + dx, ty0 + dy);
+                if (nt == null || nt.build == null) continue;
+                var nb = nt.build;
+                if (nb.team !== Team.derelict && nb.power != null) {
+                    var g = nb.power.graph;
+                    var hasLive = nb.power.status > 0.15 ||
+                        (g != null && (g.getPowerProduced() > 0.01 || g.getLastPowerProduced() > 0.01 || g.getBatteryStored() > 1));
+                    if (hasLive) {
+                        awakener = nb.team;
+                        break;
+                    }
+                }
+            }
+        }
+        if (awakener != null) {
+            b.changeTeam(awakener);
+            b.health = b.maxHealth;
+            if (!Vars.headless) {
+                gateReleaseBurstFx.at(b.x, b.y, 0, COL_ANCIENT_GOLD);
+                lanceChargeSfx.at(b.x, b.y, 0.72, 1.0);
+                if (Vars.player != null && Vars.player.team() === awakener) {
+                    showGateToast("Ancient Beacon awakened! Connect 45 power/t to recall a Sovereign.");
+                }
+            }
+            Log.info("[Apex Reaper] Derelict Ancient Beacon at (" + tx0 + ", " + ty0 + ") awakened by team " + awakener);
+        }
+    }
+});
+
+Events.on(WorldLoadEvent, cons(function() {
+    Time.run(2, run(function() {
+        try {
+            trySpawnDerelictBeacon(false);
+        } catch (err) {
+            Log.err("Derelict Ancient Beacon spawn error: " + err);
+        }
+    }));
+}));
+
 
 
 

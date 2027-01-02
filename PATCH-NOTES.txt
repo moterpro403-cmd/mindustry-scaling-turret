@@ -240,6 +240,15 @@ Changes:
   - **Powered (Active)** (`sprites/blocks/ancient-jump-gate-powered.png`): Smoothly fades in as power warms up — igniting the four diagonal louver vents, octagonal recall collar, perimeter power conduits, internal truss cores, and crackling pale-gold lightning arcs across the broken derelict pylons.
 - Updated `sprites/blocks/ancient-jump-gate-heat.png` and `draw()` so the additive golden glow pulses cleanly over all energized conduits, vents, and pylon arcs while powered or charging.
 
+Apex Reaper v2.25.11 - 10% (0.1) World-Wide Derelict Ancient Beacon Spawning & Power Awakening
+
+Changes:
+- Added a global **Derelict Ancient Beacon** world spawner (`DERELICT_BEACON_SPAWN_CHANCE = 0.1`, i.e., 10% chance on any newly loaded map or sector across Serpulo, Erekir, and custom maps; skips map editor, network clients, and mid-game save reloads).
+- Spawns the cold, dormant 8x8 Derelict Ancient Beacon safely on valid open ground away from Cores and enemy spawners on `Team.derelict` at weathered 72% hull.
+- Added **Power-Proximity Awakening**: routing any live powered building within 6 tiles of a Derelict Ancient Beacon's edge awakens the ruin onto your team with a golden shockwave burst, restoring it to full hull and igniting it from its cold Derelict sprite into the Powered sprite.
+- Updated mod lore in `mod.hjson`, `bundles/bundle.properties`, and `README.md` to reflect the vanished Type IV dynasty and dormant derelict Beacons scattered across worlds.
+
+
 
 
 
