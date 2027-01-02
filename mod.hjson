@@ -3,9 +3,9 @@ displayName: "Apex Reaper"
 author: "moterpro403-cmd"
 repo: "moterpro403-cmd/mindustry-scaling-turret"
 description: '''
-Long before the stars over Serpulo and Erekir ever lit up, a forgotten people rose from a cold rock, outgrew galaxies, and vanished into silence.
+Adds the Apex Reaper siege turret, the Ancient Beacon recall structure, and the Ancient Sovereign flagship.
 
-All they left behind are cracked Beacons half-buried in the dirt, a salvaged gun that still remembers how to fight, and one uncrewed flagship drifting in the dark — waiting for someone to wake the signal again.
+Relics of an unnamed pre-Serpulo civilization occasionally turn up across uncharted sectors, left behind long before the current wars began.
 '''
-version: "2.25.13"
+version: "2.25.14"
 minGameVersion: "136"

@@ -1,14 +1,16 @@
 # Apex Reaper
 
-> *Long before the stars over Serpulo and Erekir ever lit up, a forgotten people rose from a cold rock, outgrew galaxies, and vanished into silence.*
+A Mindustry mod adding the **Apex Reaper** siege turret, the **Ancient Beacon** recall structure, and the **Ancient Sovereign** flagship.
 
-A Mindustry mod adding the **Apex Reaper**, the **Ancient Beacon**, and the **Ancient Sovereign**.
+## Content
 
-## Relics Left Behind
+- **Apex Reaper**: Siege turret that scales permanently as it lands hits, applying Void Corrosion and executing weakened targets.
+- **Ancient Beacon**: 8×8 recall structure that summons Ancient Sovereigns onto a linked drop zone with batch queuing, looping, and core resource pulling. Dormant ruins occasionally appear on new maps and awaken when live power is routed nearby.
+- **Ancient Sovereign**: Heavy capital ship recalled through the Ancient Beacon. Scales permanently from defeated enemies and retreats into hyperspace when critically damaged.
 
-- **Apex Reaper**: Dug out of a vitrified crater with its core still warm. Starts sluggish and stiff, then wakes up harder and meaner with every shot it lands.
-- **Ancient Beacon**: Cracked 8×8 waystations left half-buried across dead worlds (10% chance to appear naturally as a cold derelict ruin on any new map or sector). Route live power beside a dormant ruin to wake it up, or build a fresh frame to call down the Sovereign.
-- **Ancient Sovereign**: The last surviving hull of a vanished civilization — drifting uncrewed in the dark for millions of years until a Beacon sparks to life and brings it down, accompanied by a deep foreboding arrival theme.
+## Setting
+
+Core surveys across outer-rim worlds turn up fragments from a nameless civilization that predates Serpulo by millions of years: sheared turret housings sealed under basalt, bedrock relay arrays pointing into empty sky, and an uncrewed flagship stitched together with repair plating from four different metallurgical eras. Full survey notes and archive entries are readable in the in-game Core Database under each entry's details panel.
 
 ## Install
 

@@ -270,6 +270,14 @@ Changes:
   - **Powered / Active**: Added inward-spiraling orbital star-sparks (`beaconOrbitalParticleFx`) and rising cardinal/vent plasma wisps (`beaconPlasmaWispFx`) alongside live pylon lightning arcs and subspace harmonic pings.
 - **Handcrafted Forgotten-Civilization Lore**: Replaced all weapon-spec descriptions across `bundles/bundle.properties`, `mod.hjson`, and `README.md` with a multi-paragraph chronicle of the vanished civilization's humble origins, ascent across stars, forgotten war in the outer dark, disappearance, and the lone uncrewed Sovereign still answering the Beacons.
 
+Apex Reaper v2.25.14 - Natural In-Universe Lore & Separate Gameplay Descriptions (Text-Only)
+
+Changes:
+- Separated concise gameplay descriptions (`.description` / Purpose) from pure in-universe archival lore (`.details`) across every entry in `bundles/bundle.properties`, `mod.hjson`, and `README.md`.
+- Rewrote all lore entries as grounded in-universe survey logs, metallurgy notes, and Pre-Serpulo archive records focused strictly on origins, history, mysteries, and worldbuilding (no weapon/stat/ability descriptions, no dramatic clichés).
+- Zero changes to code, mechanics, balance, audio, or sprites.
+
+
 
 
 
