@@ -10268,3 +10268,81 @@ Events.run(Trigger.update, function() {
     for (var j = 0; j < exp.length; j++) delete empathyRatchet[exp[j]];
 });
 
+// ============================================================================
+// v2.25.5 MINDUSTRY v8 GROUPS.ALL SANITIZER (FLAMEOUT EMPATHY COMPATIBILITY)
+// ============================================================================
+// In Mindustry v8, Bullet / EffectState / Unit / Building are NOT stored in
+// Groups.all (Bullet.remove() only removes from Groups.bullet & Groups.draw
+// before queueing Pools.free -> bullet.reset() -> type = null).
+// FlameOut's v7-era EmpathyDamage.update() scans Groups.draw every 15 ticks
+// and calls Groups.all.add(d) on anything missing from Groups.all, injecting
+// Bullets and EffectStates into Groups.all. When those bullets later expire
+// and Groups.updatePooling() resets bullet.type = null right before
+// Groups.all.update(), Bullet.update() crashes with an NPE on type.accel.
+// Registering this sanitizer inside ClientLoadEvent / ServerLoadEvent ensures
+// it runs AFTER FlameOut's Trigger.update and IMMEDIATELY BEFORE
+// Logic.updateEntities().
+var _v2255SanitizerRegistered = false;
+function registerV8GroupsAllSanitizer() {
+    if (_v2255SanitizerRegistered) return;
+    _v2255SanitizerRegistered = true;
+    var isV8Groups = (typeof Groups.effect !== "undefined" && Groups.effect != null);
+    var hasBulletCls = (typeof Bullet !== "undefined");
+    var hasEffectCls = (typeof EffectState !== "undefined");
+    var hasUnitCls = (typeof Unit !== "undefined");
+    var hasBuildCls = (typeof Building !== "undefined");
+
+    Events.run(Trigger.update, function() {
+        if (!Vars.state.isPlaying()) return;
+        if (isV8Groups && Groups.all != null && Groups.all.size() > 0) {
+            var badAll = null;
+            Groups.all.each(cons(function(e) {
+                if (e == null) return;
+                var strip = false;
+                if (hasBulletCls && (e instanceof Bullet)) {
+                    strip = true;
+                } else if (hasEffectCls && (e instanceof EffectState)) {
+                    strip = true;
+                } else if (hasBuildCls && (e instanceof Building)) {
+                    strip = true;
+                } else if (hasUnitCls && (e instanceof Unit) && !isFlameEmpathy(e)) {
+                    // Keep EmpathyUnit in Groups.all if FlameOut added it so EmpathyDamage
+                    // does not treat it as deleted and call unit.duplicate().
+                    strip = true;
+                }
+                if (strip) {
+                    if (badAll == null) badAll = [];
+                    badAll.push(e);
+                }
+            }));
+            if (badAll != null) {
+                for (var i = 0; i < badAll.length; i++) {
+                    try { Groups.all.remove(badAll[i]); } catch (err) {}
+                }
+            }
+        }
+        // Extra safety: scrub any null-type Bullet from Groups.bullet if ever present
+        if (Groups.bullet != null && Groups.bullet.size() > 0) {
+            var badBullets = null;
+            Groups.bullet.each(cons(function(b) {
+                if (b == null || b.type == null) {
+                    if (badBullets == null) badBullets = [];
+                    badBullets.push(b);
+                }
+            }));
+            if (badBullets != null) {
+                for (var j = 0; j < badBullets.length; j++) {
+                    var bb = badBullets[j];
+                    try { Groups.bullet.remove(bb); } catch (err2) {}
+                    try { if (Groups.draw != null) Groups.draw.remove(bb); } catch (err3) {}
+                    try { if (Groups.all != null) Groups.all.remove(bb); } catch (err4) {}
+                }
+            }
+        }
+    });
+}
+Events.on(ClientLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
+Events.on(ServerLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
+Events.on(WorldLoadEvent, cons(function() { registerV8GroupsAllSanitizer(); }));
+
+

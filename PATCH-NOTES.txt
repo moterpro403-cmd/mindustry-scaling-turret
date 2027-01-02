@@ -193,3 +193,13 @@ Apex Reaper v2.25.4 - Fix FlameOut Bullet.update() NullPointerException Crash
 Changes:
 - Fixed a crash (`NullPointerException: BulletType.accel on null` in `Bullet.update()`) when fighting FlameOut bosses: Sovereign's CIWS aura and Stern Disruptor pulse were calling raw `eb.remove()` inside `Groups.bullet.intersect(...)` on un-absorbable special boss laser/sword bullets without checking `eb.type.absorbable` or `eb.type.hittable`, causing pooled bullets with `type = null` to be updated.
 - Bullet interception now collects only `eb.isAdded() && eb.type != null && eb.type.absorbable && eb.type.hittable` projectiles first and calls `eb.absorb()` outside the quadtree iteration.
+
+Apex Reaper v2.25.5 - Fix Mindustry v8 + FlameOut Groups.all Bullet.update() Crash
+
+Changes:
+- Fixed the real root cause of `NullPointerException: BulletType.accel on null` in `Bullet.update()` on Mindustry v8 (build 160.9) when running alongside FlameOut (`flameout:v1.1.3`):
+  - In Mindustry v8, `Bullet`, `EffectState`, `Unit`, and `Building` are no longer stored in `Groups.all` (`Bullet.remove()` only removes from `Groups.bullet` and `Groups.draw` before queueing `Pools.free` -> `bullet.reset()` -> `type = null`).
+  - FlameOut's v7-era `EmpathyDamage.update()` scans `Groups.draw` every 15 ticks and calls `Groups.all.add(d)` on any `Drawc` missing from `Groups.all`, injecting live bullets and effects into `Groups.all`. Once those bullets expire and `Groups.updatePooling()` resets `bullet.type = null`, `Groups.all.update()` crashes inside `Bullet.update()` reading `this.type.accel`.
+  - Added a late-registered `Trigger.update` sanitizer (hooked via `ClientLoadEvent`/`ServerLoadEvent`/`WorldLoadEvent` so it runs after FlameOut's `Trigger.update` and immediately before `Logic.updateEntities()`) that strips misplaced `Bullet`, `EffectState`, `Building`, and non-Empathy `Unit` instances from `Groups.all` on Mindustry v8 (leaving `EmpathyUnit` untouched so FlameOut does not trigger `unit.duplicate()`), plus scrubs any null-type bullet from `Groups.bullet`.
+- Updated `protectSovereignFromEmpathy` on Mindustry v8 to register Sovereign only in `EmpathyDamage.exclude` (not `excludeSeq`), preventing FlameOut from re-adding duplicate Sovereign entries into `Groups.unit` and `Groups.draw` every 15 ticks.
+
